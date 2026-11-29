@@ -79,64 +79,76 @@ export function TriageStep1Patient({
 
           {/* Filing Mode Toggle */}
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-3">
+            <span id="filing-mode-label" className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-3">
               {t.whoIsApplying}
             </span>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  onUpdateRepresentative({
-                    ...representative,
-                    isPatientHimself: true,
-                    relationshipToPatient: 'Self',
-                  });
-                  clearFieldError('representativeFullName');
-                }}
-                className={`min-h-11 flex items-center gap-3 p-3.5 rounded-xl border text-sm font-bold text-left transition-all cursor-pointer ${
-                  representative.isPatientHimself
-                    ? 'bg-blue-50 border-blue-600 text-blue-900 shadow-xs'
-                    : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'
-                }`}
-              >
-                <div
-                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                    representative.isPatientHimself ? 'border-blue-600' : 'border-slate-400'
+            <div
+              role="radiogroup"
+              aria-labelledby="filing-mode-label"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+            >
+              {[
+                {
+                  id: 'self',
+                  isSelected: representative.isPatientHimself,
+                  label: t.self,
+                  select: () => {
+                    onUpdateRepresentative({
+                      ...representative,
+                      isPatientHimself: true,
+                      relationshipToPatient: 'Self',
+                    });
+                    clearFieldError('representativeFullName');
+                  },
+                },
+                {
+                  id: 'representative',
+                  isSelected: !representative.isPatientHimself,
+                  label: t.representative,
+                  select: () => {
+                    onUpdateRepresentative({
+                      ...representative,
+                      isPatientHimself: false,
+                      relationshipToPatient: representative.relationshipToPatient === 'Self' ? 'Anak / Child' : (representative.relationshipToPatient || 'Anak / Child'),
+                    });
+                  },
+                },
+              ].map((option, idx, list) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={option.isSelected}
+                  tabIndex={option.isSelected ? 0 : -1}
+                  onClick={option.select}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+                      const nextIdx = (idx + delta + list.length) % list.length;
+                      list[nextIdx].select();
+                      const radios = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+                      radios?.[nextIdx]?.focus();
+                    }
+                  }}
+                  className={`min-h-11 flex items-center gap-3 p-3.5 rounded-xl border text-sm font-bold text-left transition-all cursor-pointer focus-ring ${
+                    option.isSelected
+                      ? 'bg-blue-50 border-blue-600 text-blue-900 shadow-xs'
+                      : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'
                   }`}
                 >
-                  {representative.isPatientHimself && (
-                    <div className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-                  )}
-                </div>
-                <span>{t.self}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() =>
-                  onUpdateRepresentative({
-                    ...representative,
-                    isPatientHimself: false,
-                    relationshipToPatient: 'Anak / Child',
-                  })
-                }
-                className={`min-h-11 flex items-center gap-3 p-3.5 rounded-xl border text-sm font-bold text-left transition-all cursor-pointer ${
-                  !representative.isPatientHimself
-                    ? 'bg-blue-50 border-blue-600 text-blue-900 shadow-xs'
-                    : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400'
-                }`}
-              >
-                <div
-                  className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
-                    !representative.isPatientHimself ? 'border-blue-600' : 'border-slate-400'
-                  }`}
-                >
-                  {!representative.isPatientHimself && (
-                    <div className="w-2.5 h-2.5 rounded-full bg-blue-600" />
-                  )}
-                </div>
-                <span>{t.representative}</span>
-              </button>
+                  <div
+                    className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${
+                      option.isSelected ? 'border-blue-600' : 'border-slate-400'
+                    }`}
+                  >
+                    {option.isSelected && (
+                      <div className="w-2.5 h-2.5 rounded-full bg-blue-600" />
+                    )}
+                  </div>
+                  <span>{option.label}</span>
+                </button>
+              ))}
             </div>
           </div>
 
@@ -162,6 +174,7 @@ export function TriageStep1Patient({
                     required={!representative.isPatientHimself}
                     aria-required={!representative.isPatientHimself ? 'true' : undefined}
                     aria-invalid={isFieldInvalid('representativeFullName')}
+                    aria-describedby={isFieldInvalid('representativeFullName') ? 'rep-full-name-error' : undefined}
                     value={representative.fullName}
                     onChange={(e) => {
                       onUpdateRepresentative({ ...representative, fullName: e.target.value });
@@ -176,8 +189,8 @@ export function TriageStep1Patient({
                     }`}
                   />
                   {isFieldInvalid('representativeFullName') && (
-                    <p className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <p id="rep-full-name-error" className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{errors.representativeFullName}</span>
                     </p>
                   )}
@@ -196,6 +209,7 @@ export function TriageStep1Patient({
                     required={!representative.isPatientHimself}
                     aria-required={!representative.isPatientHimself ? 'true' : undefined}
                     aria-invalid={isFieldInvalid('representativeRelationship')}
+                    aria-describedby={isFieldInvalid('representativeRelationship') ? 'rep-relationship-error' : undefined}
                     value={relationSelectValue}
                     onChange={(e) => handleRelationChange(e.target.value)}
                     className={`w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border text-base sm:text-sm font-semibold transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white ${
@@ -227,6 +241,7 @@ export function TriageStep1Patient({
                         required
                         aria-required="true"
                         aria-invalid={isFieldInvalid('representativeRelationship')}
+                        aria-describedby={isFieldInvalid('representativeRelationship') ? 'rep-relationship-error' : undefined}
                         value={customRelation}
                         onChange={(e) => handleCustomRelationChange(e.target.value)}
                         onBlur={() => setTouched((prev) => ({ ...prev, representativeRelationship: true }))}
@@ -245,8 +260,8 @@ export function TriageStep1Patient({
                   )}
 
                   {isFieldInvalid('representativeRelationship') && (
-                    <p className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <p id="rep-relationship-error" className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{errors.representativeRelationship}</span>
                     </p>
                   )}
@@ -277,6 +292,7 @@ export function TriageStep1Patient({
                   required
                   aria-required="true"
                   aria-invalid={isFieldInvalid('firstName')}
+                  aria-describedby={isFieldInvalid('firstName') ? 'patient-first-name-error' : undefined}
                   value={patient.firstName}
                   onChange={(e) => {
                     onUpdatePatient({ ...patient, firstName: e.target.value });
@@ -291,8 +307,8 @@ export function TriageStep1Patient({
                   }`}
                 />
                 {isFieldInvalid('firstName') && (
-                  <p className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p id="patient-first-name-error" className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{errors.firstName}</span>
                   </p>
                 )}
@@ -330,6 +346,7 @@ export function TriageStep1Patient({
                   required
                   aria-required="true"
                   aria-invalid={isFieldInvalid('lastName')}
+                  aria-describedby={isFieldInvalid('lastName') ? 'patient-last-name-error' : undefined}
                   value={patient.lastName}
                   onChange={(e) => {
                     onUpdatePatient({ ...patient, lastName: e.target.value });
@@ -344,8 +361,8 @@ export function TriageStep1Patient({
                   }`}
                 />
                 {isFieldInvalid('lastName') && (
-                  <p className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
-                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <p id="patient-last-name-error" className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>{errors.lastName}</span>
                   </p>
                 )}
@@ -399,6 +416,7 @@ export function TriageStep1Patient({
                   required
                   aria-required="true"
                   aria-invalid={isFieldInvalid('contactNumber')}
+                  aria-describedby={isFieldInvalid('contactNumber') ? 'patient-contact-error' : undefined}
                   value={patient.contactNumber}
                   onChange={(e) => {
                     const onlyNums = e.target.value.replace(/\D/g, '').slice(0, 11);
@@ -415,16 +433,16 @@ export function TriageStep1Patient({
                 />
                 <div className="flex items-center justify-between gap-1 mt-1">
                   {isFieldInvalid('contactNumber') ? (
-                    <p className="text-xs text-red-600 font-semibold flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <p id="patient-contact-error" className="text-xs text-red-600 font-semibold flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{errors.contactNumber}</span>
                     </p>
                   ) : (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600">
                       {language === 'taglish' ? 'Dapat magsimula sa 09' : 'Must start with 09'}
                     </p>
                   )}
-                  <span className={`text-xs font-mono shrink-0 ${patient.contactNumber?.length === 11 ? 'text-emerald-700 font-bold' : 'text-slate-400'}`}>
+                  <span className={`text-xs font-mono shrink-0 ${patient.contactNumber?.length === 11 ? 'text-emerald-700 font-bold' : 'text-slate-600'}`}>
                     {(patient.contactNumber || '').length}/11
                   </span>
                 </div>
@@ -444,6 +462,7 @@ export function TriageStep1Patient({
                   inputMode="numeric"
                   maxLength={12}
                   aria-invalid={isFieldInvalid('philhealthNumber')}
+                  aria-describedby={isFieldInvalid('philhealthNumber') ? 'patient-philhealth-error' : undefined}
                   value={patient.philhealthNumber || ''}
                   onChange={(e) => {
                     const onlyNums = e.target.value.replace(/\D/g, '').slice(0, 12);
@@ -460,17 +479,17 @@ export function TriageStep1Patient({
                 />
                 <div className="flex items-center justify-between gap-1 mt-1">
                   {isFieldInvalid('philhealthNumber') ? (
-                    <p className="text-xs text-red-600 font-semibold flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <p id="patient-philhealth-error" className="text-xs text-red-600 font-semibold flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{errors.philhealthNumber}</span>
                     </p>
                   ) : (
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-slate-600">
                       {language === 'taglish' ? '12 digits (opsyonal kung wala pa)' : '12 digits (optional)'}
                     </p>
                   )}
                   {(patient.philhealthNumber || '').length > 0 && (
-                    <span className={`text-xs font-mono shrink-0 ${patient.philhealthNumber?.length === 12 ? 'text-emerald-700 font-bold' : 'text-slate-400'}`}>
+                    <span className={`text-xs font-mono shrink-0 ${patient.philhealthNumber?.length === 12 ? 'text-emerald-700 font-bold' : 'text-slate-600'}`}>
                       {(patient.philhealthNumber || '').length}/12
                     </span>
                   )}

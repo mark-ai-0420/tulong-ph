@@ -332,7 +332,7 @@ test('legacy V1 backup with 100,000 PBKDF2 iterations restores successfully', as
 test('backup creation aborts if privacy wipe is in progress or intervenes', async () => {
   wipingInProgress = true;
   await assert.rejects(
-    async () => createEncryptedBackup('test-pw'),
+    async () => createEncryptedBackup('test-pw-8'),
     /Backup aborted: data wipe in progress/
   );
   wipingInProgress = false;
@@ -343,7 +343,7 @@ test('backup creation aborts if privacy wipe is in progress or intervenes', asyn
     return origRead();
   };
   await assert.rejects(
-    async () => createEncryptedBackup('test-pw'),
+    async () => createEncryptedBackup('test-pw-8'),
     /Backup aborted: data wipe occurred during backup creation/
   );
   storage.loadPatientProfile = origRead;
@@ -523,16 +523,20 @@ async function loadStorage({ beforeSet = async () => {}, beforeClear = async () 
       if (id === 'idb-keyval') return idb;
       if (id === './data/phLocations.ts') return {};
       if (id === './gwaTracker' || id === './gwaTracker.ts') return { isGWATrackerRecord: () => false };
+      if (id === './printLifecycle.ts') return { purgePrintArtifacts: () => 0 };
       throw new Error(`Unexpected import: ${id}`);
     },
     window: {
       BroadcastChannel,
+      caches: { keys: async () => [], delete: async () => true },
       addEventListener(type, listener) { listeners.set(type, listener); eventTarget.addEventListener(type, listener); },
       removeEventListener: (type, listener) => eventTarget.removeEventListener(type, listener),
       dispatchEvent(event) { events.push(event.type); eventTarget.dispatchEvent(event); },
     },
     setTimeout(callback, delay) { const id = Symbol(); timers.set(id, { callback, at: now + delay }); return id; },
     clearTimeout: id => timers.delete(id),
+    setInterval: () => Symbol(),
+    clearInterval: () => {},
     BroadcastChannel, Event, crypto: { randomUUID: () => sessionId ?? webcrypto.randomUUID() },
     Date: class extends Date { static now() { return now; } },
     sessionStorage: { clear() {} },
@@ -540,7 +544,9 @@ async function loadStorage({ beforeSet = async () => {}, beforeClear = async () 
       clear: () => local.clear(),
       removeItem: key => local.delete(key),
       getItem: key => local.get(key) ?? null,
-      setItem: (key, value) => local.set(key, value),
+      setItem: (key, value) => local.set(key, String(value)),
+      key: idx => Array.from(local.keys())[idx] ?? null,
+      get length() { return local.size; },
     },
   });
   return { storage: module.exports, records, local, channels, messages, events, writes, listeners, timers, setNow: value => {
@@ -1325,4 +1331,49 @@ test('legacy shared journal remains readable for abandoned restore recovery', as
   tab.records.set('tulong_patient_profile', { ...patient, firstName: 'Partial replacement' });
   assert.deepEqual(await tab.storage.loadPatientProfile(), patient);
   assert.equal(tab.records.has('tulongph_restore_journal'), false);
+});
+
+
+test('backup creation rejects passwords shorter than 8 characters while V1/V2 restore remains permissive', async () => {
+  await assert.rejects(
+    async () => createEncryptedBackup('short7!'),
+    /at least 8 characters/i,
+  );
+});
+
+test('oversized backup (> 50 MiB) is rejected with FILE_TOO_LARGE without touching stored records', async () => {
+  const beforePatient = clone(stored.patient);
+  const fakeLargeBlob = new Blob([]);
+  Object.defineProperty(fakeLargeBlob, 'size', { value: 50 * 1024 * 1024 + 1 });
+  const result = await restoreEncryptedBackup(fakeLargeBlob, 'case-backup-2026');
+  assert.equal(result.success, false);
+  assert.equal(result.code, 'FILE_TOO_LARGE');
+  assert.deepEqual(stored.patient, beforePatient);
+});
+
+test('validateBundle strips unknown and prototype keys across nested documents, applications, and trackers', () => {
+  const payload = validBackupPayload();
+  payload.extraRoot = 'malicious';
+  payload.patient.injectedPatient = true;
+  payload.documents[0].injectedDoc = 'evil';
+  payload.applications = [{
+    id: 'app-1', agencyId: 'dswd_aics', referenceNumber: 'REF-1', submissionDate: '2026-01-01',
+    status: 'submitted', injectedApp: 'strip-me',
+  }];
+  payload.treatmentTracker.injectedTracker = 123;
+  payload.treatmentTracker.entries[0].injectedEntry = 'nope';
+  payload.ofwCaseTracker.injectedOfw = 'nope';
+  payload.ofwCaseTracker.checklist.injectedCheck = true;
+  payload.ofwCaseTracker.timeline[0].injectedEvent = 'nope';
+
+  const sanitized = __testValidateBundle(payload);
+  assert.equal('extraRoot' in sanitized, false);
+  assert.equal('injectedPatient' in sanitized.patient, false);
+  assert.equal('injectedDoc' in sanitized.documents[0], false);
+  assert.equal('injectedApp' in sanitized.applications[0], false);
+  assert.equal('injectedTracker' in sanitized.treatmentTracker, false);
+  assert.equal('injectedEntry' in sanitized.treatmentTracker.entries[0], false);
+  assert.equal('injectedOfw' in sanitized.ofwCaseTracker, false);
+  assert.equal('injectedCheck' in sanitized.ofwCaseTracker.checklist, false);
+  assert.equal('injectedEvent' in sanitized.ofwCaseTracker.timeline[0], false);
 });

@@ -18,6 +18,8 @@ function memoryStorage() {
     getItem: key => values.get(key) ?? null,
     setItem: (key, value) => values.set(key, String(value)),
     removeItem: key => values.delete(key),
+    key: idx => Array.from(values.keys())[idx] ?? null,
+    get length() { return values.size; },
     clear: () => values.clear(),
     has: key => values.has(key),
   };
@@ -181,8 +183,8 @@ test('privacy wipe removes shared family context from local storage', async () =
   const session = memoryStorage();
   runInNewContext(code, {
     exports: storageModule.exports,
-    require: () => idb,
-    window: { addEventListener() {}, dispatchEvent() {} },
+    require: id => id === './printLifecycle.ts' ? { purgePrintArtifacts: () => 0 } : idb,
+    window: { addEventListener() {}, dispatchEvent() {}, caches: { keys: async () => [], delete: async () => true } },
     Event,
     localStorage: local,
     sessionStorage: session,

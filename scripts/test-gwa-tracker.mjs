@@ -308,13 +308,16 @@ async function loadStorage({ failDefaultClear = false } = {}) {
       if (id === 'idb-keyval') return idb;
       if (id === './data/phLocations.ts') return {};
       if (id === './gwaTracker' || id === './gwaTracker.ts') return { isGWATrackerRecord };
+      if (id === './printLifecycle.ts') return { purgePrintArtifacts: () => 0 };
       throw new Error(`Unexpected storage import: ${id}`);
     },
-    window, localStorage: {
+    window: { ...window, caches: { keys: async () => [], delete: async () => true } }, localStorage: {
       clear: () => local.clear(), getItem: key => local.get(key) ?? null,
-      removeItem: key => local.delete(key), setItem: (key, value) => local.set(key, value),
+      removeItem: key => local.delete(key), setItem: (key, value) => local.set(key, String(value)),
+      key: idx => Array.from(local.keys())[idx] ?? null,
+      get length() { return local.size; },
     },
-    sessionStorage: { clear() {} }, BroadcastChannel, Event, crypto: webcrypto, Date, setTimeout, clearTimeout,
+    sessionStorage: { clear() {} }, BroadcastChannel, Event, crypto: webcrypto, Date, setTimeout, clearTimeout, setInterval: () => Symbol(), clearInterval: () => {},
   }, { filename: 'storage.ts' });
   return { storage: module.exports, records, local, window };
 }

@@ -4,6 +4,7 @@ import { ArrowLeft, Printer, AlertTriangle, X, Phone } from 'lucide-react';
 import { PatientProfile, RepresentativeProfile, MedicalCase, StoredDocument, ApplicationRecord } from '@/types/assistance';
 
 import { Language, translations } from '@/lib/i18n';
+import { CivicDialog } from '@/components/shared/CivicDialog';
 import { PCSOAssistant } from '../PCSOAssistant';
 import { SenateAssistant } from '../SenateAssistant';
 import { PACEAssistant } from '../PACEAssistant';
@@ -41,19 +42,14 @@ export function TriageAssistantModals({
   const t = translations[language];
 
   return (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="embedded-assistant-title"
-          aria-describedby="embedded-assistant-desc"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setActiveModal(null);
-            }
-          }}
-          className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6 overflow-y-auto animate-in fade-in duration-200"
-        >
-          <div className="relative w-full max-w-5xl bg-[#FAF9F5] border border-[#E2DFD6] rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden my-auto animate-in zoom-in-95 duration-200">
+    <CivicDialog
+      open={Boolean(activeModal)}
+      onClose={() => setActiveModal(null)}
+      titleId="embedded-assistant-title"
+      descriptionId="embedded-assistant-desc"
+      className="fixed inset-0 m-auto w-[calc(100%_-_24px)] max-w-5xl max-h-[92dvh] rounded-2xl border border-[#E2DFD6] bg-[#FAF9F5] p-0 text-slate-900 shadow-2xl backdrop:bg-slate-900/80 overflow-hidden"
+    >
+      <div className="relative flex flex-col max-h-[92dvh] overflow-hidden">
             {/* High-Contrast Civic Editorial Header */}
             <div className="sticky top-0 z-10 bg-white border-b border-[#E2DFD6] px-5 py-4 sm:px-7 sm:py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs">
               <div className="space-y-1">
@@ -147,10 +143,10 @@ export function TriageAssistantModals({
                 <button
                   type="button"
                   onClick={() => setActiveModal(null)}
-                  aria-label="Close modal"
-                  className="h-11 min-h-11 min-w-11 inline-flex items-center justify-center p-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                  aria-label={t.closeLabel}
+                  className="h-11 min-h-11 min-w-11 inline-flex items-center justify-center p-2.5 rounded-xl border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer focus-ring shrink-0"
                 >
-                  <X className="w-5 h-5" />
+                  <X className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
             </div>
@@ -228,11 +224,11 @@ export function TriageAssistantModals({
                         <span className="w-6 h-6 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                           1
                         </span>
-                        <h4 className="text-sm font-bold text-slate-900">
+                        <h3 className="text-sm font-bold text-slate-900">
                           {language === 'taglish'
                             ? 'Stage 1: Clinical Stabilization Clearance (RA 8344 / RA 10932)'
                             : 'Stage 1: Clinical Stabilization Clearance (RA 8344 / RA 10932)'}
-                        </h4>
+                        </h3>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed pl-8.5">
                         {language === 'taglish'
@@ -247,11 +243,11 @@ export function TriageAssistantModals({
                         <span className="w-6 h-6 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                           2
                         </span>
-                        <h4 className="text-sm font-bold text-slate-900">
+                        <h3 className="text-sm font-bold text-slate-900">
                           {language === 'taglish'
                             ? 'Stage 2: Complete Clinical Records & Itemized SOA'
                             : 'Stage 2: Complete Clinical Records & Itemized SOA'}
-                        </h4>
+                        </h3>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed pl-8.5">
                         {language === 'taglish'
@@ -267,7 +263,7 @@ export function TriageAssistantModals({
                           3
                         </span>
                         <div>
-                          <h4 className="text-sm font-bold text-slate-900">{t.transferHotline}</h4>
+                          <h3 className="text-sm font-bold text-slate-900">{t.transferHotline}</h3>
                           <p className="text-xs text-slate-600">
                             {t.transferDeskHint}
                           </p>
@@ -308,11 +304,11 @@ export function TriageAssistantModals({
                         <span className="w-6 h-6 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                           4
                         </span>
-                        <h4 className="text-sm font-bold text-slate-900">
+                        <h3 className="text-sm font-bold text-slate-900">
                           {language === 'taglish'
                             ? 'Stage 4: Settle Private Hospital via RA 9439 Promissory Note + Dispatch Ambulance'
                             : 'Stage 4: Settle Private Hospital via RA 9439 Promissory Note + Dispatch Ambulance'}
-                        </h4>
+                        </h3>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed pl-8.5">
                         {language === 'taglish'
@@ -327,11 +323,11 @@ export function TriageAssistantModals({
                         <span className="w-6 h-6 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                           5
                         </span>
-                        <h4 className="text-sm font-bold text-emerald-950">
+                        <h3 className="text-sm font-bold text-emerald-950">
                           {language === 'taglish'
                             ? 'Stage 5: Immediate Registration at Public DOH Malasakit Desk for 100% Zero-Billing'
                             : 'Stage 5: Immediate Registration at Public DOH Malasakit Desk for 100% Zero-Billing'}
-                        </h4>
+                        </h3>
                       </div>
                       <p className="text-xs text-slate-700 leading-relaxed pl-8.5">
                         {language === 'taglish'
@@ -366,8 +362,7 @@ export function TriageAssistantModals({
                 </div>
               )}
             </div>
-          </div>
-        </div>
-
+      </div>
+    </CivicDialog>
   );
 }

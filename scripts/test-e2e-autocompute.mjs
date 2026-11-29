@@ -1256,7 +1256,7 @@ async function runUniformDesignTests(browser, baseUrl) {
   console.log('\n[Uniform design] Shared shell, footer, stepper, roadmap and privacy...');
   const shellMetrics = [];
   const routes = [
-    { path: '/', key: 'medical', ready: '#patient-first-name', start: 'triage-wizard-root', step1: 'Hakbang 1: 1. Pasyente', step2: 'Hakbang 2: 2. Ospital at Bill', step3: 'Hakbang 3: 3. Gabay sa Tulong', search: '#roadmap-search', confirm: 'Oo, Burahin ang Lahat' },
+    { path: '/', key: 'medical', ready: '#patient-first-name', start: 'triage-wizard-root', step1: '1. Pasyente', step2: '2. Ospital at Bill', step3: '3. Gabay sa Tulong', search: '#roadmap-search', confirm: 'Oo, Burahin ang Lahat' },
     { path: '/edukasyon', key: 'education', ready: '#edu-tuition', start: 'education-wizard', step1: '1. Paaralan at Tuition', step2: '2. Pamilya at Kwalipikasyon', step3: '3. Gabay sa Scholarship', search: '#education-roadmap-search', confirm: 'Oo, Burahin ang Lahat' },
     { path: '/manggagawa', key: 'worker', ready: '#worker-monthlySalary', start: 'worker-wizard', step1: '1. Sektor at Kontribusyon', step2: '2. Pangangailangan', step3: '3. Resulta at Hakbang', search: '#worker-roadmap-search', confirm: 'Oo, Burahin Lahat' },
   ];
@@ -1321,6 +1321,18 @@ async function runUniformDesignTests(browser, baseUrl) {
       }
       for (const [step, label] of [[1, route.step1], [2, route.step2], [3, route.step3]]) {
         const control = steps.getByRole('button', { name: label, exact: true });
+        if (route.path === '/' && step === 3) {
+          await control.focus(); await page.keyboard.press('Enter');
+          assert.notEqual(await control.getAttribute('aria-current'), 'step', 'Invalid Step 1/2 data blocks forward jump to Step 3');
+          await steps.getByRole('button', { name: route.step1, exact: true }).click();
+          await page.fill('#patient-first-name', 'Juan');
+          await page.fill('#patient-last-name', 'Dela Cruz');
+          await page.fill('#patient-contact', '09171234567');
+          await steps.getByRole('button', { name: route.step2, exact: true }).click();
+          await page.fill('#case-diagnosis', 'Pneumonia');
+          await page.fill('#hospital-name', 'Philippine General Hospital');
+          await page.fill('#total-bill', '25000');
+        }
         await control.focus(); await page.keyboard.press(step === 2 ? 'Space' : 'Enter');
         assert.equal(await control.getAttribute('aria-current'), 'step', 'Keyboard activates the requested step');
         assert.equal(await steps.locator('[aria-current="step"]').count(), 1);
@@ -1558,15 +1570,15 @@ async function runE2ETests() {
 
     await assertPrivacyControls(page);
     // Search the retained hospital autocomplete for public facilities.
-    await page.getByRole('button', { name: /Public - DOH Retained \/ Specialty/ }).click();
+    await page.getByRole('radio', { name: /Public - DOH Retained \/ Specialty/ }).click();
     await page.fill('#hospital-name', 'Philippine Heart Center');
-    const heartCenterSuggestion = page.locator('#hospital-suggestions-list').getByRole('button', { name: /Philippine Heart Center/ }).first();
+    const heartCenterSuggestion = page.locator('#hospital-suggestions-list').getByRole('option', { name: /Philippine Heart Center/ }).first();
     await heartCenterSuggestion.click();
     assert.equal(await page.inputValue('#hospital-name'), 'Philippine Heart Center (PHC)');
     await page.getByText('Aktibo ang Malasakit Center sa pasilidad na ito (Quezon City).', { exact: true }).waitFor({ state: 'visible' });
-    await page.getByRole('button', { name: /Public LGU Provincial/ }).click();
+    await page.getByRole('radio', { name: /Public LGU Provincial/ }).click();
     await page.fill('#hospital-name', 'Ospital ng Maynila Medical Center');
-    await page.locator('#hospital-suggestions-list').getByRole('button', { name: /Ospital ng Maynila Medical Center/ }).first().click();
+    await page.locator('#hospital-suggestions-list').getByRole('option', { name: /Ospital ng Maynila Medical Center/ }).first().click();
     assert.equal(await page.inputValue('#hospital-name'), 'Ospital ng Maynila Medical Center (OMMC)');
     await page.getByText('Aktibo ang Malasakit Center sa pasilidad na ito (City of Manila).', { exact: true }).waitFor({ state: 'visible' });
     // Select Private Hospital
@@ -1613,8 +1625,8 @@ async function runE2ETests() {
     console.log(`  ✓ Net remaining balance display: ${netRemainingText?.trim()}`);
 
     assert.strictEqual(Number(philHealthVal), 32000, 'PhilHealth deduction for Moderate Pneumonia should be 32,000');
-    assert.strictEqual(Number(seniorPwdVal), 28571, 'Senior PWD relief for 100k private bill should be 28,571');
-    assert.ok(netRemainingText?.includes('39,429'), 'Net remaining balance text should show ₱ 39,429');
+    assert.strictEqual(Number(seniorPwdVal), 28571.43, 'Senior PWD relief for 100k private bill should be 28,571.43');
+    assert.ok(netRemainingText?.includes('39,428.57') || netRemainingText?.includes('39,429'), `Net remaining balance text should show ₱ 39,428.57 (got ${netRemainingText?.trim()})`);
 
     // Assert Statutory Breakdown Card is rendered
     const ra9994Card = await page.$('text=RA 9994 / RA 10754 Mandated Relief');
@@ -1634,7 +1646,7 @@ async function runE2ETests() {
 
     const updatedNetText = await (await page.$('#net-remaining-amount'))?.innerText();
     console.log(`  ✓ After typing 25,000 in PhilHealth input, updated net: ${updatedNetText?.trim()}`);
-    assert.ok(updatedNetText?.includes('46,429'), 'Net remaining balance should dynamically recalculate to ₱ 46,429');
+    assert.ok(updatedNetText?.includes('46,428.57') || updatedNetText?.includes('46,429'), `Net remaining balance should dynamically recalculate to ₱ 46,428.57 (got ${updatedNetText?.trim()})`);
 
     await desktopContext.close();
 
@@ -1744,7 +1756,7 @@ async function runE2ETests() {
     await nextStep2?.click();
     await qolPage.waitForTimeout(800);
 
-    await qolPage.getByRole('button', { name: /Public - DOH Retained \/ Specialty/ }).click();
+    await qolPage.getByRole('radio', { name: /Public - DOH Retained \/ Specialty/ }).click();
     await qolPage.fill('#hospital-name', 'Philippine General Hospital');
     await qolPage.fill('#case-diagnosis', 'Pneumonia');
     await qolPage.fill('#total-bill', '100000');
@@ -1795,23 +1807,23 @@ async function runE2ETests() {
     console.log('  ✓ 1-Tap "Lahat" pill clears filter');
 
     // 6. Test Stepper Jump Navigation back to Step 1 & Step 2
-    const step1Jump = await qolPage.$('div[aria-label="Hakbang 1: 1. Pasyente"]');
-    assert.ok(step1Jump, 'Step 1 stepper button should be jumpable');
+    const step1Jump = qolPage.getByRole('button', { name: '1. Pasyente', exact: true });
+    assert.ok(await step1Jump.isVisible(), 'Step 1 stepper button should be jumpable');
     await step1Jump.click();
     await qolPage.waitForTimeout(400);
     const isStep1Back = await qolPage.$('#patient-first-name');
     assert.ok(isStep1Back, 'Should successfully navigate back to Step 1 on 1 tap');
     console.log('  ✓ 1-Tap jump navigation back to Step 1 verified');
 
-    const step2Jump = await qolPage.$('div[aria-label="Hakbang 2: 2. Ospital at Bill"]');
-    assert.ok(step2Jump, 'Step 2 stepper button should be jumpable');
+    const step2Jump = qolPage.getByRole('button', { name: '2. Ospital at Bill', exact: true });
+    assert.ok(await step2Jump.isVisible(), 'Step 2 stepper button should be jumpable');
     await step2Jump.click();
     const diagnosisOnStep2 = await qolPage.waitForSelector('#case-diagnosis', { timeout: 5000 });
     assert.ok(diagnosisOnStep2, 'Should successfully navigate forward to Step 2');
     console.log('  ✓ 1-Tap jump navigation forward to Step 2 verified');
 
-    const step3Jump = await qolPage.$('div[aria-label="Hakbang 3: 3. Gabay sa Tulong"]');
-    assert.ok(step3Jump, 'Step 3 stepper button should be jumpable');
+    const step3Jump = qolPage.getByRole('button', { name: '3. Gabay sa Tulong', exact: true });
+    assert.ok(await step3Jump.isVisible(), 'Step 3 stepper button should be jumpable');
     await step3Jump.click();
     const roadmapSearchOnStep3 = await qolPage.waitForSelector('#roadmap-search', { timeout: 5000 });
     assert.ok(roadmapSearchOnStep3, 'Should compute and navigate forward to Step 3');

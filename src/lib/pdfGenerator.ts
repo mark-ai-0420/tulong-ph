@@ -8,9 +8,11 @@ import type {
 import type { StudentEducationProfile } from '../types/education.ts';
 import type { WorkerProfileInput } from '../types/worker.ts';
 import type { WorkerWorksheetFields } from './storage.ts';
-import { PAGE_WIDTH, PAGE_HEIGHT, MARGIN_LEFT, MARGIN_RIGHT, USABLE_WIDTH, drawOfficialHeader, drawSectionBanner, drawFieldCell, appendVaultAttachments } from './pdf/pdfPrimitives.ts';
+import { PAGE_WIDTH, PAGE_HEIGHT, MARGIN_LEFT, MARGIN_RIGHT, USABLE_WIDTH, drawOfficialHeader, drawSectionBanner, drawFieldCell, appendVaultAttachments, packetAscii } from './pdf/pdfPrimitives.ts';
 import { buildEducationPacketPages } from './pdf/educationPdfBuilder.ts';
 import { buildWorkerWorksheetPages, type WorkerWorksheetSelection } from './pdf/workerPdfBuilder.ts';
+import { registerPrintArtifact } from './printLifecycle.ts';
+import { getWipeGeneration, isWipingInProgress } from './storage.ts';
 
 export type { WorkerWorksheetSelection } from './pdf/workerPdfBuilder.ts';
 
@@ -58,24 +60,24 @@ export function buildMalasakitUnifiedForm(
   // Row 1: Name
   const hasName = Boolean(patient.lastName?.trim() || patient.firstName?.trim());
   const fullName = hasName
-    ? `${patient.lastName || ''}, ${patient.firstName || ''} ${patient.middleName || ''}`.trim().replace(/^,\s*/, '')
-    : 'DELA CRUZ, JUAN';
+    ? packetAscii(`${patient.lastName || ''}, ${patient.firstName || ''} ${patient.middleName || ''}`.trim().replace(/^,\s*/, ''))
+    : '____________________';
   drawFieldCell(doc, 'Buong Pangalan (Last, First, Middle)', fullName, MARGIN_LEFT, y, col2, 9);
-  drawFieldCell(doc, 'Petsa ng Kapanganakan (DoB)', patient.dateOfBirth || 'N/A', MARGIN_LEFT + col2, y, col4, 9);
-  drawFieldCell(doc, 'Kasarian (Sex)', (patient.gender || 'N/A').toUpperCase(), MARGIN_LEFT + col2 + col4, y, col4, 9);
+  drawFieldCell(doc, 'Petsa ng Kapanganakan (DoB)', packetAscii(patient.dateOfBirth || 'N/A'), MARGIN_LEFT + col2, y, col4, 9);
+  drawFieldCell(doc, 'Kasarian (Sex)', packetAscii((patient.gender || 'N/A').toUpperCase()), MARGIN_LEFT + col2 + col4, y, col4, 9);
   y += 9;
 
   // Row 2: Status, PhilHealth, Contact
-  drawFieldCell(doc, 'Katayuang Sibil (Civil Status)', (patient.civilStatus || 'N/A').toUpperCase(), MARGIN_LEFT, y, col4, 9);
-  drawFieldCell(doc, 'PhilHealth Identification PIN', patient.philhealthNumber || 'Unregistered / Indigent', MARGIN_LEFT + col4, y, col4, 9);
-  drawFieldCell(doc, 'Mobile / Contact No.', patient.contactNumber || 'N/A', MARGIN_LEFT + col2, y, col4, 9);
-  drawFieldCell(doc, 'Email Address', patient.email || 'N/A', MARGIN_LEFT + col2 + col4, y, col4, 9);
+  drawFieldCell(doc, 'Katayuang Sibil (Civil Status)', packetAscii((patient.civilStatus || 'N/A').toUpperCase()), MARGIN_LEFT, y, col4, 9);
+  drawFieldCell(doc, 'PhilHealth Identification PIN', packetAscii(patient.philhealthNumber || 'Unregistered / Indigent'), MARGIN_LEFT + col4, y, col4, 9);
+  drawFieldCell(doc, 'Mobile / Contact No.', packetAscii(patient.contactNumber || 'N/A'), MARGIN_LEFT + col2, y, col4, 9);
+  drawFieldCell(doc, 'Email Address', packetAscii(patient.email || 'N/A'), MARGIN_LEFT + col2 + col4, y, col4, 9);
   y += 9;
 
   // Row 3: Address
-  const fullAddress = `${patient.address.street}, Brgy. ${patient.address.barangay}, ${patient.address.cityMunicipality}, ${patient.address.province}`.replace(/^,\s*/, '');
+  const fullAddress = packetAscii(`${patient.address.street}, Brgy. ${patient.address.barangay}, ${patient.address.cityMunicipality}, ${patient.address.province}`.replace(/^,\s*/, ''));
   drawFieldCell(doc, 'Permanenteng Tirahan (Complete Address)', fullAddress, MARGIN_LEFT, y, USABLE_WIDTH - col4, 9);
-  drawFieldCell(doc, 'Rehiyon (Region)', patient.address.region || 'NCR', MARGIN_LEFT + USABLE_WIDTH - col4, y, col4, 9);
+  drawFieldCell(doc, 'Rehiyon (Region)', packetAscii(patient.address.region || 'NCR'), MARGIN_LEFT + USABLE_WIDTH - col4, y, col4, 9);
   y += 9;
 
   // Row 4: Vulnerability Indicators
@@ -95,31 +97,31 @@ export function buildMalasakitUnifiedForm(
     drawFieldCell(doc, 'Katayuan ng Naglalakad', 'ANG PASYENTE MISMO ANG NAG-AAPLAY (Self-Application)', MARGIN_LEFT, y, USABLE_WIDTH, 8);
     y += 8;
   } else {
-    drawFieldCell(doc, 'Pangalan ng Kinatawan', representative.fullName || 'N/A', MARGIN_LEFT, y, col3 * 1.3, 9);
-    drawFieldCell(doc, 'Relasyon sa Pasyente', representative.relationshipToPatient || 'N/A', MARGIN_LEFT + col3 * 1.3, y, col3 * 0.8, 9);
-    drawFieldCell(doc, 'Numero ng Telepono', representative.contactNumber || 'N/A', MARGIN_LEFT + col3 * 2.1, y, USABLE_WIDTH - col3 * 2.1, 9);
+    drawFieldCell(doc, 'Pangalan ng Kinatawan', packetAscii(representative.fullName || 'N/A'), MARGIN_LEFT, y, col3 * 1.3, 9);
+    drawFieldCell(doc, 'Relasyon sa Pasyente', packetAscii(representative.relationshipToPatient || 'N/A'), MARGIN_LEFT + col3 * 1.3, y, col3 * 0.8, 9);
+    drawFieldCell(doc, 'Numero ng Telepono', packetAscii(representative.contactNumber || 'N/A'), MARGIN_LEFT + col3 * 2.1, y, USABLE_WIDTH - col3 * 2.1, 9);
     y += 9;
 
-    drawFieldCell(doc, 'Uri ng Valid ID na Ipinakita', representative.validIdType || 'Government ID', MARGIN_LEFT, y, col2, 8);
-    drawFieldCell(doc, 'ID Card Number', representative.validIdNumber || 'N/A', MARGIN_LEFT + col2, y, col2, 8);
+    drawFieldCell(doc, 'Uri ng Valid ID na Ipinakita', packetAscii(representative.validIdType || 'Government ID'), MARGIN_LEFT, y, col2, 8);
+    drawFieldCell(doc, 'ID Card Number', packetAscii(representative.validIdNumber || 'N/A'), MARGIN_LEFT + col2, y, col2, 8);
     y += 8;
   }
 
   // --- SECTION III: MEDICAL & HOSPITAL DATA ---
   y = drawSectionBanner(doc, 'Part III. Datos sa Ospital at Medikal (Clinical & Hospital Details)', y);
 
-  drawFieldCell(doc, 'Pangalan ng Ospital (Facility Name)', medCase.hospitalName || 'N/A', MARGIN_LEFT, y, col2, 9);
+  drawFieldCell(doc, 'Pangalan ng Ospital (Facility Name)', packetAscii(medCase.hospitalName || 'N/A'), MARGIN_LEFT, y, col2, 9);
   const hospTypeLabel = medCase.hospitalType === 'public_doh' ? 'DOH Retained / Specialty' : medCase.hospitalType === 'public_lgu' ? 'LGU / District Hospital' : 'Private Hospital';
   drawFieldCell(doc, 'Klasipikasyon ng Pasilidad', hospTypeLabel, MARGIN_LEFT + col2, y, col4, 9);
   drawFieldCell(doc, 'May Malasakit Desk?', medCase.hasMalasakitCenter ? 'OO (Active Center)' : 'WALA', MARGIN_LEFT + col2 + col4, y, col4, 9);
   y += 9;
 
-  drawFieldCell(doc, 'Opisyal na Diagnosis (Clinical Diagnosis)', medCase.diagnosis || 'N/A', MARGIN_LEFT, y, USABLE_WIDTH - col4, 9);
-  drawFieldCell(doc, 'Petsa Na-admit', medCase.dateAdmitted || 'Current Confinement', MARGIN_LEFT + USABLE_WIDTH - col4, y, col4, 9);
+  drawFieldCell(doc, 'Opisyal na Diagnosis (Clinical Diagnosis)', packetAscii(medCase.diagnosis || 'N/A'), MARGIN_LEFT, y, USABLE_WIDTH - col4, 9);
+  drawFieldCell(doc, 'Petsa Na-admit', packetAscii(medCase.dateAdmitted || 'Current Confinement'), MARGIN_LEFT + USABLE_WIDTH - col4, y, col4, 9);
   y += 9;
 
-  drawFieldCell(doc, 'Attending Physician (Doktor)', medCase.attendingPhysician || 'Attending Medical Officer', MARGIN_LEFT, y, col2, 8);
-  drawFieldCell(doc, 'Physician PRC License No.', medCase.physicianLicenseNo || 'PRC / S2 Verified on Abstract', MARGIN_LEFT + col2, y, col2, 8);
+  drawFieldCell(doc, 'Attending Physician (Doktor)', packetAscii(medCase.attendingPhysician || 'Attending Medical Officer'), MARGIN_LEFT, y, col2, 8);
+  drawFieldCell(doc, 'Physician PRC License No.', packetAscii(medCase.physicianLicenseNo || 'PRC / S2 Verified on Abstract'), MARGIN_LEFT + col2, y, col2, 8);
   y += 8;
 
   // --- SECTION IV: FINANCIAL & BILLING STATEMENT ---
@@ -176,7 +178,7 @@ export function buildMalasakitUnifiedForm(
   doc.line(MARGIN_LEFT + 4, y + 19, MARGIN_LEFT + sigBoxW - 4, y + 19);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7);
-  doc.text(representative.isPatientHimself ? fullName : representative.fullName || 'Pangalan ng Kinatawan', MARGIN_LEFT + sigBoxW / 2, y + 22.5, { align: 'center' });
+  doc.text(packetAscii(representative.isPatientHimself ? fullName : representative.fullName || 'Pangalan ng Kinatawan'), MARGIN_LEFT + sigBoxW / 2, y + 22.5, { align: 'center' });
 
   // Box 2: Right Thumbmark
   doc.rect(MARGIN_LEFT + sigBoxW + 3, y, sigBoxW * 0.7, sigBoxH);
@@ -245,43 +247,48 @@ export function buildDSWDIntakeSheet(
   // --- SECTION I: CLIENT / INFORMANT INFO ---
   y = drawSectionBanner(doc, 'I. Impormasyon ng Kliyente (Client / Claimant Information)', y);
 
+  const hasPatientName = Boolean(patient.lastName?.trim() || patient.firstName?.trim());
+  const formattedPatientName = hasPatientName
+    ? packetAscii(`${patient.lastName || ''}, ${patient.firstName || ''} ${patient.middleName || ''}`.trim().replace(/^,\s*/, ''))
+    : '____________________';
   const clientName = representative.isPatientHimself
-    ? `${patient.lastName}, ${patient.firstName} ${patient.middleName || ''}`.trim()
-    : representative.fullName;
-  const relationship = representative.isPatientHimself ? 'ANG PASYENTE MISMO (Self)' : representative.relationshipToPatient;
+    ? formattedPatientName
+    : packetAscii(representative.fullName?.trim() || '____________________');
+  const relationship = representative.isPatientHimself ? 'ANG PASYENTE MISMO (Self)' : packetAscii(representative.relationshipToPatient || 'N/A');
 
   drawFieldCell(doc, 'Pangalan ng Kliyente (Last, First, Middle)', clientName, MARGIN_LEFT, y, col2, 9);
   drawFieldCell(doc, 'Relasyon sa Benepisyaryo', relationship, MARGIN_LEFT + col2, y, col4, 9);
-  drawFieldCell(doc, 'Contact No.', representative.contactNumber || patient.contactNumber || 'N/A', MARGIN_LEFT + col2 + col4, y, col4, 9);
+  drawFieldCell(doc, 'Contact No.', packetAscii(representative.contactNumber || patient.contactNumber || 'N/A'), MARGIN_LEFT + col2 + col4, y, col4, 9);
   y += 9;
 
-  const clientAddress = `${patient.address.street}, Brgy. ${patient.address.barangay}, ${patient.address.cityMunicipality}, ${patient.address.province}`;
+  const clientAddress = packetAscii(`${patient.address.street}, Brgy. ${patient.address.barangay}, ${patient.address.cityMunicipality}, ${patient.address.province}`.replace(/^,\s*/, ''));
   drawFieldCell(doc, 'Tirahan ng Kliyente', clientAddress, MARGIN_LEFT, y, col3 * 2, 9);
-  drawFieldCell(doc, 'Ipinakitang Valid ID & No.', `${representative.validIdType || 'Gov ID'} - ${representative.validIdNumber || 'N/A'}`, MARGIN_LEFT + col3 * 2, y, col3, 9);
+  drawFieldCell(doc, 'Ipinakitang Valid ID & No.', packetAscii(`${representative.validIdType || 'Gov ID'} - ${representative.validIdNumber || 'N/A'}`), MARGIN_LEFT + col3 * 2, y, col3, 9);
   y += 9;
 
   // --- SECTION II: BENEFICIARY INFO ---
   y = drawSectionBanner(doc, 'II. Impormasyon ng Benepisyaryo / Pasyente (Beneficiary Information)', y);
 
-  const patientFullName = `${patient.lastName}, ${patient.firstName} ${patient.middleName || ''}`.trim();
-  drawFieldCell(doc, 'Buong Pangalan ng Benepisyaryo', patientFullName, MARGIN_LEFT, y, col2, 9);
-  drawFieldCell(doc, 'Kapanganakan (DoB)', patient.dateOfBirth || 'N/A', MARGIN_LEFT + col2, y, col4, 9);
-  drawFieldCell(doc, 'Kasarian / Sibil Status', `${(patient.gender || '').toUpperCase()} / ${(patient.civilStatus || '').toUpperCase()}`, MARGIN_LEFT + col2 + col4, y, col4, 9);
+  drawFieldCell(doc, 'Buong Pangalan ng Benepisyaryo', formattedPatientName, MARGIN_LEFT, y, col2, 9);
+  drawFieldCell(doc, 'Kapanganakan (DoB)', packetAscii(patient.dateOfBirth || 'N/A'), MARGIN_LEFT + col2, y, col4, 9);
+  drawFieldCell(doc, 'Kasarian / Sibil Status', packetAscii(`${(patient.gender || '').toUpperCase()} / ${(patient.civilStatus || '').toUpperCase()}`), MARGIN_LEFT + col2 + col4, y, col4, 9);
   y += 9;
 
-  drawFieldCell(doc, 'PhilHealth PIN', patient.philhealthNumber || 'Indigent / None', MARGIN_LEFT, y, col4, 8);
-  drawFieldCell(doc, 'Socioeconomic Status', patient.socioeconomicClass.toUpperCase(), MARGIN_LEFT + col4, y, col4, 8);
+  drawFieldCell(doc, 'PhilHealth PIN', packetAscii(patient.philhealthNumber || 'Indigent / None'), MARGIN_LEFT, y, col4, 8);
+  drawFieldCell(doc, 'Socioeconomic Status', packetAscii(patient.socioeconomicClass.toUpperCase()), MARGIN_LEFT + col4, y, col4, 8);
   drawFieldCell(doc, 'Tinatayang Buwanang Kita (Monthly Income)', patient.monthlyHouseholdIncome ? `PHP ${patient.monthlyHouseholdIncome.toLocaleString()}` : 'Walang regular na kita', MARGIN_LEFT + col2, y, col2, 8);
   y += 8;
 
   // --- SECTION III: PROBLEM PRESENTED / EMERGENCY CONTEXT ---
   y = drawSectionBanner(doc, 'III. Sitwasyon at Dahilan ng Paglapit (Problem Presented & Medical Emergency)', y);
 
-  drawFieldCell(doc, 'Pangalan ng Ospital / Health Facility', medCase.hospitalName, MARGIN_LEFT, y, col2, 9);
-  drawFieldCell(doc, 'Medikal na Diagnosis', medCase.diagnosis, MARGIN_LEFT + col2, y, col2, 9);
+  const safeHospitalName = packetAscii(medCase.hospitalName || 'N/A');
+  const safeDiagnosis = packetAscii(medCase.diagnosis || 'N/A');
+  drawFieldCell(doc, 'Pangalan ng Ospital / Health Facility', safeHospitalName, MARGIN_LEFT, y, col2, 9);
+  drawFieldCell(doc, 'Medikal na Diagnosis', safeDiagnosis, MARGIN_LEFT + col2, y, col2, 9);
   y += 9;
 
-  const problemNarrative = `Ang benepisyaryo ay kasalukuyang nakikipaglaban sa karamdamang ${medCase.diagnosis} sa ${medCase.hospitalName}. Sa kasalukuyan, may kabuuang bayarin na PHP ${medCase.totalHospitalBill.toLocaleString()} kung saan may natitirang balanse na PHP ${medCase.netRemainingBalance.toLocaleString()} matapos ibawas ang PhilHealth/Senior discounts. Humihiling ng agarang tulong pinansyal / Guarantee Letter sa DSWD AICS para sa gamot, operasyon, o laboratoryo.`;
+  const problemNarrative = packetAscii(`Ang benepisyaryo ay kasalukuyang nakikipaglaban sa karamdamang ${safeDiagnosis} sa ${safeHospitalName}. Sa kasalukuyan, may kabuuang bayarin na PHP ${medCase.totalHospitalBill.toLocaleString()} kung saan may natitirang balanse na PHP ${medCase.netRemainingBalance.toLocaleString()} matapos ibawas ang PhilHealth/Senior discounts. Humihiling ng agarang tulong pinansyal / Guarantee Letter sa DSWD AICS para sa gamot, operasyon, o laboratoryo.`);
   doc.setDrawColor(180);
   doc.rect(MARGIN_LEFT, y, USABLE_WIDTH, 14);
   doc.setFont('helvetica', 'normal');
@@ -291,7 +298,19 @@ export function buildDSWDIntakeSheet(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(7.5);
   doc.setTextColor(0);
-  const narrativeLines = doc.splitTextToSize(problemNarrative, USABLE_WIDTH - 4);
+  const rawNarrativeLines = doc.splitTextToSize(problemNarrative, USABLE_WIDTH - 4) as string[];
+  const MAX_NARRATIVE_LINES = 3;
+  const truncationSuffix = '... (see attached Medical Abstract / SOA)';
+  let narrativeLines = rawNarrativeLines;
+  if (rawNarrativeLines.length > MAX_NARRATIVE_LINES) {
+    const kept = rawNarrativeLines.slice(0, MAX_NARRATIVE_LINES);
+    let last = kept[MAX_NARRATIVE_LINES - 1].trimEnd();
+    while (last.length > 0 && doc.getTextWidth(`${last}${truncationSuffix}`) > USABLE_WIDTH - 4) {
+      last = last.slice(0, -1).trimEnd();
+    }
+    kept[MAX_NARRATIVE_LINES - 1] = `${last}${truncationSuffix}`;
+    narrativeLines = kept;
+  }
   doc.text(narrativeLines, MARGIN_LEFT + 2, y + 6.8);
   y += 14;
 
@@ -645,10 +664,15 @@ export async function generateCompleteHospitalPacketPdf(
 }
 
 /**
- * Helper: Triggers native browser print dialog for a generated jsPDF instance
+ * Helper: Triggers native browser print dialog for a generated jsPDF instance.
+ * Returns false if aborted by an active or recent privacy wipe.
  */
-export function printPdfDocument(doc: jsPDF): void {
+export function printPdfDocument(doc: jsPDF, expectedGeneration?: number): boolean {
+  if (isWipingInProgress()) return false;
+  if (expectedGeneration !== undefined && getWipeGeneration() !== expectedGeneration) return false;
+  const generation = expectedGeneration ?? getWipeGeneration();
   const blob = doc.output('blob');
+  if (isWipingInProgress() || getWipeGeneration() !== generation) return false;
   const blobUrl = URL.createObjectURL(blob);
 
   const iframe = document.createElement('iframe');
@@ -661,18 +685,16 @@ export function printPdfDocument(doc: jsPDF): void {
   iframe.src = blobUrl;
 
   document.body.appendChild(iframe);
+  registerPrintArtifact(blobUrl, iframe, 60_000);
 
   iframe.onload = () => {
     setTimeout(() => {
+      if (isWipingInProgress() || getWipeGeneration() !== generation || !iframe.isConnected) return;
       iframe.focus();
       iframe.contentWindow?.print();
-      // Clean up after print dialog is closed or launched
-      setTimeout(() => {
-        document.body.removeChild(iframe);
-        URL.revokeObjectURL(blobUrl);
-      }, 60000);
     }, 500);
   };
+  return true;
 }
 
 export async function generateEducationPacketPdf(

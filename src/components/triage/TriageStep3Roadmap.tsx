@@ -290,7 +290,9 @@ export function TriageStep3Roadmap({
       setCopiedChecklist(true);
       setTimeout(() => setCopiedChecklist(false), 2500);
     } catch (e) {
-      console.error('Failed to copy checklist to clipboard', e);
+      if (process.env.NODE_ENV !== 'production') {
+        console.error('Failed to copy checklist to clipboard', e);
+      }
     }
   };
 
@@ -371,17 +373,17 @@ export function TriageStep3Roadmap({
                   <button
                     type="button"
                     onClick={() => setActiveModal('infographic')}
-                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-950 font-bold text-xs border border-blue-200 shadow-2xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-950 font-bold text-xs border border-blue-200 shadow-2xs inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-ring"
                   >
-                    <Layers className="w-3.5 h-3.5 text-blue-900" />
+                    <Layers className="w-3.5 h-3.5 text-blue-900" aria-hidden="true" />
                     <span>{language === 'taglish' ? 'Tingnan ang Visual Infographic' : 'View Visual Infographic'}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setActiveModal('lgu_congressional')}
-                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold text-xs border border-emerald-200 shadow-2xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    className="min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold text-xs border border-emerald-200 shadow-2xs inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-ring"
                   >
-                    <Building2 className="w-4 h-4 text-emerald-800" />
+                    <Building2 className="w-4 h-4 text-emerald-800" aria-hidden="true" />
                     <span>{language === 'taglish' ? 'Buksan ang LGU & Congressional Assistant' : 'Open LGU & Congressional Assistant'}</span>
                   </button>
                 </div>
@@ -542,7 +544,7 @@ export function TriageStep3Roadmap({
                     <button
                       type="button"
                       onClick={() => setRoadmapSearchQuery('')}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 rounded-md"
+                      className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-slate-600 hover:text-slate-900 rounded-lg focus-ring cursor-pointer"
                       aria-label="Clear search"
                     >
                       ✕
@@ -571,8 +573,9 @@ export function TriageStep3Roadmap({
                     <button
                       key={chip.label}
                       type="button"
+                      aria-pressed={isActive}
                       onClick={() => setRoadmapSearchQuery(chip.query)}
-                      className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                      className={`min-h-[44px] px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer focus-ring ${
                         isActive
                           ? 'bg-blue-900 text-white border-blue-900 shadow-2xs'
                           : 'bg-white hover:bg-stone-50 text-slate-700 border-[#E2DFD6]'

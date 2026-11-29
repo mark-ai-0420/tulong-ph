@@ -45,6 +45,7 @@ import {
 export type RestoreErrorCode =
   | 'INVALID_PASSWORD_OR_CORRUPTED'
   | 'INVALID_FORMAT'
+  | 'FILE_TOO_LARGE'
   | 'CORRUPTED_PAYLOAD'
   | 'RESTORE_LOCK_BUSY'
   | 'RESTORE_ABORTED_BY_WIPE'
@@ -54,6 +55,9 @@ export type RestoreErrorCode =
 export type RestoreEncryptedBackupResult =
   | { success: true; itemCount: number }
   | { success: false; code: RestoreErrorCode };
+
+export const MIN_BACKUP_PASSWORD_LENGTH = 8;
+export const MAX_BACKUP_BYTES = 50 * 1024 * 1024; // 50 MiB
 
 const MAGIC_HEADER_V1 = new TextEncoder().encode('TULONGPH_BACKUP_V1');
 const MAGIC_HEADER_V2 = new TextEncoder().encode('TULONGPH_BACKUP_V2');
@@ -325,6 +329,151 @@ function isOFWCaseRecord(value: unknown): value is OFWCaseRecord {
     && optionalField(event, 'agencyOrDesk', item => typeof item === 'string' && item.length <= 200));
 }
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function pickAllowed<T>(source: Record<string, unknown>, allowedKeys: readonly string[]): T {
+  const result: Record<string, unknown> = {};
+  for (const key of allowedKeys) {
+    if (FORBIDDEN_KEYS.has(key)) continue;
+    if (Object.prototype.hasOwnProperty.call(source, key) && source[key] !== undefined) {
+      result[key] = source[key];
+    }
+  }
+  return result as unknown as T;
+}
+
+function safeJsonParse(raw: string): unknown {
+  return JSON.parse(raw, (key, val) => (FORBIDDEN_KEYS.has(key) ? undefined : val));
+}
+
+function sanitizePatient(raw: Record<string, unknown>): PatientProfile {
+  const addr = raw.address as Record<string, unknown>;
+  return {
+    ...pickAllowed<Omit<PatientProfile, 'address'>>(raw, [
+      'firstName', 'middleName', 'lastName', 'dateOfBirth', 'gender', 'civilStatus',
+      'contactNumber', 'email', 'philhealthNumber', 'isSeniorCitizen', 'isPWD',
+      'is4PsBeneficiary', 'isOFWOrDependent', 'isSoloParent', 'socioeconomicClass',
+      'monthlyHouseholdIncome',
+    ]),
+    address: pickAllowed<PatientProfile['address']>(addr, [
+      'street', 'barangay', 'cityMunicipality', 'province', 'region',
+    ]),
+  } as PatientProfile;
+}
+
+function sanitizeRepresentative(raw: Record<string, unknown>): RepresentativeProfile {
+  return pickAllowed<RepresentativeProfile>(raw, [
+    'isPatientHimself', 'fullName', 'relationshipToPatient', 'contactNumber',
+    'email', 'validIdType', 'validIdNumber',
+  ]);
+}
+
+function sanitizeMedicalCase(raw: Record<string, unknown>): MedicalCase {
+  return pickAllowed<MedicalCase>(raw, [
+    'category', 'diagnosis', 'hospitalName', 'hospitalType', 'hospitalCity',
+    'hasMalasakitCenter', 'attendingPhysician', 'physicianLicenseNo',
+    'totalHospitalBill', 'philhealthDeduction', 'seniorPwdDiscount',
+    'netRemainingBalance', 'neededAssistanceType', 'dateAdmitted',
+    'admissionStatus', 'privateStrategy', 'privateAccommodation',
+    'isIcuOrHighDeficit', 'hospitalAcceptsGovGL', 'doctorPFChargedSeparately',
+    'isAutoCalculated', 'philhealthMatchedCondition', 'seniorPwdVatExempt',
+    'seniorPwdDiscountAmount',
+  ]);
+}
+
+function sanitizeDocument(raw: Record<string, unknown>): StoredDocument {
+  return pickAllowed<StoredDocument>(raw, [
+    'id', 'docType', 'fileName', 'originalSize', 'compressedSize', 'mimeType',
+    'dataUrl', 'attachmentDataUrl', 'uploadedAt', 'isCompliantUnder2MB',
+  ]);
+}
+
+function sanitizeApplication(raw: Record<string, unknown>): ApplicationRecord {
+  return pickAllowed<ApplicationRecord>(raw, [
+    'id', 'agencyId', 'referenceNumber', 'submissionDate', 'status',
+    'amountGranted', 'glValidUntil', 'canReapplyDate', 'notes',
+  ]);
+}
+
+function sanitizeEducationSession(raw: Record<string, unknown>): StudentEducationProfile {
+  return pickAllowed<StudentEducationProfile>(raw, [
+    'fullName', 'schoolName', 'degreeProgram', 'cityMunicipality', 'educationLevel',
+    'schoolType', 'location', 'annualTuitionAndFees', 'gwa', 'yearLevel', 'age',
+    'annualHouseholdIncome', 'isFilipino', 'schoolParticipates', 'firstDegree',
+    'withinResidencyLimit', 'isIncomingFreshman', 'isExistingEsc', 'hasSHSVoucher',
+    'previousAnnualGrant', 'voucherCategory', 'noLocalSUC', 'priorityCourse',
+    'dostQualifiedSchool', 'isSTEMGraduateOrTop5', 'is4PsOrListahanan', 'isPWD',
+    'isSoloParentDependent', 'isOWWADependent', 'owwaActive', 'ofwMonthlySalaryUSD',
+    'isDeceasedOFWDependent', 'isCoconutFarmerDependent', 'coconutPriorityCourse',
+    'isGSISDependent', 'gsisSalaryGrade', 'isTop10PublicHS', 'hasFamilyCrisis',
+    'hasOtherNationalScholarship', 'hasNC3OrHigher', 'trainingDays',
+    'regionalDailyWage', 'regionalDailyWageManual', 'willingReturnService',
+    'selectedPrimaryProgram', 'needsLicensureReimbursement',
+  ]);
+}
+
+function sanitizeWorkerSession(raw: Record<string, unknown>): WorkerSessionData {
+  return pickAllowed<WorkerSessionData>(raw, [
+    ...workerNumberFields,
+    ...workerBooleanFields,
+    ...workerStringFields,
+  ]);
+}
+
+function sanitizeSharedFamilyContext(raw: Record<string, unknown>): SharedFamilyContext {
+  return pickAllowed<SharedFamilyContext>(raw, [
+    'province', 'cityMunicipality', 'barangay', 'region', 'locationTier',
+    'regionalDailyWage', 'is4Ps', 'isPWD', 'isOFW', 'isSoloParent',
+    'isSeniorCitizen', 'monthlyIncome', 'sourcePillar', 'updatedAt',
+  ]);
+}
+
+function sanitizeTreatmentTracker(raw: Record<string, unknown>): TreatmentSessionTracker {
+  const entries = (raw.entries as Record<string, unknown>[]).map(entry =>
+    pickAllowed<TreatmentSessionTracker['entries'][number]>(entry, ['id', 'date', 'facility', 'notes']),
+  );
+  return {
+    ...pickAllowed<Omit<TreatmentSessionTracker, 'entries'>>(raw, [
+      'category', 'year', 'annualQuota', 'sessionsCompleted', 'weeklyCadence', 'glValidUntil',
+    ]),
+    entries,
+  } as TreatmentSessionTracker;
+}
+
+function sanitizeOFWCaseTracker(raw: Record<string, unknown>): OFWCaseRecord {
+  const checklist = pickAllowed<OFWCaseRecord['checklist']>(raw.checklist as Record<string, unknown>, [
+    'passport', 'contract', 'oecOrEreg', 'incidentReportOrEvidence', 'localAgencyLetter',
+  ]);
+  const timeline = (raw.timeline as Record<string, unknown>[]).map(event =>
+    pickAllowed<OFWCaseRecord['timeline'][number]>(event, [
+      'id', 'date', 'milestone', 'title', 'notes', 'agencyOrDesk',
+    ]),
+  );
+  return {
+    ...pickAllowed<Omit<OFWCaseRecord, 'checklist' | 'timeline'>>(raw, [
+      'id', 'ofwName', 'category', 'countryOrVessel', 'foreignEmployer', 'localAgency',
+      'caseType', 'contractStatus', 'owwaStatus', 'owwaContributions', 'currentMilestone',
+      'caseNumberDMW', 'caseNumberMWO', 'notes', 'createdAt', 'updatedAt',
+    ]),
+    checklist,
+    timeline,
+  } as OFWCaseRecord;
+}
+
+function sanitizeGWATracker(raw: Record<string, unknown>): GWATrackerRecord {
+  const records = (raw.records as Record<string, unknown>[]).map(term =>
+    pickAllowed<GWATrackerRecord['records'][number]>(term, [
+      'id', 'academicYear', 'semester', 'rawGWA', 'gradingScale', 'normalizedPercentage',
+      'unitsEnrolled', 'unitsPassed', 'hasFailingGrade', 'programId', 'programName',
+      'expectedStipend', 'receivedStipend', 'disbursementStatus', 'dateDisbursed', 'notes',
+    ]),
+  );
+  return {
+    records,
+    updatedAt: String(raw.updatedAt),
+  };
+}
+
 function validateBundle(value: unknown): BackupBundle {
   if (!isRecord(value) || value.schemaVersion !== 1
     || !isPatient(value.patient) || !isRepresentative(value.representative) || !isMedicalCase(value.medicalCase)
@@ -338,7 +487,27 @@ function validateBundle(value: unknown): BackupBundle {
     || !optionalField(value, 'gwaTracker', item => item === null || isGWATrackerRecord(item))) {
     throw new Error('This backup has an invalid or unsupported data format.');
   }
-  return value as unknown as BackupBundle;
+  const bundle: BackupBundle = {
+    schemaVersion: 1,
+    patient: sanitizePatient(value.patient as unknown as Record<string, unknown>),
+    representative: sanitizeRepresentative(value.representative as unknown as Record<string, unknown>),
+    medicalCase: sanitizeMedicalCase(value.medicalCase as unknown as Record<string, unknown>),
+    documents: (value.documents as unknown as Record<string, unknown>[]).map(sanitizeDocument),
+    applications: (value.applications as unknown as Record<string, unknown>[]).map(sanitizeApplication),
+    educationSession: value.educationSession === null ? null : sanitizeEducationSession(value.educationSession as unknown as Record<string, unknown>),
+    workerSession: value.workerSession === null ? null : sanitizeWorkerSession(value.workerSession as unknown as Record<string, unknown>),
+    sharedFamilyContext: value.sharedFamilyContext === null ? null : sanitizeSharedFamilyContext(value.sharedFamilyContext as unknown as Record<string, unknown>),
+  };
+  if ('treatmentTracker' in value) {
+    bundle.treatmentTracker = value.treatmentTracker === null ? null : sanitizeTreatmentTracker(value.treatmentTracker as unknown as Record<string, unknown>);
+  }
+  if ('ofwCaseTracker' in value) {
+    bundle.ofwCaseTracker = value.ofwCaseTracker === null ? null : sanitizeOFWCaseTracker(value.ofwCaseTracker as unknown as Record<string, unknown>);
+  }
+  if ('gwaTracker' in value) {
+    bundle.gwaTracker = value.gwaTracker === null ? null : sanitizeGWATracker(value.gwaTracker as unknown as Record<string, unknown>);
+  }
+  return bundle;
 }
 
 function getCrypto(): Crypto {
@@ -415,6 +584,9 @@ export async function createEncryptedBackup(password: string): Promise<Blob> {
   const initialWipeGen = getWipeGeneration();
   if (isWipingInProgress()) throw new Error('Backup aborted: data wipe in progress.');
   if (!password) throw new Error('Enter a password for this backup.');
+  if (password.length < MIN_BACKUP_PASSWORD_LENGTH) {
+    throw new Error(`Password must be at least ${MIN_BACKUP_PASSWORD_LENGTH} characters long.`);
+  }
   if (typeof window === 'undefined') throw new Error('Backups can only be created in a browser.');
   const cryptoApi = getCrypto();
   const bundle = await readBundle();
@@ -425,11 +597,18 @@ export async function createEncryptedBackup(password: string): Promise<Blob> {
   const iv = cryptoApi.getRandomValues(new Uint8Array(IV_LENGTH));
   const key = await deriveKey(password, salt, PBKDF2_ITERATIONS);
   const plaintext = new TextEncoder().encode(JSON.stringify(bundle));
+  const estimatedSize = MAGIC_HEADER_V2.length + SALT_LENGTH + IV_LENGTH + plaintext.byteLength + 16;
+  if (estimatedSize > MAX_BACKUP_BYTES) {
+    throw new Error('Backup exceeds the 50 MB size limit. Remove large files before exporting.');
+  }
   const ciphertext = new Uint8Array(await cryptoApi.subtle.encrypt({ name: 'AES-GCM', iv }, key, plaintext));
   if (isWipingInProgress() || getWipeGeneration() !== initialWipeGen) {
     throw new Error('Backup aborted: data wipe occurred during backup creation.');
   }
   const output = new Uint8Array(MAGIC_HEADER_V2.length + SALT_LENGTH + IV_LENGTH + ciphertext.length);
+  if (output.byteLength > MAX_BACKUP_BYTES) {
+    throw new Error('Backup exceeds the 50 MB size limit. Remove large files before exporting.');
+  }
   output.set(MAGIC_HEADER_V2, 0);
   output.set(salt, MAGIC_HEADER_V2.length);
   output.set(iv, MAGIC_HEADER_V2.length + SALT_LENGTH);
@@ -445,6 +624,10 @@ export async function restoreEncryptedBackup(
   if (isWipingInProgress()) return { success: false, code: 'RESTORE_ABORTED_BY_WIPE' };
   if (!password) throw new Error('Enter the backup password.');
   if (typeof window === 'undefined') throw new Error('Backups can only be restored in a browser.');
+  const incomingSize = fileData instanceof Blob ? fileData.size : fileData.byteLength;
+  if (incomingSize > MAX_BACKUP_BYTES) {
+    return { success: false, code: 'FILE_TOO_LARGE' };
+  }
   const bytes = new Uint8Array(fileData instanceof Blob ? await fileData.arrayBuffer() : fileData);
   const headerLength = MAGIC_HEADER_V2.length;
   const minimumLength = headerLength + SALT_LENGTH + IV_LENGTH + 16;
@@ -478,7 +661,7 @@ export async function restoreEncryptedBackup(
 
   let bundle: BackupBundle;
   try {
-    const decoded: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(plaintext));
+    const decoded: unknown = safeJsonParse(new TextDecoder('utf-8', { fatal: true }).decode(plaintext));
     bundle = validateBundle(decoded);
   } catch {
     return { success: false, code: 'CORRUPTED_PAYLOAD' };

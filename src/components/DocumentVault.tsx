@@ -6,10 +6,11 @@ import { AlertTriangle, CheckCircle2, Download, FileText, RefreshCw, ShieldAlert
 import type { DocumentType, StoredDocument } from '@/types/assistance';
 import { convertAndCompressImageToPdf, formatBytes, getStandardizedDocFileName } from '@/lib/compressor';
 import { getDocumentSlotsForPillar, getProgramReadiness, type DocumentVaultPillar } from '@/lib/documentVault';
-import { createEncryptedBackup, restoreEncryptedBackup } from '@/lib/encryptedBackup';
+import { createEncryptedBackup, MIN_BACKUP_PASSWORD_LENGTH, restoreEncryptedBackup } from '@/lib/encryptedBackup';
 import type { RestoreErrorCode } from '@/lib/encryptedBackup';
 import { getWipeGeneration, isWipingInProgress } from '@/lib/storage';
 import { translations, type Language } from '@/lib/i18n';
+import { CivicDialog } from '@/components/shared/CivicDialog';
 
 export { DOCUMENT_SLOTS } from '@/lib/documentVault';
 
@@ -27,7 +28,12 @@ const backupCopy: Record<Language, {
   noFile: string;
   restore: string;
   replaceNote: string;
+  confirmRestoreTitle: string;
   confirmRestore: string;
+  confirmRestoreAction: string;
+  cancelLabel: string;
+  passwordHint: string;
+  passwordTooShort: string;
   created: string;
   restored: (count: number) => string;
   passwordMismatch: string;
@@ -50,7 +56,12 @@ const backupCopy: Record<Language, {
     noFile: 'Wala pang napipiling backup file.',
     restore: 'I-restore at palitan ang kasalukuyang records',
     replaceNote: 'Papalitan ng backup ang kasalukuyang records at documents sa device na ito.',
+    confirmRestoreTitle: 'Kumpirmahin ang Pag-restore ng Backup?',
     confirmRestore: 'Papalitan ng backup na ito ang kasalukuyang records sa device na ito. Ituloy ang restore?',
+    confirmRestoreAction: 'Oo, I-restore ang Backup',
+    cancelLabel: 'Kanselahin',
+    passwordHint: `Hindi bababa sa ${MIN_BACKUP_PASSWORD_LENGTH} karakter.`,
+    passwordTooShort: `Kailangan ng password na hindi bababa sa ${MIN_BACKUP_PASSWORD_LENGTH} karakter.`,
     created: 'Na-download ang encrypted backup.',
     restored: (count) => `Na-restore ang ${count} records. Nire-refresh ang app.`,
     passwordMismatch: 'Hindi magkatugma ang mga password.',
@@ -62,6 +73,7 @@ const backupCopy: Record<Language, {
       RESTORE_ABORTED_BY_WIPE: 'Itinigil ang restore dahil sinimulan ang pagbura ng pribadong datos. Hindi ibinalik ang dating records.',
       INVALID_PASSWORD_OR_CORRUPTED: 'Hindi mabuksan ang backup. Mali ang password o sira ang encrypted file; hindi ginalaw ang kasalukuyang records.',
       INVALID_FORMAT: 'Hindi ito valid na TulongPH backup file. Nanatili ang kasalukuyang records.',
+      FILE_TOO_LARGE: 'Lampas sa 50 MB limit ang backup file. Nanatili ang kasalukuyang records.',
       CORRUPTED_PAYLOAD: 'Nabuksan ang file pero hindi wasto ang laman. Hindi ginalaw ang kasalukuyang records.',
       RESTORE_FAILED_ROLLBACK_SUCCEEDED: 'Hindi natuloy ang restore, pero ligtas na naibalik ang dati mong records.',
       RESTORE_FAILED_ROLLBACK_FAILED: 'Hindi natuloy ang restore at nabigo ang pagbawi sa dating records. Suriin agad ang saved data at huwag munang mag-edit.',
@@ -81,7 +93,12 @@ const backupCopy: Record<Language, {
     noFile: 'Wala pay napiling backup file.',
     restore: 'I-restore ug pulihan ang kasamtangang records',
     replaceNote: 'Pulihan sa backup ang kasamtangang records ug documents niining device.',
+    confirmRestoreTitle: 'Kumpirmahon ang Pag-restore sa Backup?',
     confirmRestore: 'Pulihan niini nga backup ang kasamtangang records niining device. Mopadayon ka?',
+    confirmRestoreAction: 'Oo, I-restore ang Backup',
+    cancelLabel: 'Kanselahon',
+    passwordHint: `Labing menos ${MIN_BACKUP_PASSWORD_LENGTH} ka karakter.`,
+    passwordTooShort: `Kinahanglan og password nga labing menos ${MIN_BACKUP_PASSWORD_LENGTH} ka karakter.`,
     created: 'Na-download na ang encrypted backup.',
     restored: (count) => `Na-restore ang ${count} ka records. Gi-refresh ang app.`,
     passwordMismatch: 'Dili magkapareho ang mga password.',
@@ -93,6 +110,7 @@ const backupCopy: Record<Language, {
       RESTORE_ABORTED_BY_WIPE: 'Gihunong ang restore kay gisugdan ang pagpahid sa pribadong datos. Wala ibalik ang daang records.',
       INVALID_PASSWORD_OR_CORRUPTED: 'Dili maablihan ang backup. Sayop ang password o nadaot ang encrypted file; wala hilabti ang kasamtangang records.',
       INVALID_FORMAT: 'Dili kini balidong TulongPH backup file. Nagpabilin ang kasamtangang records.',
+      FILE_TOO_LARGE: 'Lapas sa 50 MB limit ang backup file. Nagpabilin ang kasamtangang records.',
       CORRUPTED_PAYLOAD: 'Naablihan ang file apan dili balido ang sulod. Wala hilabti ang kasamtangang records.',
       RESTORE_FAILED_ROLLBACK_SUCCEEDED: 'Napakyas ang restore, apan nabalik nga luwas ang imong daang records.',
       RESTORE_FAILED_ROLLBACK_FAILED: 'Napakyas ang restore ug wala molampos ang pagbalik sa daang records. Susiha dayon ang saved data ug ayaw una pag-edit.',
@@ -112,7 +130,12 @@ const backupCopy: Record<Language, {
     noFile: 'Awan pay napili a backup file.',
     restore: 'I-restore ken sukatam dagiti agdama a rekord',
     replaceNote: 'Suksukatan ti backup dagiti agdama a rekord ken dokumento iti daytoy a device.',
+    confirmRestoreTitle: 'Pammatalgedan ti Panag-restore ti Backup?',
     confirmRestore: 'Suksukatan daytoy a backup dagiti agdama a rekord iti daytoy a device. Ituloy ti restore?',
+    confirmRestoreAction: 'Wen, I-restore ti Backup',
+    cancelLabel: 'Kanselaen',
+    passwordHint: `Saan a nababbaba ngem ${MIN_BACKUP_PASSWORD_LENGTH} a karakter.`,
+    passwordTooShort: `Masapul ti password a saan a nababbaba ngem ${MIN_BACKUP_PASSWORD_LENGTH} a karakter.`,
     created: 'Na-download ti encrypted backup.',
     restored: (count) => `Na-restore dagiti ${count} a rekord. I-refresh ti app.`,
     passwordMismatch: 'Saan a nagtutunos dagiti password.',
@@ -124,6 +147,7 @@ const backupCopy: Record<Language, {
       RESTORE_ABORTED_BY_WIPE: 'Naisardeng ti restore gapu ta nangrugi ti panangikkat iti pribado a datos. Saan a naisubli dagiti dati a rekord.',
       INVALID_PASSWORD_OR_CORRUPTED: 'Saan a mailukat ti backup. Di umiso ti password wenno nadadael ti encrypted file; saan a nagbaliw dagiti agdama a rekord.',
       INVALID_FORMAT: 'Saan a mabalin daytoy a TulongPH backup file. Agtalinaed dagiti agdama a rekord.',
+      FILE_TOO_LARGE: 'Nalabes iti 50 MB limit ti backup file. Agtalinaed dagiti agdama a rekord.',
       CORRUPTED_PAYLOAD: 'Nailukat ti file ngem saan a husto ti linaonna. Saan a nagbaliw dagiti agdama a rekord.',
       RESTORE_FAILED_ROLLBACK_SUCCEEDED: 'Saan a nagballigi ti restore, ngem natalged a naisubli dagiti dati a rekordmo.',
       RESTORE_FAILED_ROLLBACK_FAILED: 'Saan a nagballigi ti restore ken ti panangisubli kadagiti dati a rekord. Kitaen a dagus ti na-save a datos ken saan pay nga ag-edit.',
@@ -143,7 +167,12 @@ const backupCopy: Record<Language, {
     noFile: 'No backup file selected yet.',
     restore: 'Restore and replace current records',
     replaceNote: 'The backup will replace the records and documents currently saved on this device.',
+    confirmRestoreTitle: 'Confirm Backup Restore?',
     confirmRestore: 'This backup will replace the records currently saved on this device. Continue with restore?',
+    confirmRestoreAction: 'Yes, Restore Backup',
+    cancelLabel: 'Cancel',
+    passwordHint: `At least ${MIN_BACKUP_PASSWORD_LENGTH} characters.`,
+    passwordTooShort: `Password must be at least ${MIN_BACKUP_PASSWORD_LENGTH} characters.`,
     created: 'Encrypted backup downloaded.',
     restored: (count) => `Restored ${count} records. Refreshing the app.`,
     passwordMismatch: 'The passwords do not match.',
@@ -155,6 +184,7 @@ const backupCopy: Record<Language, {
       RESTORE_ABORTED_BY_WIPE: 'The restore stopped because a privacy wipe was started. Previous records were not restored.',
       INVALID_PASSWORD_OR_CORRUPTED: 'The backup could not be opened. The password is wrong or the encrypted file is damaged; your current records were not changed.',
       INVALID_FORMAT: 'This is not a valid TulongPH backup file. Your current records remain unchanged.',
+      FILE_TOO_LARGE: 'This backup file exceeds the 50 MB size limit. Your current records remain unchanged.',
       CORRUPTED_PAYLOAD: 'The file opened, but its contents are invalid. Your current records were not changed.',
       RESTORE_FAILED_ROLLBACK_SUCCEEDED: 'The restore did not finish, but your previous records were safely restored.',
       RESTORE_FAILED_ROLLBACK_FAILED: 'The restore failed and the previous records could not be recovered. Check your saved data now and avoid editing until you confirm it.',
@@ -186,6 +216,7 @@ export function DocumentVault({
   const [restoreFile, setRestoreFile] = useState<File | null>(null);
   const restoreInput = useRef<HTMLInputElement>(null);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
   const [backupFeedback, setBackupFeedback] = useState<{ error: boolean; message: string } | null>(null);
   const backup = backupCopy[language];
   const slots = getDocumentSlotsForPillar(currentPillar);
@@ -236,6 +267,10 @@ export function DocumentVault({
       setBackupFeedback({ error: true, message: backup.missingPassword });
       return;
     }
+    if (backupPassword.length < MIN_BACKUP_PASSWORD_LENGTH) {
+      setBackupFeedback({ error: true, message: backup.passwordTooShort });
+      return;
+    }
     if (backupPassword !== backupPasswordConfirmation) {
       setBackupFeedback({ error: true, message: backup.passwordMismatch });
       return;
@@ -270,7 +305,7 @@ export function DocumentVault({
     }
   }
 
-  async function handleRestoreBackup() {
+  function handleRequestRestoreBackup() {
     setBackupFeedback(null);
     if (!restorePassword) {
       setBackupFeedback({ error: true, message: backup.missingPassword });
@@ -280,8 +315,15 @@ export function DocumentVault({
       setBackupFeedback({ error: true, message: backup.missingFile });
       return;
     }
-    if (!window.confirm(backup.confirmRestore)) return;
+    setRestoreConfirmOpen(true);
+  }
 
+  async function handleConfirmRestoreBackup() {
+    if (!restoreFile || !restorePassword) {
+      setRestoreConfirmOpen(false);
+      return;
+    }
+    setRestoreConfirmOpen(false);
     setBackupBusy(true);
     try {
       const result = await restoreEncryptedBackup(restoreFile, restorePassword);
@@ -423,10 +465,12 @@ export function DocumentVault({
             <h3 className="text-sm font-bold text-slate-950">{backup.createHeading}</h3>
             <label htmlFor="vault-backup-password" className="block text-xs font-bold text-slate-800">
               {backup.password}
-              <input id="vault-backup-password" type="password" autoComplete="off" value={backupPassword}
+              <input id="vault-backup-password" type="password" minLength={MIN_BACKUP_PASSWORD_LENGTH} autoComplete="off" value={backupPassword}
+                aria-describedby="vault-backup-password-hint"
                 onChange={(event) => setBackupPassword(event.target.value)} disabled={backupBusy}
                 className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-normal text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-900" />
             </label>
+            <p id="vault-backup-password-hint" className="text-xs text-slate-600">{backup.passwordHint}</p>
             <label htmlFor="vault-backup-password-confirm" className="block text-xs font-bold text-slate-800">
               {backup.confirmPassword}
               <input id="vault-backup-password-confirm" type="password" autoComplete="off" value={backupPasswordConfirmation}
@@ -455,7 +499,7 @@ export function DocumentVault({
                 className="mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 text-sm font-normal text-slate-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-900" />
             </label>
             <p className="text-xs leading-relaxed text-amber-900">{backup.replaceNote}</p>
-            <button type="button" onClick={() => void handleRestoreBackup()} disabled={backupBusy}
+            <button type="button" onClick={handleRequestRestoreBackup} disabled={backupBusy}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-blue-900 bg-white px-4 py-2.5 text-xs font-bold text-blue-950 hover:bg-blue-50 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-900">
               <Upload aria-hidden="true" className="h-4 w-4" />{backup.restore}
             </button>
@@ -468,5 +512,49 @@ export function DocumentVault({
         </p>}
       </div>
     </details>
+
+    <CivicDialog
+      open={restoreConfirmOpen}
+      onClose={() => setRestoreConfirmOpen(false)}
+      titleId="vault-restore-confirm-title"
+      descriptionId="vault-restore-confirm-desc"
+      role="alertdialog"
+      disableClose={backupBusy}
+    >
+      <div className="space-y-4">
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-700">
+            <AlertTriangle aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <div className="space-y-1">
+            <h2 id="vault-restore-confirm-title" className="text-base font-bold text-slate-950">
+              {backup.confirmRestoreTitle}
+            </h2>
+            <p id="vault-restore-confirm-desc" className="text-xs sm:text-sm leading-relaxed text-slate-700">
+              {backup.confirmRestore}
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-col-reverse sm:flex-row justify-end gap-2.5 pt-2">
+          <button
+            type="button"
+            data-dialog-initial-focus=""
+            onClick={() => setRestoreConfirmOpen(false)}
+            disabled={backupBusy}
+            className="min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-800 hover:bg-slate-50 focus-ring cursor-pointer"
+          >
+            {backup.cancelLabel}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleConfirmRestoreBackup()}
+            disabled={backupBusy}
+            className="min-h-[44px] rounded-xl bg-blue-900 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-blue-950 focus-ring cursor-pointer disabled:opacity-60"
+          >
+            {backup.confirmRestoreAction}
+          </button>
+        </div>
+      </div>
+    </CivicDialog>
   </section>;
 }

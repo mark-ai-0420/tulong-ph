@@ -127,12 +127,13 @@ All interactive controls strictly enforce the **$\ge 44\times 44\text{px}$ touch
 - Anti-Double-Dipping comparison matrix (PACe vs. Senate Assist vs. Direct DSWD AICS).
 
 ### E. Public Computer Shop Privacy Mode
-- Invariant: Zero patient records or diagnosis data are sent to any remote server.
-- 1-Click "Burahin ang Aking Datos" modal purges:
-  - IndexedDB stores (`patient`, `representative`, `case`, `documents`, `applications`)
-  - LocalStorage & SessionStorage
-  - ObjectURL memory blobs
-- Resets user session back to Step 1 with a reassuring confirmation toast.
+- Invariant: Zero patient, student, or worker records are sent to any remote server.
+- 1-Click "Burahin ang Aking Datos" modal (`PisonetPrivacyDialog.tsx`) and the automatic inactivity guard (`IdlePrivacyGuard.tsx`, 13-minute warning + 15-minute auto-wipe) purge:
+  - All `IndexedDB` stores (medical `patient`/`representative`/`medicalCase`/`applications`/`treatmentTracker`, `educationSession`/`gwaTracker`, `workerSession`/`ofwTracker`, unified `documents` vault, cross-pillar context, and restore journals)
+  - `localStorage` (including resetting `tulong_lang` to `'taglish'`) & `sessionStorage`
+  - Service Worker `CacheStorage` (via `CLEAR_CACHE` message to `public/sw.js`)
+  - Active print `blob:` URLs and hidden print iframes (`src/lib/printLifecycle.ts`)
+- Reloads cleanly to Step 1 with a reassuring confirmation banner (`#privacy-cleared`).
 
 ### F. Public vs. Private Hospital Pathway Specifications
 - **Legal Constraints (RA 11463)**:
@@ -160,9 +161,9 @@ Standardized interactive tokens ensuring unified tactile hierarchy, instant civi
 
 ## 6. Cultural & Linguistic Authenticity
 
-- Bilingual architecture: **Taglish (Default)** and **English**.
-- The Taglish translation is conversational, compassionate, and respectful of the Filipino family dynamic (e.g., using terms like *"kamag-anak"*, *"pasyente"*, *"ayuda"*, *"pisonet"* rather than stiff bureaucratic jargon).
-- Official documents (letters to the President and Senate) maintain high diplomatic and administrative protocol.
+- 4-language i18n architecture (`src/lib/i18n.ts`): **Taglish (Default)** (`taglish`), **Cebuano / Bisaya** (`cebuano`), **Ilocano** (`ilocano`), and **English** (`en`), synchronized across routes via `tulong_lang` in `localStorage`.
+- Regional translations are conversational, compassionate, and respectful of the Filipino family dynamic (e.g., using natural everyday terms rather than stiff bureaucratic jargon).
+- Official documents (letters to the President, Senate, LGU/Congress, schools, and DOLE/labor desks) maintain high diplomatic and administrative protocol.
 
 ---
 

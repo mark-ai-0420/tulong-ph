@@ -5,7 +5,7 @@ import { Compass } from 'lucide-react';
 
 export default function NotFound() {
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center p-4 bg-[#FAF9F5] text-slate-900 font-sans">
+    <main className="min-h-[100dvh] flex items-center justify-center p-4 bg-[#FAF9F5] text-slate-900 font-sans">
       <div className="max-w-md w-full bg-white border border-[#E2DFD6] rounded-2xl p-6 sm:p-8 shadow-xs text-center space-y-5">
         <div className="flex flex-col items-center justify-center gap-1 mx-auto">
           <TulongLogo className="h-12 w-auto" />
@@ -27,13 +27,13 @@ export default function NotFound() {
         <div className="pt-2">
           <Link
             href="/"
-            className="w-full inline-flex items-center justify-center gap-2 h-11 min-h-[44px] px-5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors focus-ring"
           >
-            <Compass className="w-4 h-4 text-white" />
+            <Compass className="w-4 h-4 text-white" aria-hidden="true" />
             <span>Pumunta sa TulongPH Navigator</span>
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

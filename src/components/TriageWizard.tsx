@@ -87,17 +87,6 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
     }
   }, [applications]);
 
-  // Close modal on Escape key press
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && activeModal !== null) {
-        setActiveModal(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeModal]);
-
   // Save applications persistent handler
   const handleSaveApplications = async (apps: ApplicationRecord[]) => {
     setLocalApplications(apps);
@@ -378,13 +367,25 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
 
   return (
     <div className="space-y-6">
-      <WizardStepper itemElement="div" currentStep={currentStep} onStepChange={(step) => {
-        if (step === 3) { handleGenerateRoadmap(); return; }
-        navigateToStep(step); setBannerError(null);
+      <WizardStepper currentStep={currentStep} onStepChange={(step) => {
+        if (step === 3) {
+          if (!validateStep1()) {
+            navigateToStep(1);
+            return;
+          }
+          if (!validateStep2()) {
+            navigateToStep(2);
+            return;
+          }
+          handleGenerateRoadmap();
+          return;
+        }
+        navigateToStep(step);
+        setBannerError(null);
       }} steps={[
-        { title: language === 'taglish' ? 'Pasyente' : 'Patient', subtitle: language === 'taglish' ? 'Sino ang may sakit?' : 'Who is the patient?', ariaLabel: language === 'taglish' ? 'Hakbang 1: 1. Pasyente' : 'Hakbang 1: 1. Patient' },
-        { title: language === 'taglish' ? 'Ospital at Bill' : 'Hospital & Bill', subtitle: language === 'taglish' ? 'Magkano ang babayaran?' : 'How much is the bill?', ariaLabel: language === 'taglish' ? 'Hakbang 2: 2. Ospital at Bill' : 'Hakbang 2: 2. Hospital & Bill' },
-        { title: language === 'taglish' ? 'Gabay sa Tulong' : 'Aid Roadmap', subtitle: language === 'taglish' ? 'Paano mababawasan?' : 'Step-by-step aid', ariaLabel: language === 'taglish' ? 'Hakbang 3: 3. Gabay sa Tulong' : 'Hakbang 3: 3. Aid Roadmap' },
+        { title: language === 'taglish' ? 'Pasyente' : 'Patient', subtitle: language === 'taglish' ? 'Sino ang may sakit?' : 'Who is the patient?' },
+        { title: language === 'taglish' ? 'Ospital at Bill' : 'Hospital & Bill', subtitle: language === 'taglish' ? 'Magkano ang babayaran?' : 'How much is the bill?' },
+        { title: language === 'taglish' ? 'Gabay sa Tulong' : 'Aid Roadmap', subtitle: language === 'taglish' ? 'Paano mababawasan?' : 'Step-by-step aid' },
       ]} />
 
       {currentStep === 1 && (
@@ -453,20 +454,18 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
         />
       )}
 
-      {activeModal !== null && (
-        <TriageAssistantModals
-          patient={patient}
-          representative={representative}
-          medicalCase={medicalCase}
-          documents={documents}
-          language={language}
-          onNavigateToTab={onNavigateToTab}
-          activeModal={activeModal}
-          setActiveModal={setActiveModal}
-          localApplications={localApplications}
-          handleSaveApplications={handleSaveApplications}
-        />
-      )}
+      <TriageAssistantModals
+        patient={patient}
+        representative={representative}
+        medicalCase={medicalCase}
+        documents={documents}
+        language={language}
+        onNavigateToTab={onNavigateToTab}
+        activeModal={activeModal}
+        setActiveModal={setActiveModal}
+        localApplications={localApplications}
+        handleSaveApplications={handleSaveApplications}
+      />
     </div>
   );
 };

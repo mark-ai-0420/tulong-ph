@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { defaultEducationProfile } from '../src/lib/educationEngine.ts';
 import { defaultWorkerProfile } from '../src/lib/workerBenefitsCalculator.ts';
-import { generateEducationPacketPdf, generateWorkerWorksheetPdf } from '../src/lib/pdfGenerator.ts';
+import {
+  generateEducationPacketPdf,
+  generateWorkerWorksheetPdf,
+  generateMalasakitFormPdf,
+  generateDSWDIntakePdf,
+} from '../src/lib/pdfGenerator.ts';
 
 const worksheet = {
   worksheetName: 'Test Worker',
@@ -189,3 +194,44 @@ for (const [selection, field, length] of [
     assert.ok(Math.abs(renderedLength - length) <= 10, `${selection} table text is rendered once`);
   });
 }
+
+
+test('medical Malasakit and DSWD PDFs omit placeholder names, sanitize Unicode, and clamp long DSWD narratives', async () => {
+  const blankPatient = {
+    firstName: '', middleName: '', lastName: '', dateOfBirth: '', gender: 'female', civilStatus: 'single',
+    contactNumber: '', email: '', address: { street: '', barangay: '', cityMunicipality: '', province: '', region: 'NCR' },
+    isSeniorCitizen: false, isPWD: false, is4PsBeneficiary: false, isOFWOrDependent: false,
+    socioeconomicClass: 'indigent', monthlyHouseholdIncome: 0,
+  };
+  const rep = {
+    isPatientHimself: true, fullName: '', relationshipToPatient: 'Self', contactNumber: '', email: '',
+    validIdType: 'National ID', validIdNumber: '',
+  };
+  const medCase = {
+    category: 'hospitalization',
+    diagnosis: 'Pneumonia with ' + 'very long clinical complication notes '.repeat(25),
+    hospitalName: 'Ospital ng Niño — ₱50,000 Ward',
+    hospitalType: 'public_doh',
+    hospitalCity: 'Manila',
+    hasMalasakitCenter: true,
+    attendingPhysician: 'Dr. Peña',
+    totalHospitalBill: 50000,
+    philhealthDeduction: 16000,
+    seniorPwdDiscount: 0,
+    netRemainingBalance: 34000,
+    neededAssistanceType: 'guarantee_letter',
+  };
+
+  const malasakitPdf = await generateMalasakitFormPdf(blankPatient, rep, medCase);
+  const malasakitContent = malasakitPdf.internal.pages.slice(1).flat().join(' ');
+  assert.equal(malasakitContent.includes('DELA CRUZ, JUAN'), false);
+  assert.ok(malasakitContent.includes('____________________'));
+  assert.ok(malasakitContent.includes('Nino'));
+  assert.ok(malasakitContent.includes('PHP 50,000'));
+  assert.equal(malasakitContent.includes('₱'), false);
+
+  const dswdPdf = await generateDSWDIntakePdf(blankPatient, rep, medCase);
+  const dswdContent = dswdPdf.internal.pages.slice(1).flat().join(' ');
+  assert.ok(dswdContent.includes('see attached Medical Abstract / SOA'));
+  assert.equal(dswdContent.includes('DELA CRUZ, JUAN'), false);
+});

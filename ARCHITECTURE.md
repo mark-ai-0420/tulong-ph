@@ -2,61 +2,75 @@
 
 ## System purpose
 
-TulongPH is an offline-first civic application built on Next.js 16 App Router, React 19, and Tailwind CSS v4. It runs entirely on client devices to evaluate public assistance eligibility, calculate medical billing deductions, and produce printable application forms without transmitting citizen data over the network.
+TulongPH is an offline-first civic application built on Next.js 16 App Router, React 19, and Tailwind CSS v4. It runs entirely on client devices across three core civic pillars—Medical (`/`), Education (`/edukasyon`), and Worker (`/manggagawa`)—plus dedicated Privacy (`/privacy`) and Offline Install (`/install`) routes. It evaluates public assistance eligibility, calculates medical/education/worker statutory benefits, and produces printable low-ink application packets without transmitting citizen data over the network.
+
+## Routes and application shell
+
+| Route | Purpose | Offline caching |
+| --- | --- | --- |
+| `/` | Medical Triage (`TriageWizard`), Printable Forms & PDF Packet, and Hospital & Malasakit Directory (`DirectoryView`) as client tabs | Precached by `public/sw.js` |
+| `/edukasyon` | Education Aid Wizard, School/LGU Scholarship Directory (`EducationDirectoryView`), and Education PDF Packet | Precached by `public/sw.js` |
+| `/manggagawa` | Worker Aid & Benefits Wizard, SEnA/Pension/MP2 Calculators, Regional Worker Desk Directory (`WorkerDirectoryView`), and Worker PDF Packet | Precached by `public/sw.js` |
+| `/privacy` | Privacy & Pisonet Guide, local storage inspection, `.tulongph` encrypted backup/restore, and manual wipe controls | Precached by `public/sw.js` |
+| `/install` | PWA installation instructions for Android, iOS, and desktop browsers with offline readiness check | Precached by `public/sw.js` |
+
+`public/sw.js` precaches all 5 static shell routes (`/`, `/edukasyon`, `/manggagawa`, `/privacy`, `/install`) and their hashed `/_next/static/` assets using network-first navigation with cache fallback and cache-first immutable asset serving. It never caches or intercepts personal applicant data and deletes all `CacheStorage` entries when `CLEAR_CACHE` is posted during a Pisonet wipe.
 
 ## Components and responsibilities
 
 | Component | Responsibility | Owns data or state |
 | --- | --- | --- |
-| `TriageWizard` (`src/components/triage/`) | Guides multi-step intake, diagnosis capture, and hospital matching | Active intake form state |
-| `BillingCalculator` (`src/lib/triage-engine.ts`) | Computes PhilHealth case rates, PCSO MAP, Malasakit MAIP, and DSWD deductions | Ephemeral calculation state |
-| `DocumentVault` (`src/lib/storage.ts`) | Client-side compression and persistence of uploaded intake files | `IndexedDB` (`idb-keyval`) |
-| `PDFPacketGenerator` (`src/lib/pdf-generator.ts`) | Generates printable black-and-white official intake forms via `jsPDF` | In-memory canvas / blob |
-| `HospitalDirectory` (`src/components/directory/`) | Client-side search and filtering across 200+ Malasakit Center hospitals | Static bundled dataset |
-| `PisonetManager` (`src/components/pisonet/`) | Manages emergency data wipe and public computer session state | Local cache purge |
+| `TriageWizard` (`src/components/TriageWizard.tsx`) | Guides multi-step medical intake, diagnosis capture, hospital matching, GL/quota tracking, and aid stacking | Active intake form state |
+| `BillingCalculator` & `TriageEngine` (`src/lib/triageEngine.ts`, `src/lib/billingCalculator.ts`) | Computes PhilHealth Case Rates/Z-Benefits, Senior/PWD discounts, PCSO MAP, Malasakit MAIP, CAF, and DSWD deductions | Ephemeral calculation state |
+| `DocumentVault` (`src/components/DocumentVault.tsx`, `src/lib/documentVault.ts`, `src/lib/compressor.ts`) | Unified 16-slot client-side `<2MB` document vault using zero-dependency HTML5 `<canvas>` + `jsPDF` compression and IndexedDB persistence (`src/lib/storage.ts`) | `IndexedDB` (`idb-keyval`) |
+| `PDFPacketGenerator` (`src/lib/pdfGenerator.ts`, `src/lib/pdf/pdfPrimitives.ts`, `src/lib/pdf/educationPdfBuilder.ts`, `src/lib/pdf/workerPdfBuilder.ts`) | Generates printable low-ink black-and-white official intake packets and worksheets via `jsPDF` | In-memory canvas / blob |
+| `PrintLifecycle` (`src/lib/printLifecycle.ts`) | Tracks and cleans up active print `blob:` URLs and hidden print iframes so no print artifacts linger after printing or privacy wipe | Active print blob/iframe registry |
+| `Directories` (`src/components/DirectoryView.tsx`, `src/components/education/EducationDirectoryView.tsx`, `src/components/worker/WorkerDirectoryView.tsx`) | Client-side search and filtering across 200+ Malasakit hospitals, 192 schools/TESDA centers, LGU scholarships, and 18-region worker desks | Static bundled datasets |
+| `PisonetPrivacy` (`src/components/shared/PisonetPrivacyDialog.tsx`, `src/components/shared/IdlePrivacyGuard.tsx`) | Manages 1-click total privacy wipe and automatic inactivity protection (13-minute warning banner + 15-minute auto-wipe across tabs) | Local cache purge & idle timers |
+| `EncryptedBackup` (`src/lib/encryptedBackup.ts`) | Client-side AES-GCM 256-bit + PBKDF2-SHA256 `.tulongph` export/import with cross-tab lease locking and pre-restore rollback journaling | Local encrypted file I/O |
+| `Localization` (`src/lib/i18n.ts`) | 4-language conversational UI dictionary (`taglish`, `cebuano`, `ilocano`, `en`) synchronized via `tulong_lang` in `localStorage` | Shared language preference |
 
 ## Data flow
 
 ```
-[User Input: Case & Bill]
+[User Input: Medical / Education / Worker Case]
          │
          ▼
-[Billing & Triage Engine] ──(Deduction Hierarchy)──► [Results & Stacking Breakdown]
-         │                                                        │
-         ▼                                                        ▼
-[Local Document Vault (IndexedDB)] ───────────────► [Client-side PDF Generator]
-         │                                                        │
-         ▼                                                        ▼
-[Pisonet Wipe (1-click wipe)]                            [Printable Packet (Low-Ink)]
+[Deterministic Statutory Engines] ──(Deduction / Eligibility Rules)──► [Results & Action Roadmaps]
+         │                                                                       │
+         ▼                                                                       ▼
+[Unified Document Vault & IndexedDB] ──────────────────────────────► [Client-side PDF Generators]
+         │                         │                                             │
+         ▼                         ▼                                             ▼
+[Encrypted .tulongph Backup]  [Pisonet Wipe / 15-min Idle Guard]      [Printable Packet & PrintLifecycle]
 ```
 
-1. **Intake & Triage**: User enters patient demographic, hospital, and billing data in client-side React state.
-2. **Calculation**: `triage-engine.ts` processes deductions deterministically in statutory sequence.
-3. **Local Persistence**: User saves draft to browser `IndexedDB`. No network requests are made with applicant data.
-4. **Document Generation**: `jsPDF` compiles vector-sharp printable pages in the client thread.
-5. **Session Purge**: On public/pisonet machines, user clicks `Pisonet Wipe` to completely clear IndexedDB and localStorage caches.
+1. **Intake & Triage**: User enters demographic, hospital/school/employer, and billing or wage data in client-side React state.
+2. **Calculation**: Pure deterministic TypeScript engines (`src/lib/triageEngine.ts`, `src/lib/billingCalculator.ts`, `src/lib/educationEngine.ts`, `src/lib/workerBenefitsCalculator.ts`) compute deductions and eligibility in statutory sequence.
+3. **Local Persistence**: Drafts, trackers, and `<2MB` compressed documents save locally in browser `IndexedDB` (`src/lib/storage.ts`). Personal devices can optionally export/restore password-encrypted `.tulongph` backups via `src/lib/encryptedBackup.ts`. No network requests carry applicant data.
+4. **Document Generation & Print Cleanup**: `src/lib/pdfGenerator.ts` and `src/lib/pdf/{pdfPrimitives,educationPdfBuilder,workerPdfBuilder}.ts` compile vector-sharp monochrome pages in the client thread; `src/lib/printLifecycle.ts` revokes print `blob:` URLs and tears down print iframes.
+5. **Session Purge & Idle Guard**: On shared/pisonet terminals, clicking the wipe action in `PisonetPrivacyDialog.tsx`—or leaving the session idle for 15 minutes (after a 13-minute warning in `IdlePrivacyGuard.tsx`)—executes `clearAllUserData()` to purge all `IndexedDB` stores, `localStorage`, `sessionStorage`, `CacheStorage`, and active print `blob:` URLs/iframes.
 
 ## External dependencies
 
 | Dependency | Purpose | Failure behavior |
 | --- | --- | --- |
-| `jspdf` | Client-side PDF generation | In-browser error banner; fallback to HTML print preview |
-| `browser-image-compression` | Client-side file size reduction (<2MB) | Direct file fallback if compression fails |
-| `idb-keyval` | Local storage wrapper for IndexedDB | Graceful fallback to sessionStorage/memory if storage is restricted |
+| `jspdf` | Client-side PDF generation and `<2MB` PDF bundling (`src/lib/compressor.ts` uses native HTML5 `<canvas>` + `jsPDF`, with zero external image-compression library) | In-browser error banner; fallback to HTML print preview |
+| `idb-keyval` | Local storage wrapper for `IndexedDB` | Graceful fallback / user warning if browser storage is restricted |
 | `lucide-react` | Civic iconography | Bundled statically at build time |
 
 ## Security and trust boundaries
 
-- **Zero-Telemetry Policy**: Intake data, names, diagnosis text, hospital details, and uploaded scans never leave the client browser.
-- **Client Sanitization**: All form inputs are sanitized in React component state prior to PDF embedding.
-- **No Remote Credentials**: The application requires no API keys or third-party authentication tokens.
-- **Pisonet Hardening**: Dedicated session cleanup modal to protect users on shared internet cafe terminals.
+- **Zero-Telemetry Policy**: Intake data, names, diagnosis text, school/employer records, and uploaded scans never leave the client browser.
+- **Client Sanitization**: All form inputs are validated and sanitized in client state prior to persistence or PDF embedding.
+- **No Remote Credentials**: The application requires no API keys, server sessions, or third-party authentication tokens.
+- **Pisonet Hardening**: Dedicated 1-click confirmation dialog (`PisonetPrivacyDialog.tsx`), 13-minute warning / 15-minute automatic idle wipe (`IdlePrivacyGuard.tsx`), `PrintLifecycle` blob/iframe revocation, and explicit Pisonet warnings on `.tulongph` backup controls.
 
 ## Operational constraints
 
-- **Static / Edge Delivery**: Deployed as static assets and Edge-rendered Next.js routes (Vercel Edge Network).
-- **Bundle Budget**: Optimized for low-bandwidth cellular environments (1-bar LTE/3G) common in Philippine public hospitals.
-- **Printer Compatibility**: Generated PDFs and print views target standard monochrome laser and inkjet printers (Letter and A4 dimensions).
+- **Static / Edge Delivery**: Deployed as static assets and Edge-rendered Next.js routes at `https://tulongph.vercel.app`.
+- **Bundle Budget**: Optimized for low-bandwidth cellular environments (1-bar LTE/3G) common in Philippine public hospitals, with 5 precached offline shell routes in `public/sw.js`.
+- **Printer Compatibility**: Generated PDFs and print views target standard monochrome laser and inkjet printers (A4 / Letter dimensions).
 
 ## Open questions
 

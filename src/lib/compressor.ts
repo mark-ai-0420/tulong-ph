@@ -13,6 +13,7 @@ export interface CompressionResult {
 }
 
 const MAX_TARGET_BYTES = 1.95 * 1024 * 1024; // 1.95 MB (Safe ceiling for PCSO 2MB max)
+export const MAX_IMAGE_UPLOAD_BYTES = 20 * 1024 * 1024; // 20 MiB raw image upload cap
 
 /**
  * Compresses an image file (JPEG, PNG, WEBP, etc.) and converts it into a compliant PDF under 2MB.
@@ -26,6 +27,12 @@ export async function convertAndCompressImageToPdf(
   }
 
   const originalSize = file.size;
+  if (!Number.isFinite(originalSize) || originalSize <= 0) {
+    return Promise.reject(new Error('Selected image file is empty.'));
+  }
+  if (originalSize > MAX_IMAGE_UPLOAD_BYTES) {
+    return Promise.reject(new Error('Image exceeds the 20 MB upload limit. Please choose a smaller photo.'));
+  }
   const fileName = targetFileName || file.name.replace(/\.[^/.]+$/, '') + '.pdf';
 
   return new Promise((resolve, reject) => {
@@ -90,10 +97,9 @@ export async function convertAndCompressImageToPdf(
           }
 
           const compressedSize = pdfBlob.size;
-          const reductionPercentage = Math.max(
-            0,
-            Math.round(((originalSize - compressedSize) / originalSize) * 100)
-          );
+          const reductionPercentage = originalSize > 0
+            ? Math.max(0, Math.round(((originalSize - compressedSize) / originalSize) * 100))
+            : 0;
           const pdfDataUrl = await blobToDataUrl(pdfBlob);
 
           resolve({
@@ -209,10 +215,10 @@ export function getStandardizedDocFileName(
  * Formats byte size to human readable KB/MB
  */
 export function formatBytes(bytes: number, decimals = 1): string {
-  if (bytes === 0) return '0 Bytes';
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 Bytes';
   const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
   const sizes = ['Bytes', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  const i = Math.min(sizes.length - 1, Math.max(0, Math.floor(Math.log(bytes) / Math.log(k))));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
 }

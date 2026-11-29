@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateHospitalBill } from '../src/lib/billingCalculator.ts';
+import { calculateHospitalBill, toCentavos } from '../src/lib/billingCalculator.ts';
 import { matchPhilHealthCaseRate } from '../src/lib/data/philhealthRates.ts';
 
 test('Test 1: Senior Citizen in Private Hospital (₱100,000, Pneumonia)', () => {
@@ -179,4 +179,74 @@ test('Test 5: Boundary conditions', () => {
     diagnosis: 'Dengue',
   });
   assert.strictEqual(nbbEligible.isNoBalanceBillingEligible, true);
+});
+
+
+test('Test 6: Integer-centavo reconciliation, fractional private bill, capped deduction, zero bill, and DOH indigent/4Ps NBB', () => {
+  // Fractional private hospital bill (PHP 12,345.67, Senior Citizen, Pneumonia)
+  const fractional = calculateHospitalBill({
+    totalBill: 12345.67,
+    hospitalType: 'private',
+    isSeniorCitizen: true,
+    isPWD: false,
+    diagnosis: 'Pneumonia',
+    category: 'hospitalization',
+  });
+  assert.strictEqual(
+    toCentavos(fractional.totalBill) - toCentavos(fractional.totalSeniorPwdRelief) - toCentavos(fractional.philhealthDeductionAmount),
+    toCentavos(fractional.netRemainingBalance),
+  );
+  assert.strictEqual(fractional.netRemainingBalance, 0);
+
+  // Fractional private hospital bill with remaining balance (PHP 98,765.43, PWD, Dengue)
+  const fractionalRemaining = calculateHospitalBill({
+    totalBill: 98765.43,
+    hospitalType: 'private',
+    isSeniorCitizen: false,
+    isPWD: true,
+    diagnosis: 'Dengue',
+    category: 'hospitalization',
+  });
+  assert.strictEqual(
+    toCentavos(fractionalRemaining.totalBill) - toCentavos(fractionalRemaining.totalSeniorPwdRelief) - toCentavos(fractionalRemaining.philhealthDeductionAmount),
+    toCentavos(fractionalRemaining.netRemainingBalance),
+  );
+  assert.ok(fractionalRemaining.netRemainingBalance > 0);
+
+  // Indigent and 4Ps patients in public DOH hospitals are advisory-eligible for NBB
+  const indigentDoh = calculateHospitalBill({
+    totalBill: 45000.55,
+    hospitalType: 'public_doh',
+    isSeniorCitizen: false,
+    isPWD: false,
+    isIndigent: true,
+    diagnosis: 'Dengue',
+  });
+  assert.strictEqual(indigentDoh.isNoBalanceBillingEligible, true);
+  assert.strictEqual(
+    toCentavos(indigentDoh.totalBill) - toCentavos(indigentDoh.totalSeniorPwdRelief) - toCentavos(indigentDoh.philhealthDeductionAmount),
+    toCentavos(indigentDoh.netRemainingBalance),
+  );
+
+  const fourPsDoh = calculateHospitalBill({
+    totalBill: 30000,
+    hospitalType: 'public_doh',
+    isSeniorCitizen: false,
+    isPWD: false,
+    is4PsBeneficiary: true,
+    diagnosis: 'Dengue',
+  });
+  assert.strictEqual(fourPsDoh.isNoBalanceBillingEligible, true);
+
+  // Indigent in private hospital is NOT NBB eligible
+  const indigentPrivate = calculateHospitalBill({
+    totalBill: 30000,
+    hospitalType: 'private',
+    isSeniorCitizen: false,
+    isPWD: false,
+    isIndigent: true,
+    is4PsBeneficiary: true,
+    diagnosis: 'Dengue',
+  });
+  assert.strictEqual(indigentPrivate.isNoBalanceBillingEligible, false);
 });
