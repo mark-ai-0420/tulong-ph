@@ -21,12 +21,12 @@ import {
   PhoneCall,
   Info,
   Scale,
-  X,
   History,
 } from 'lucide-react';
-import { getNextLanguage, isLanguage, supportedLanguages } from '@/lib/i18n';
+import { getHtmlLang, getNextLanguage, isLanguage, supportedLanguages } from '@/lib/i18n';
 import type { Language } from '@/lib/i18n';
 import { clearAllUserData, loadDocuments } from '@/lib/storage';
+import { PisonetPrivacyDialog } from '@/components/shared/PisonetPrivacyDialog';
 
 const compactLanguageNames: Record<Language, string> = {
   taglish: 'Taglish',
@@ -38,6 +38,8 @@ const compactLanguageNames: Record<Language, string> = {
 export default function PrivacyPage() {
   const [language, setLanguage] = useState<Language>('taglish');
   const [isWipeModalOpen, setIsWipeModalOpen] = useState(false);
+  const [wiping, setWiping] = useState(false);
+  const [wipeError, setWipeError] = useState('');
   const [wipeStatus, setWipeStatus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -49,11 +51,18 @@ export default function PrivacyPage() {
         return 'taglish';
       }
     };
-    const syncLanguage = () => setLanguage(readLanguage());
+    const syncLanguage = () => {
+      const nextLang = readLanguage();
+      setLanguage(nextLang);
+      document.documentElement.lang = getHtmlLang(nextLang);
+    };
     const onStorage = (event: StorageEvent) => {
       if (event.key === 'tulong_lang' || event.key === null) syncLanguage();
     };
-    const onDataCleared = () => setLanguage('taglish');
+    const onDataCleared = () => {
+      setLanguage('taglish');
+      document.documentElement.lang = getHtmlLang('taglish');
+    };
 
     queueMicrotask(syncLanguage);
     window.addEventListener('storage', onStorage);
@@ -63,6 +72,10 @@ export default function PrivacyPage() {
       window.removeEventListener('tulongph-data-cleared', onDataCleared);
     };
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = getHtmlLang(language);
+  }, [language]);
 
   const handleToggleLanguage = () => {
     const nextLang = getNextLanguage(language);
@@ -75,6 +88,9 @@ export default function PrivacyPage() {
   };
 
   const handleExecuteWipe = async () => {
+    if (wiping) return;
+    setWiping(true);
+    setWipeError('');
     try {
       // 1. Revoke active document blob URLs from memory
       try {
@@ -88,21 +104,17 @@ export default function PrivacyPage() {
         // Continue wiping even if document loading fails
       }
 
-      // 2. Clean up any residual print iframes in the DOM
-      if (typeof document !== 'undefined') {
-        document.querySelectorAll('iframe[src^="blob:"]').forEach((el) => el.remove());
-      }
-
-      // 3. Purge storage layers (IndexedDB, localStorage, sessionStorage, caches)
+      // 2. Purge storage layers and tracked print artifacts
       await clearAllUserData();
       setLanguage('taglish');
 
-      // 4. Scrub browser history state so 'Back' cannot reload filled forms
+      // 3. Scrub browser history state so 'Back' cannot reload filled forms
       if (typeof window !== 'undefined' && window.history?.replaceState) {
         window.history.replaceState(null, '', '/');
       }
 
       setIsWipeModalOpen(false);
+      setWiping(false);
       setWipeStatus(
         language === 'taglish'
           ? 'Matagumpay na nabura ang lahat ng datos. Ibabalik ka sa Home...'
@@ -113,9 +125,11 @@ export default function PrivacyPage() {
         window.location.replace('/');
       }, 1200);
     } catch (err) {
-      console.error('Failed to wipe data:', err);
-      setIsWipeModalOpen(false);
-      setWipeStatus(
+      if (process.env.NODE_ENV !== 'production') {
+        console.error('Failed to wipe data:', err);
+      }
+      setWiping(false);
+      setWipeError(
         language === 'taglish'
           ? 'Nagkaroon ng aberya sa pagbura. Paki-clear ang browser cache nang manu-mano.'
           : 'Error purging data. Please clear browser cache manually.'
@@ -129,6 +143,12 @@ export default function PrivacyPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF9F5] text-slate-900 flex flex-col font-sans">
+      <a
+        href="#privacy-main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:rounded-lg focus:bg-[#1E2D40] focus:px-4 focus:py-2.5 focus:text-sm focus:font-bold focus:text-white focus:shadow-lg focus-ring"
+      >
+        Skip to main content
+      </a>
       {/* Toast Notification */}
       {wipeStatus && (
         <div
@@ -151,11 +171,11 @@ export default function PrivacyPage() {
               className="inline-flex items-center gap-2 h-11 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl bg-[#F3F2EC] hover:bg-[#EAE8E0] text-slate-800 hover:text-slate-950 font-bold text-xs sm:text-sm transition-colors border border-[#E2DFD6] focus-ring"
               title={isTaglish ? 'Bumalik sa Gabay sa Tulong' : 'Return to Aid Navigator'}
             >
-              <ArrowLeft className="w-4 h-4 text-blue-900 shrink-0" />
+              <ArrowLeft className="w-4 h-4 text-blue-900 shrink-0" aria-hidden="true" />
               <span>
                 {isTaglish
-                  ? '← Bumalik sa Gabay sa Tulong'
-                  : '← Return to Aid Navigator'}
+                  ? 'Bumalik sa Gabay sa Tulong'
+                  : 'Return to Aid Navigator'}
               </span>
             </Link>
 
@@ -179,7 +199,7 @@ export default function PrivacyPage() {
       </header>
 
       {/* Hero / Civic Editorial Banner */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8 sm:space-y-10">
+      <main id="privacy-main-content" tabIndex={-1} className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-8 sm:space-y-10 focus:outline-none">
         <div className="space-y-4 border-b border-[#E2DFD6] pb-8">
           {/* Authoritative Seal / Badge */}
           <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-bold bg-blue-50 text-blue-950 border border-blue-200/80 shadow-2xs">
@@ -201,7 +221,7 @@ export default function PrivacyPage() {
 
           <div className="flex flex-wrap items-center gap-3 pt-2 text-xs font-semibold text-slate-600">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
               {isTaglish ? '100% Client-Side Engine' : '100% Client-Side Engine'}
             </span>
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200">
@@ -890,85 +910,16 @@ export default function PrivacyPage() {
       </main>
 
       {/* Confirmation Modal for Live 1-Click Wipe Action */}
-      {isWipeModalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="wipe-modal-title"
-          aria-describedby="wipe-modal-desc"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setIsWipeModalOpen(false);
-          }}
-        >
-          <div
-            className="bg-white rounded-2xl max-w-md w-full border border-slate-200 shadow-2xl p-6 space-y-4 text-slate-900"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-start gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center shrink-0 border border-red-200">
-                  <Trash2 className="w-6 h-6 text-red-600" />
-                </div>
-                <div className="space-y-1">
-                  <h3
-                    id="wipe-modal-title"
-                    className="text-base sm:text-lg font-bold text-slate-900 leading-snug"
-                  >
-                    {isTaglish
-                      ? 'Kumpirmahin ang 1-Click Data Wipe?'
-                      : 'Confirm 1-Click Data Wipe?'}
-                  </h3>
-                  <span className="inline-block text-xs font-bold text-red-800 uppercase tracking-wider bg-red-50 px-2 py-0.5 rounded border border-red-200">
-                    {isTaglish ? 'Agad at Permanenteng Pagbura' : 'Immediate & Irreversible'}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsWipeModalOpen(false)}
-                className="w-11 h-11 min-h-[44px] min-w-[44px] rounded-xl hover:bg-slate-100 flex items-center justify-center text-slate-400 hover:text-slate-700 transition-colors cursor-pointer focus-ring"
-                aria-label="Close modal"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <p id="wipe-modal-desc" className="text-xs sm:text-sm text-slate-600 leading-relaxed font-medium">
-              {isTaglish
-                ? 'Buburahin nito ang lahat ng na-save na profile, mga dokumentong na-upload, medical diagnosis, at browser storage sa device na ito. Pagkatapos ay agad kang ibabalik sa panimulang pahina.'
-                : 'This will purge all cached patient profiles, uploaded clinical documents, diagnosis entries, and browser storage keys from this device, then safely redirect you to Home.'}
-            </p>
-
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-950 text-xs flex items-center gap-2 font-medium">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-              <span>
-                {isTaglish
-                  ? 'Hindi na ito maibabalik. Siguraduhing tapos na kayong mag-print kung may kailangan kayong kopya.'
-                  : 'This cannot be undone. Ensure you have printed any necessary copies before proceeding.'}
-              </span>
-            </div>
-
-            <div className="flex flex-col-reverse sm:flex-row items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setIsWipeModalOpen(false)}
-                className="w-full sm:w-auto min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-100 font-bold text-xs sm:text-sm transition-colors cursor-pointer focus-ring"
-              >
-                {isTaglish ? 'Kanselahin' : 'Cancel'}
-              </button>
-              <button
-                type="button"
-                onClick={handleExecuteWipe}
-                className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs sm:text-sm transition-all shadow-md shadow-red-900/20 active:scale-95 cursor-pointer flex items-center justify-center gap-2 focus-ring"
-              >
-                <Trash2 className="w-4 h-4" />
-                <span>{isTaglish ? 'Oo, Burahin ang Lahat' : 'Yes, Purge Everything'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <PisonetPrivacyDialog
+        open={isWipeModalOpen}
+        busy={wiping}
+        error={wipeError}
+        language={language}
+        titleId="wipe-modal-title"
+        descriptionId="wipe-modal-desc"
+        onCancel={() => setIsWipeModalOpen(false)}
+        onConfirm={handleExecuteWipe}
+      />
     </div>
   );
 }

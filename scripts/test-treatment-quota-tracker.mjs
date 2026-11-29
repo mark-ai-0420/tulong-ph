@@ -121,6 +121,7 @@ async function loadStorage({ failDefaultClear = false } = {}) {
   };
   const window = {
     BroadcastChannel,
+    caches: { keys: async () => [], delete: async () => true },
     addEventListener() {},
     removeEventListener() {},
     dispatchEvent() {},
@@ -132,6 +133,7 @@ async function loadStorage({ failDefaultClear = false } = {}) {
       if (id === 'idb-keyval') return idb;
       if (id === './data/phLocations.ts') return {};
       if (id === './gwaTracker' || id === './gwaTracker.ts') return { isGWATrackerRecord: () => false };
+      if (id === './printLifecycle.ts') return { purgePrintArtifacts: () => 0 };
       throw new Error(`Unexpected import in test: ${id}`);
     },
     window,
@@ -139,7 +141,9 @@ async function loadStorage({ failDefaultClear = false } = {}) {
       clear: () => local.clear(),
       getItem: key => local.get(key) ?? null,
       removeItem: key => local.delete(key),
-      setItem: (key, value) => local.set(key, value),
+      setItem: (key, value) => local.set(key, String(value)),
+      key: idx => Array.from(local.keys())[idx] ?? null,
+      get length() { return local.size; },
     },
     sessionStorage: { clear() {} },
     BroadcastChannel,
@@ -148,6 +152,8 @@ async function loadStorage({ failDefaultClear = false } = {}) {
     Date,
     setTimeout,
     clearTimeout,
+    setInterval: () => Symbol(),
+    clearInterval: () => {},
   }, { filename: 'storage.ts' });
   return { storage: module.exports, records, workerRecords, channels, local };
 }

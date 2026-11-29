@@ -2,29 +2,32 @@
 
 ## Summary
 
-TulongPH is an open-source, offline-ready civic web application that empowers distressed Filipino families to navigate Philippine government medical and crisis assistance programs (PhilHealth, Malasakit Centers / MAIP, PCSO MAP, DSWD AICS, DOLE, CHED/UNIFAST). It provides transparent aid-stacking calculations, a nationwide public hospital and desk directory, and low-ink printable official intake packets.
+TulongPH ([https://tulongph.vercel.app](https://tulongph.vercel.app)) is an open-source, offline-ready civic web application that empowers distressed Filipino families, students, and workers to navigate Philippine government medical, education, and labor assistance programs (PhilHealth, Malasakit Centers / MAIP, PCSO MAP, DSWD AICS, DOH CAF, CHED/UniFAST, DOST-SEI, TESDA, SSS, GSIS, Pag-IBIG, ECC, DOLE, and OWWA/DMW). It provides deterministic aid-stacking calculations, nationwide 18-region directories (including NIR), low-ink printable official intake packets, a unified 16-slot `<2MB` document vault, 4-language regional localization, and privacy-first local storage with optional encrypted `.tulongph` backup.
 
 ## Users and context
 
 - **Primary users**:
-  - Families and caregivers managing acute hospitalizations or medical crises under heavy stress.
+  - Families and caregivers managing acute hospitalizations, dialysis/chemotherapy, or medical crises under heavy stress.
+  - Students and parents navigating public/private tuition vouchers, scholarships, and LGU stipends.
+  - Private, government, informal, and OFW workers claiming statutory benefits, unpaid wages, pensions, or repatriation aid.
   - Medical Social Workers (MSWD) assessing indigent patients in public hospitals.
   - Citizens using public internet cafes (pisonet/computer shops) without private devices.
 - **Current workflow**:
   - Citizens endure manual queueing across multiple disconnected government desks without knowing which program applies first or what documents are required.
-  - Frequent rejection or delays caused by missing documents or applying to programs out of sequence.
+  - Frequent rejection or delays caused by missing documents, oversized portal scans (`>2MB`), or applying to programs out of sequence.
 - **Constraints**:
   - Low or intermittent cellular connectivity in hospital wards and remote provinces.
-  - Strict data privacy: no citizen medical or identifying information may be uploaded to central servers or third-party tracking services.
+  - Strict data privacy: no citizen medical, educational, or employment identifying information may be uploaded to central servers or third-party tracking services.
   - Printable documents must use minimal ink for economical printing at budget computer shops.
 
 ## Goals
 
 - Provide accurate deduction order and stacking estimates for medical hospital bills:
-  $$\text{Total Bill} \rightarrow \text{PhilHealth Case Rate} \rightarrow \text{PCSO MAP} \rightarrow \text{Malasakit (MAIP)} \rightarrow \text{DSWD AICS}$$
-- Generate pixel-accurate, pre-filled printable intake sheets (Malasakit Unified Intake Sheet, DSWD AICS Sheet, Requirements Checklist).
-- Maintain 100% client-side privacy with one-click data wipe for shared/public machines.
-- Support offline usage with PWA capabilities.
+  $$\text{Total Bill} \rightarrow \text{PhilHealth Case Rate / Z-Benefit} \rightarrow \text{Senior/PWD} \rightarrow \text{Malasakit (MAIP)} \rightarrow \text{PCSO / PACe / Senate} \rightarrow \text{DSWD AICS}$$
+- Provide deterministic scholarship eligibility matching (`/edukasyon`) and worker benefit, SEnA wage, pension, and MP2 calculators (`/manggagawa`).
+- Generate pixel-accurate, pre-filled printable intake sheets and worksheets across all three pillars using a reusable 16-slot `<2MB` client-side document vault.
+- Maintain 100% client-side privacy with 1-click Pisonet wipe, automatic idle privacy wipe, a dedicated `/privacy` center with `.tulongph` encrypted backup/restore for personal devices, and a dedicated `/install` PWA guide.
+- Support conversational localization in 4 Philippine languages (`taglish`, `cebuano`, `ilocano`, `en`) and offline usage across all 5 static app shell routes.
 
 ## Non-goals
 
@@ -36,21 +39,21 @@ TulongPH is an open-source, offline-ready civic web application that empowers di
 
 | ID | Requirement | Acceptance criteria | Priority |
 | --- | --- | --- | --- |
-| R1 | Triage & Aid-Stacking Engine | Computes accurate deduction sequence and remaining out-of-pocket costs across PhilHealth, PCSO, Malasakit, and DSWD. Zero and partial-bill edge cases handled cleanly. | Must |
-| R2 | Printable Intake Packet | Generates low-ink, black-and-white PDF intake documents client-side using `jsPDF`. Meets standard hospital social service format. | Must |
-| R3 | Malasakit Hospital Directory | Searchable directory of 200+ public hospitals across all 17 Philippine regions with desk hours, contact numbers, and classifications (DOH vs. LGU). | Must |
-| R4 | Pisonet / Privacy Wipe | 1-click total privacy wipe (`clearAllUserData()`) clearing `IndexedDB` and `localStorage` with explicit confirmation modal. | Must |
-| R5 | Education & Worker Pillars | Guidance wizards for CHED/TESDA education assistance and DOLE emergency employment/livelihood programs. | Should |
-| R6 | Offline / PWA Support | Functional offline access to triage guides, checklists, and cached directory data via Service Worker / PWA manifest. | Should |
+| R1 | Medical Triage, Aid Stacking & Trackers (`/`) | Computes accurate deduction sequence across PhilHealth (ACR, Z-Benefits, Konsulta/YAKAP), Senior/PWD, Malasakit, PCSO/PACe/Senate, CAF, and DSWD with clean zero/partial-bill handling; includes local GL cooldown tracker, 156-session dialysis/chemo quota tracker, and RA 6675 generic prescription guide. | Must |
+| R2 | Printable Intake Packets & 16-Slot Document Vault | Generates low-ink black-and-white PDF packets client-side using `jsPDF`; unified 16-slot `<2MB` vault compresses images via HTML5 `<canvas>` + `jsPDF` for reuse across Medical, Education, and Worker packets. | Must |
+| R3 | 18-Region Nationwide Directories | Searchable directories covering all 18 administrative regions (including NIR and BARMM): 200+ Malasakit hospitals, 192 schools/TESDA centers, LGU scholarships, and regional DOLE/NLRC/OWWA/ECC/SSS/Pag-IBIG/GSIS worker desks. | Must |
+| R4 | Privacy Center, Pisonet Wipe, Idle Guard & `.tulongph` Backup (`/privacy`) | 1-click wipe (`clearAllUserData()`) and 13-min warning / 15-min idle auto-wipe purge all `IndexedDB` stores, `localStorage`, `sessionStorage`, `CacheStorage`, and active print `blob:` URLs/iframes. Personal devices can export/restore AES-GCM 256-bit `.tulongph` backups with explicit Pisonet warnings. | Must |
+| R5 | Education & Worker Pillars with Trackers (`/edukasyon`, `/manggagawa`) | 13-program Education wizard with priority degree matcher, application calendar, and GWA/stipend retention tracker; 15-program Worker wizard with DOLE SEnA wage itemizer, SSS/GSIS pension & MP2 calculators, and OFW repatriation case tracker. | Must |
+| R6 | 4-Language Localization & Offline PWA (`/install`) | Full conversational i18n in `taglish`, `cebuano`, `ilocano`, and `en` synced via `tulong_lang`; Service Worker (`public/sw.js`) precaches all 5 static shell routes (`/`, `/edukasyon`, `/manggagawa`, `/privacy`, `/install`) with a dedicated `/install` guide. | Must |
 
 ## Risks and trust boundaries
 
-- **Zero Data Leakage**: All medical diagnoses, PhilHealth PINs, and personal records must reside solely in browser storage (`IndexedDB`). No analytics or telemetry on patient identity.
+- **Zero Data Leakage**: All medical diagnoses, PhilHealth PINs, school/employer details, and uploaded documents reside solely in browser storage (`IndexedDB`). No analytics or telemetry on applicant identity.
 - **Legal & Agency Clarity**: Clear disclaimers stating that TulongPH is an independent civic utility and that public assistance is free from government agencies. Never facilitate fixer transactions.
 
 ## Open questions
 
 | Question | Owner | Needed by |
 | --- | --- | --- |
-| Annual PhilHealth benefit ceiling updates for specific case rates | Product Owner | Q1 2027 |
-| Integration of additional LGU-specific financial assistance guidelines | Community Maintainers | Ongoing |
+| Annual PhilHealth benefit ceiling and NWPC wage order updates | Product Owner | Q1 2027 |
+| Ongoing updates to LGU-specific scholarship and financial assistance guidelines | Community Maintainers | Ongoing |

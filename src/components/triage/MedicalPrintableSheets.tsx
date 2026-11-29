@@ -76,9 +76,9 @@ export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, doc
               </div>
 
               <div>
-                <h4 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-2 rounded-lg text-slate-900">
+                <h3 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-2 rounded-lg text-slate-900">
                   Tamang Pagkakasunod-sunod sa Paglapit sa Ospital
-                </h4>
+                </h3>
                 <div className="space-y-2 text-xs">
                   <div className="p-2.5 border border-[#E2DFD6] bg-[#FAF9F5] rounded-xl text-xs">
                     <strong>1. Billing Counter (PhilHealth Deduction):</strong> Humingi ng SOA na may bawas na ng PhilHealth Case Rates at Senior/PWD 20% discount.
@@ -93,9 +93,9 @@ export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, doc
               </div>
 
               <div>
-                <h4 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-2 rounded-lg text-slate-900">
+                <h3 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-2 rounded-lg text-slate-900">
                   Talaan ng mga Kalakip na Dokumento (Checklist)
-                </h4>
+                </h3>
                 <div className="border border-[#E2DFD6] divide-y divide-[#E2DFD6] rounded-xl overflow-hidden text-xs">
                   <div className="p-2.5 flex items-center justify-between gap-2">
                     <div>
@@ -164,9 +164,9 @@ export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, doc
             <div className="space-y-4">
               {/* Part 1: Patient Data Grid */}
               <div>
-                <h4 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-1 rounded-t-lg text-slate-900">
+                <h3 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-1 rounded-t-lg text-slate-900">
                   Part I. Impormasyon ng Pasyente (Patient Profile)
-                </h4>
+                </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-4 border border-[#E2DFD6] text-xs">
                   <div className="p-2.5 border-b sm:border-r border-[#E2DFD6] sm:col-span-2">
                     <span className="text-xs text-slate-600 uppercase block font-semibold">Buong Pangalan</span>
@@ -199,9 +199,9 @@ export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, doc
 
               {/* Part 2: Medical Case & Billing */}
               <div>
-                <h4 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-1 rounded-t-lg text-slate-900">
+                <h3 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-1 rounded-t-lg text-slate-900">
                   Part II. Ospital at Datos sa Pagsingil (Clinical & Financial Breakdown)
-                </h4>
+                </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-4 border border-[#E2DFD6] text-xs">
                   <div className="p-2.5 border-r border-b border-[#E2DFD6] col-span-2">
                     <span className="text-xs text-slate-600 uppercase block font-semibold">Pangalan ng Ospital</span>
@@ -236,9 +236,9 @@ export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, doc
 
               {/* Part 3: Signatures & MSW Certification */}
               <div>
-                <h4 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-1 rounded-t-lg text-slate-900">
+                <h3 className="font-bold text-sm uppercase bg-slate-100 px-3 py-1.5 border border-[#E2DFD6] mb-1 rounded-t-lg text-slate-900">
                   Part III. Pagpapatunay, Lagda at Social Worker Assessment
-                </h4>
+                </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border border-[#E2DFD6] p-3.5 text-xs">
                   {/* Signature Box */}
                   <div className="border border-[#E2DFD6] p-3 flex flex-col justify-between h-32 text-center rounded-xl bg-white">
@@ -251,7 +251,7 @@ export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, doc
                   {/* Thumbmark Box */}
                   <div className="border border-[#E2DFD6] p-3 flex flex-col justify-between h-32 text-center rounded-xl bg-white">
                     <span className="text-xs text-slate-600 font-semibold block uppercase">Kanang Hinlalaki</span>
-                    <div className="w-16 h-16 border border-dashed border-slate-400 mx-auto my-auto flex items-center justify-center text-xs text-slate-400 rounded-lg">
+                    <div className="w-16 h-16 border border-dashed border-slate-400 mx-auto my-auto flex items-center justify-center text-xs text-slate-600 rounded-lg">
                       Right Thumb
                     </div>
                   </div>

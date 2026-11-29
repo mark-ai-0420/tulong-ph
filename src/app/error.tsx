@@ -11,14 +11,16 @@ interface ErrorProps {
 
 export default function GlobalError({ error, reset }: ErrorProps) {
   useEffect(() => {
-    console.error('Unhandled TulongPH Application Error:', error);
+    if (process.env.NODE_ENV !== 'production') {
+      console.error('Unhandled TulongPH Application Error:', error);
+    }
   }, [error]);
 
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center p-4 bg-[#FAF9F5] text-slate-900 font-sans">
+    <main className="min-h-[100dvh] flex items-center justify-center p-4 bg-[#FAF9F5] text-slate-900 font-sans">
       <div className="max-w-md w-full bg-white border border-[#E2DFD6] rounded-2xl p-6 sm:p-8 shadow-xs text-center space-y-5">
         <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center mx-auto shadow-2xs">
-          <AlertTriangle className="w-7 h-7" />
+          <AlertTriangle className="w-7 h-7" aria-hidden="true" />
         </div>
 
         <div className="space-y-2">
@@ -37,21 +39,21 @@ export default function GlobalError({ error, reset }: ErrorProps) {
           <button
             type="button"
             onClick={() => reset()}
-            className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 h-11 min-h-[44px] px-4 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors cursor-pointer"
+            className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors cursor-pointer focus-ring"
           >
-            <RefreshCw className="w-4 h-4" />
+            <RefreshCw className="w-4 h-4" aria-hidden="true" />
             <span>Subukang Muli / Retry</span>
           </button>
 
           <Link
             href="/"
-            className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 h-11 min-h-[44px] px-4 rounded-xl bg-white border border-[#E2DFD6] hover:bg-stone-50 text-slate-700 font-bold text-xs sm:text-sm shadow-2xs transition-colors cursor-pointer"
+            className="w-full sm:flex-1 inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl bg-white border border-[#E2DFD6] hover:bg-stone-50 text-slate-700 font-bold text-xs sm:text-sm shadow-2xs transition-colors cursor-pointer focus-ring"
           >
-            <Home className="w-4 h-4" />
+            <Home className="w-4 h-4" aria-hidden="true" />
             <span>Bumalik sa Home</span>
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

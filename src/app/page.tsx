@@ -4,6 +4,7 @@ import { useCivicRouteSync } from '@/components/shared/useCivicRouteSync';
 
 import React, { useState, useEffect, useRef } from 'react';
 import { CivicPageShell } from '@/components/shared/CivicPageShell';
+import { CivicDialog } from '@/components/shared/CivicDialog';
 import { CivicFooter } from '@/components/shared/CivicFooter';
 import { PisonetPrivacyDialog } from '@/components/shared/PisonetPrivacyDialog';
 import { CivicStatusBanner } from '@/components/shared/CivicStatusBanner';
@@ -47,7 +48,7 @@ export default function Home() {
   const [currentTab, setCurrentTab] = useState<string>('triage');
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isInfographicModalOpen, setIsInfographicModalOpen] = useState(false);
-  const { privacyToast, setPrivacyToast } = useCivicRouteSync(setLanguage);
+  const { privacyToast, setPrivacyToast } = useCivicRouteSync(setLanguage, language);
   const [bridgeNotice, setBridgeNotice] = useState(false);
   const [wiping, setWiping] = useState(false);
   const [wipeError, setWipeError] = useState('');
@@ -106,9 +107,11 @@ export default function Home() {
         ]);
         if (getWipeGeneration() !== generation) return;
         const loadedPatient = shared ? applySharedFamilyContextToPatient(savedP, shared) : savedP;
+        const now = new Date();
+        const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
         setPatient(loadedPatient);
         setRepresentative(savedR);
-        setMedicalCase(savedC);
+        setMedicalCase(savedC.dateAdmitted ? savedC : { ...savedC, dateAdmitted: localToday });
         setDocuments(savedDocs);
         setApplications(savedApps);
         const fromAnotherPillar = shared?.sourcePillar === 'education' || shared?.sourcePillar === 'worker';
@@ -117,7 +120,9 @@ export default function Home() {
           await savePatientProfile(loadedPatient);
         }
       } catch (err) {
-        console.error('Failed to load local state', err);
+        if (process.env.NODE_ENV !== 'production') {
+          console.error('Failed to load local state', err);
+        }
       } finally {
         if (getWipeGeneration() === generation) setIsLoaded(true);
       }
@@ -182,12 +187,7 @@ export default function Home() {
         }
       });
 
-      // 2. Clean up any residual print iframes in the DOM
-      if (typeof document !== 'undefined') {
-        document.querySelectorAll('iframe[src^="blob:"]').forEach((el) => el.remove());
-      }
-
-      // 3. Purge storage layers (IndexedDB, localStorage, sessionStorage, caches)
+      // 2. Purge storage layers and tracked print artifacts
       await clearAllUserData();
 
       // Navbar owns the successful full reload and the generic notice fragment.
@@ -215,60 +215,55 @@ export default function Home() {
           titleId="privacy-modal-title" descriptionId="privacy-modal-desc"
           onCancel={() => setIsPrivacyModalOpen(false)} onConfirm={handleConfirmWipeData} />
       {/* 5-Step Aid Stacking Infographic Modal */}
-      {isInfographicModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/70 backdrop-blur-xs animate-in fade-in duration-150 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="infographic-modal-title"
-        >
-          <div
-            className="relative w-full max-w-4xl my-auto max-h-[90vh] bg-white border border-[#E2DFD6] rounded-2xl shadow-xl overflow-hidden flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[#E2DFD6] bg-[#FAF9F5]">
-              <div>
-                <h2 id="infographic-modal-title" className="text-base sm:text-lg font-bold text-slate-900">
-                  {language === 'taglish' ? '5-Hakbang Aid Infographic' : '5-Step Aid Infographic'}
-                </h2>
-                <p className="text-xs text-slate-600">
-                  {language === 'taglish'
-                    ? 'Tamang pagkakasunod-sunod ng PhilHealth, Malasakit, PCSO, PACe, at DSWD'
-                    : 'Proper sequencing of PhilHealth, Malasakit, PCSO, PACe, and DSWD assistance'}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsInfographicModalOpen(false)}
-                className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-stone-200 text-slate-600 transition-colors focus-ring"
-                aria-label="Isara"
-              >
-                <X className="w-5 h-5" />
-              </button>
+      <CivicDialog
+        open={isInfographicModalOpen}
+        onClose={() => setIsInfographicModalOpen(false)}
+        titleId="infographic-modal-title"
+        className="fixed inset-0 m-auto w-[calc(100%_-_24px)] max-w-4xl max-h-[90dvh] rounded-2xl border border-[#E2DFD6] bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/70 overflow-hidden"
+      >
+        <div className="flex flex-col max-h-[90dvh]">
+          <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[#E2DFD6] bg-[#FAF9F5]">
+            <div>
+              <h2 id="infographic-modal-title" className="text-base sm:text-lg font-bold text-slate-900">
+                {language === 'taglish' ? '5-Hakbang Aid Infographic' : '5-Step Aid Infographic'}
+              </h2>
+              <p className="text-xs text-slate-600">
+                {language === 'taglish'
+                  ? 'Tamang pagkakasunod-sunod ng PhilHealth, Malasakit, PCSO, PACe, at DSWD'
+                  : 'Proper sequencing of PhilHealth, Malasakit, PCSO, PACe, and DSWD assistance'}
+              </p>
             </div>
+            <button
+              type="button"
+              onClick={() => setIsInfographicModalOpen(false)}
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl hover:bg-stone-200 text-slate-600 transition-colors focus-ring cursor-pointer"
+              aria-label={t.closeLabel}
+            >
+              <X className="w-5 h-5" aria-hidden="true" />
+            </button>
+          </div>
 
-            <div className="p-4 sm:p-6 overflow-y-auto space-y-6">
-              <StackingInfographic
-                language={language}
-                onSelectTab={(tab) => {
-                  setIsInfographicModalOpen(false);
-                  setCurrentTab(tab);
-                }}
-              />
-            </div>
+          <div className="p-4 sm:p-6 overflow-y-auto space-y-6">
+            <StackingInfographic
+              language={language}
+              onSelectTab={(tab) => {
+                setIsInfographicModalOpen(false);
+                setCurrentTab(tab);
+              }}
+            />
+          </div>
 
-            <div className="p-3 sm:p-4 border-t border-[#E2DFD6] bg-[#FAF9F5] flex justify-end">
-              <button
-                type="button"
-                onClick={() => setIsInfographicModalOpen(false)}
-                className="min-h-[44px] px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors focus-ring cursor-pointer"
-              >
-                {language === 'taglish' ? 'Isara' : 'Close'}
-              </button>
-            </div>
+          <div className="p-3 sm:p-4 border-t border-[#E2DFD6] bg-[#FAF9F5] flex justify-end">
+            <button
+              type="button"
+              onClick={() => setIsInfographicModalOpen(false)}
+              className="min-h-[44px] px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors focus-ring cursor-pointer"
+            >
+              {t.closeLabel}
+            </button>
           </div>
         </div>
-      )}
+      </CivicDialog>
       </>}>
       {privacyToast && <CivicStatusBanner language={language} onDismiss={() => setPrivacyToast(false)} />}
       {backupRestorePending && <p role="status" className="mb-4 rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 text-sm text-slate-900">

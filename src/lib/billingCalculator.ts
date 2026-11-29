@@ -6,6 +6,8 @@ export interface CalculationInput {
   hospitalType: HospitalType;
   isSeniorCitizen: boolean;
   isPWD: boolean;
+  isIndigent?: boolean;
+  is4PsBeneficiary?: boolean;
   patientAge?: number;
   diagnosis?: string;
   category?: EmergencyCategory;
@@ -26,17 +28,24 @@ export interface DetailedBillBreakdown {
   isNoBalanceBillingEligible: boolean;
 }
 
+export function toCentavos(amount: number): number {
+  const numeric = Number(amount);
+  if (!Number.isFinite(numeric)) return 0;
+  return Math.round(numeric * 100);
+}
+
 /**
  * Calculates hospital bill statutory deductions in the exact mandatory legal order:
  * 1. Senior Citizen / PWD 12% VAT exemption (private hospitals only, per RA 9994 / RA 10754)
  * 2. Senior Citizen / PWD 20% discount on VAT-exempt base
  * 3. PhilHealth All Case Rate (ACR) deduction capped at remaining balance
  * 4. Net remaining balance for Government Guarantee Letters (GL) / Charity Stacking
- * 5. Public DOH No Balance Billing (NBB) eligibility check
+ * 5. Public DOH No Balance Billing (NBB) advisory eligibility check (subject to basic/ward accommodation)
  */
 export function calculateHospitalBill(input: CalculationInput): DetailedBillBreakdown {
   const rawBill = Number(input.totalBill) || 0;
-  const totalBill = Math.max(0, Math.round(rawBill * 100) / 100);
+  const totalBillCents = Math.max(0, toCentavos(rawBill));
+  const totalBill = totalBillCents / 100;
 
   const isSeniorOrPwdApplied = Boolean(
     input.isSeniorCitizen ||
@@ -44,71 +53,66 @@ export function calculateHospitalBill(input: CalculationInput): DetailedBillBrea
       (typeof input.patientAge === 'number' && input.patientAge >= 60)
   );
 
-  let vatExemptSales = totalBill;
-  let vatAmountRemoved = 0;
-  let seniorPwdDiscountAmount = 0;
-  let totalSeniorPwdRelief = 0;
+  let vatExemptSalesCents = totalBillCents;
+  let vatAmountRemovedCents = 0;
+  let seniorPwdDiscountCents = 0;
+  let totalSeniorPwdReliefCents = 0;
 
-  if (totalBill > 0 && isSeniorOrPwdApplied) {
+  if (totalBillCents > 0 && isSeniorOrPwdApplied) {
     if (input.hospitalType === 'private') {
       // In private hospitals, standard bills are 12% VAT inclusive.
       // Under RA 9994 & RA 10754:
       // 1. Strip the 12% VAT to get VAT-exempt sales base
-      vatExemptSales = Math.round((totalBill / 1.12) * 100) / 100;
-      vatAmountRemoved = Math.round((totalBill - vatExemptSales) * 100) / 100;
+      vatExemptSalesCents = Math.round(totalBillCents / 1.12);
+      vatAmountRemovedCents = totalBillCents - vatExemptSalesCents;
 
       // 2. Compute 20% discount on the VAT-exempt sales base
-      seniorPwdDiscountAmount = Math.round((vatExemptSales * 0.2) * 100) / 100;
+      seniorPwdDiscountCents = Math.round(vatExemptSalesCents * 0.2);
 
       // 3. Total relief is the sum of VAT eliminated + 20% discount
-      totalSeniorPwdRelief = Math.round((vatAmountRemoved + seniorPwdDiscountAmount) * 100) / 100;
+      totalSeniorPwdReliefCents = vatAmountRemovedCents + seniorPwdDiscountCents;
     } else {
       // In public (DOH and LGU) hospitals, government services are non-VATable.
       // Full 20% discount applies directly to the hospital bill.
-      vatExemptSales = totalBill;
-      vatAmountRemoved = 0;
-      seniorPwdDiscountAmount = Math.round((totalBill * 0.2) * 100) / 100;
-      totalSeniorPwdRelief = seniorPwdDiscountAmount;
+      vatExemptSalesCents = totalBillCents;
+      vatAmountRemovedCents = 0;
+      seniorPwdDiscountCents = Math.round(totalBillCents * 0.2);
+      totalSeniorPwdReliefCents = seniorPwdDiscountCents;
     }
   }
 
   // Balance after statutory Senior/PWD relief
-  const balanceAfterSeniorPwd = Math.max(
-    0,
-    Math.round((totalBill - totalSeniorPwdRelief) * 100) / 100
-  );
+  const balanceAfterSeniorPwdCents = Math.max(0, totalBillCents - totalSeniorPwdReliefCents);
 
   // PhilHealth Case Rate matching
   const match = matchPhilHealthCaseRate(input.diagnosis, input.category, totalBill);
-  const rawPhilHealthRate = match.rate;
+  const rawPhilHealthRateCents = Math.max(0, toCentavos(match.rate));
 
   // PhilHealth deduction is capped at the balance remaining after Senior/PWD relief
-  const philhealthDeductionAmount = Math.min(rawPhilHealthRate, balanceAfterSeniorPwd);
+  const philhealthDeductionCents = Math.min(rawPhilHealthRateCents, balanceAfterSeniorPwdCents);
 
   // Net remaining balance (subject to Guarantee Letter / Malasakit Center / PCSO / DSWD)
-  const netRemainingBalance = Math.max(
-    0,
-    Math.round((balanceAfterSeniorPwd - philhealthDeductionAmount) * 100) / 100
-  );
+  const netRemainingBalanceCents = Math.max(0, balanceAfterSeniorPwdCents - philhealthDeductionCents);
 
   // Under Universal Health Care Act & PhilHealth Circular 2017-0017:
-  // Indigents, Seniors, PWDs, and Sponsored members admitted to Ward Accommodation
-  // in DOH-retained hospitals enjoy the No Balance Billing (NBB) policy.
+  // Indigents, 4Ps, Seniors, PWDs, and Sponsored members admitted to basic/ward accommodation
+  // in DOH-retained hospitals are advisory-eligible for No Balance Billing (NBB).
   const isNoBalanceBillingEligible =
-    input.hospitalType === 'public_doh' && isSeniorOrPwdApplied;
+    input.hospitalType === 'public_doh' &&
+    (isSeniorOrPwdApplied || Boolean(input.isIndigent) || Boolean(input.is4PsBeneficiary));
 
   return {
     totalBill,
     isSeniorOrPwdApplied,
-    vatExemptSales,
-    vatAmountRemoved,
-    seniorPwdDiscountAmount,
-    totalSeniorPwdRelief,
-    balanceAfterSeniorPwd,
-    philhealthDeductionAmount,
+    vatExemptSales: vatExemptSalesCents / 100,
+    vatAmountRemoved: vatAmountRemovedCents / 100,
+    seniorPwdDiscountAmount: seniorPwdDiscountCents / 100,
+    totalSeniorPwdRelief: totalSeniorPwdReliefCents / 100,
+    balanceAfterSeniorPwd: balanceAfterSeniorPwdCents / 100,
+    philhealthDeductionAmount: philhealthDeductionCents / 100,
     philhealthMatchedCondition: match.matchedName,
     isPhilhealthEstimated: match.isEstimated,
-    netRemainingBalance,
+    netRemainingBalance: netRemainingBalanceCents / 100,
     isNoBalanceBillingEligible,
   };
 }

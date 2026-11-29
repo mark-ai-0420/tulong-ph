@@ -23,16 +23,16 @@
 | Surface Border | `#E2DFD6` (`border-[#E2DFD6]`) | Hairline container dividers |
 | Primary Text | `#0F172A` (`text-slate-900`) | Headings and primary copy (WCAG AAA) |
 | Secondary Text | `#475569` (`text-slate-600`) | Subtitles, helper text, and metadata |
-| Institutional Accent | `#1E3A8A` / `#172554` | Primary actions and civic seal badges |
-| Verified / Offline | `#047857` / `#ECFDF5` | Offline-ready badge, completed checklist steps |
-| Pisonet Advisory | `#B45309` / `#FFFBEB` | Public computer warning banner |
+| Institutional Accent | `#1E2D40` / `#162231` | Primary actions, active pillar/tab states, and civic seal badges |
+| Verified / Offline | `#2D5245` / `#F2F5F3` | Mineral Sage for offline-ready badge, verified status, deductions, and completed checklist steps |
+| Civic Advisory / Pisonet | `#6E5434` / `#F6F2EA` | Warm Sandstone for public computer warnings, deadlines, and advisories |
 | Critical / Wipe | `#DC2626` / `#FEF2F2` | Privacy wipe actions and error alerts |
 
 ## Components and states
 
 | Component | Variants | Interaction and error states |
 | --- | --- | --- |
-| `Navbar` | Desktop horizontal, Mobile bottom rail | Sticky header, offline badge, pisonet wipe trigger |
+| `Navbar` | Sticky top header (desktop inline tabs, mobile top pillar switcher + scrollable tab rail) | Sticky top shell (`sticky top-0 z-50`), offline/privacy pill, 4-language toggle, `/install` link, and Pisonet wipe trigger |
 | `TriageWizard` | Step 1 (Intake), Step 2 (Bill), Step 3 (Stack) | Form field validations, inline error banners, live recalculation |
 | `HospitalDirectory` | Region filter, classification pill, search input | Instant client-side filter, dialable hotlines, copy desk address |
 | `PrintableForms` | Malasakit Sheet, DSWD AICS, Requirements Sheet | Live print preview, client-side PDF download (`jsPDF`) |

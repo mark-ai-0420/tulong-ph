@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import type { Language } from '@/lib/i18n';
 import type { WorkerProfileInput } from '@/types/worker';
 import type { StoredDocument } from '@/types/assistance';
-import { loadOFWCaseTracker, WORKER_WORKSHEET_LIMITS, type WorkerWorksheetFields } from '@/lib/storage';
+import { isWipingInProgress, loadOFWCaseTracker, WORKER_WORKSHEET_LIMITS, type WorkerWorksheetFields } from '@/lib/storage';
 import { calculateWorkerBenefitsAndLoans } from '@/lib/workerBenefitsCalculator';
 import { generateWorkerWorksheetPdf, type WorkerWorksheetSelection } from '@/lib/pdfGenerator';
 import { DocumentVault } from '@/components/DocumentVault';
@@ -160,7 +160,7 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
   }
   return <section className={moving ? "overflow-x-clip motion-reduce:overflow-x-visible" : "overflow-visible"}><div onAnimationEnd={e => { if (e.target === e.currentTarget) setMoving(false); }} className="space-y-6 animate-step-enter step-enter-forward">
     <style>{`@media print { @page { size: A4; margin: 15mm; } .worker-packet { color: #111; background: white; } .worker-packet article { break-inside: auto; border: 0; padding: 0; margin: 0; } .worker-packet article + article { break-before: page; } }`}</style>
-    <div className="print:hidden"><CivicViewHeader icon={Printer} badge={english ? 'Print-ready preparation worksheets' : 'Print-ready na preparation worksheets'} title="Printable Worker Packet" description={english ? 'Choose a worksheet and add your details. These preparation worksheets stay in the current tab and are not official filed applications.' : 'Pumili ng worksheet at idagdag ang detalye mo. Preparation worksheet lang ito, hindi official filed application. Nasa kasalukuyang tab ang datos.'} actions={<><button type="button" onClick={() => window.print()} className={civicPrimary}><Printer aria-hidden="true" className="h-4 w-4" />{english ? 'Print / Save as PDF' : 'I-print / Save as PDF'}</button><button type="button" disabled={busy} onClick={() => void download()} className={civicSecondary}><Download aria-hidden="true" className="h-4 w-4" />{busy ? (english ? 'Generating PDF...' : 'Ginagawa ang PDF...') : 'Download PDF'}</button><button type="button" disabled={busy} onClick={() => void handleShare()} className={civicSecondary}><Share2 aria-hidden="true" className="h-4 w-4" />{english ? 'Share' : 'Ibahagi'}</button></>} /></div>
+    <div className="print:hidden"><CivicViewHeader icon={Printer} badge={english ? 'Print-ready preparation worksheets' : 'Print-ready na preparation worksheets'} title="Printable Worker Packet" description={english ? 'Choose a worksheet and add your details. These preparation worksheets stay in the current tab and are not official filed applications.' : 'Pumili ng worksheet at idagdag ang detalye mo. Preparation worksheet lang ito, hindi official filed application. Nasa kasalukuyang tab ang datos.'} actions={<><button type="button" onClick={() => { if (isWipingInProgress()) return; window.print(); }} className={civicPrimary}><Printer aria-hidden="true" className="h-4 w-4" />{english ? 'Print / Save as PDF' : 'I-print / Save as PDF'}</button><button type="button" disabled={busy} onClick={() => void download()} className={civicSecondary}><Download aria-hidden="true" className="h-4 w-4" />{busy ? (english ? 'Generating PDF...' : 'Generating PDF...') : 'Download PDF'}</button><button type="button" disabled={busy} onClick={() => void handleShare()} className={civicSecondary}><Share2 aria-hidden="true" className="h-4 w-4" />{english ? 'Share' : 'Ibahagi'}</button></>} /></div>
     <div role="group" aria-label={english ? 'Worksheet selector' : 'Pumili ng worksheet'} className="flex min-w-0 flex-wrap gap-2 print:hidden">
       {worksheetOptions.map(option => <button key={option.value} type="button" aria-pressed={selectedWorksheet === option.value} onClick={() => setSelectedWorksheet(option.value)} className={`${selectedWorksheet === option.value ? civicSelectedPill : civicPill} min-w-0 whitespace-normal break-words`}>
         {option.label}
@@ -187,13 +187,13 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
     {fields.worksheetUnpaidDetails.includes('TOTAL ESTIMATED SENA CLAIM:') && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 print:hidden">
       {english ? 'The wage estimate is pre-filled in the DOLE SEnA worksheet below.' : 'Nailipat na ang tantiya sa DOLE SEnA worksheet sa ibaba.'}
     </p>}
-    {successToast && <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900"><CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />{successToast}</p>}
-    {error && <p role="alert">{error}</p>}
+    {successToast && <p role="status" aria-live="polite" className="print:hidden flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900"><CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />{successToast}</p>}
+    {error && <p role="alert" className="print:hidden text-sm text-red-800">{error}</p>}
     {ofwCaseUnavailable && <p role="alert" className="print:hidden text-sm text-amber-900">{english ? 'Saved OFW case details could not be loaded.' : 'Hindi na-load ang naka-save na OFW case.'}</p>}
     <div className={civicPaperMat}><p className="mb-4 text-xs font-semibold text-slate-600 print:hidden">{english ? `Preview: ${selectedLabel}, low-ink A4 print` : `Preview: ${selectedLabel}, matipid sa tinta`}</p><div className={`worker-packet ${civicPaper} min-w-0 space-y-8 tabular-nums`}>
       {ofwCase && <OFWCaseTrackerCard record={ofwCase} onChange={() => undefined} language={language} readOnly />}
       {visibleSections.map(section => <article key={section.key} className="min-w-0 space-y-3 border-b border-[#E2DFD6] pb-6 last:border-0">
-      <h3 className="text-lg font-bold mb-3">{section.title}</h3>{section.lines.map((line, i) => <p key={i} className="text-sm mb-2 whitespace-pre-wrap break-words">{line}</p>)}
+      <h2 className="text-lg font-bold mb-3">{section.title}</h2>{section.lines.map((line, i) => <p key={i} className="text-sm mb-2 whitespace-pre-wrap break-words">{line}</p>)}
       {section.checklistItems?.map(item => {
         const status = getChecklistDocumentStatus(item, documents, 'worker');
         const marker = status?.status === 'ready' ? '[x]' : '[ ]';

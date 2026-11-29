@@ -50,7 +50,7 @@ export default function EducationPage() {
   const [wipeError, setWipeError] = useState('');
   const [writesDisabled, setWritesDisabled] = useState(false);
   const manualWipe = useRef(false);
-  const { privacyToast, setPrivacyToast } = useCivicRouteSync(setLanguage);
+  const { privacyToast, setPrivacyToast } = useCivicRouteSync(setLanguage, language);
   const [bridgeNotice, setBridgeNotice] = useState(false);
   const [bridgeSource, setBridgeSource] = useState('medical');
 

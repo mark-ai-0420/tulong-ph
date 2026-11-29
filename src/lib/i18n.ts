@@ -97,6 +97,29 @@ export const translations = {
     errDobRequired: 'Date of birth is required',
     errRepNameRequired: 'Representative full name is required',
     errRepRelRequired: 'Please specify relationship to patient',
+
+    // Shared Chrome & Privacy Dialog
+    closeLabel: 'Close',
+    navGuideCalc: 'Guide and Calculator',
+    navPillarMedical: 'Health & Hospital',
+    navPillarEducation: 'Education & Scholarship',
+    navPillarWorker: 'Workers & Benefits',
+    navSavedLocalShort: 'Local',
+    navSavedLocalLong: 'Saved locally',
+    navSavedLocalTitle: 'Zero server uploads. Learn more in our Data Privacy Charter.',
+    navWipeShort: 'Clear Data',
+    navWipeAria: 'Clear All Data (Pisonet / Shop Mode)',
+    navInstallShort: 'Install App',
+    navInstallAria: 'How to install TulongPH on your phone (Android & iOS)',
+    pisonetTitle: 'Clear All Data from this Device?',
+    pisonetBadge: 'Computer Shop Mode',
+    pisonetDesc: 'Using a public computer or internet cafe? This clears medical, education and worker profiles, PhilHealth PINs and uploaded documents from this browser so the next user cannot access your records.',
+    pisonetWarning: 'This cannot be undone. Ensure you have downloaded or printed your forms before proceeding.',
+    pisonetCharterPrompt: 'Want to know how your data is protected?',
+    pisonetCharterLink: 'Read our Data Privacy Charter ->',
+    pisonetCancel: 'Cancel',
+    pisonetClearing: 'Clearing...',
+    pisonetConfirm: 'Yes, Wipe All Data',
   },
   taglish: {
     appName: 'TulongPH',
@@ -194,6 +217,29 @@ export const translations = {
     errDobRequired: 'Pakilagay ang petsa ng kapanganakan',
     errRepNameRequired: 'Pakisulat ang buong pangalan ng kinatawan',
     errRepRelRequired: 'Pakitukoy ang inyong relasyon sa pasyente',
+
+    // Shared Chrome & Privacy Dialog
+    closeLabel: 'Isara',
+    navGuideCalc: 'Gabay at Kompyutasyon',
+    navPillarMedical: 'Kalusugan at Ospital',
+    navPillarEducation: 'Edukasyon at Scholarship',
+    navPillarWorker: 'Manggagawa at Benepisyo',
+    navSavedLocalShort: 'Naka-save',
+    navSavedLocalLong: 'Naka-save sa device',
+    navSavedLocalTitle: 'Zero server uploads. Alamin sa Data Privacy Charter.',
+    navWipeShort: 'Burahin ang Data',
+    navWipeAria: 'Burahin ang Aking Datos (Pisonet / Shop Mode)',
+    navInstallShort: 'I-install ang App',
+    navInstallAria: 'Paano i-install ang TulongPH sa telepono (Android at iOS)',
+    pisonetTitle: 'Burahin ang Lahat ng Datos sa Computer na Ito?',
+    pisonetBadge: 'Pisonet / Shop Mode',
+    pisonetDesc: 'Nasa computer shop o pisonet ka ba? Buburahin nito ang inyong medical, education at worker profiles, PhilHealth PIN, at na-upload na mga dokumento mula sa browser na ito upang hindi makita ng susunod na gagamit ng computer.',
+    pisonetWarning: 'Hindi na maibabalik ang datos kapag nabura na. Siguraduhing na-download o na-print na ang inyong mga form.',
+    pisonetCharterPrompt: 'Nais malaman kung paano pinoprotektahan ang iyong datos?',
+    pisonetCharterLink: 'Basahin ang aming Data Privacy Charter ->',
+    pisonetCancel: 'Kanselahin',
+    pisonetClearing: 'Binubura...',
+    pisonetConfirm: 'Oo, Burahin ang Lahat',
   },
   cebuano: {
     appName: 'TulongPH',
@@ -277,6 +323,27 @@ export const translations = {
     errDobRequired: 'Kinahanglan ibutang ang petsa sa pagkatawo',
     errRepNameRequired: 'Palihog isulat ang tibuok ngalan sa representante',
     errRepRelRequired: 'Palihog isulti ang inyong relasyon sa pasyente',
+    closeLabel: 'Sirado',
+    navGuideCalc: 'Giya ug Kwenta',
+    navPillarMedical: 'Panglawas ug Ospital',
+    navPillarEducation: 'Edukasyon ug Scholarship',
+    navPillarWorker: 'Mamumuo ug Benepisyo',
+    navSavedLocalShort: 'Naka-save',
+    navSavedLocalLong: 'Naka-save sa device',
+    navSavedLocalTitle: 'Walay server upload. Basaha ang Data Privacy Charter.',
+    navWipeShort: 'Papasa ang Datos',
+    navWipeAria: 'Papasa ang Tanang Datos (Pisonet / Shop Mode)',
+    navInstallShort: 'I-install ang App',
+    navInstallAria: 'Unsaon pag-install sa TulongPH sa telepono (Android ug iOS)',
+    pisonetTitle: 'Papason ang Tanang Datos niining Computer?',
+    pisonetBadge: 'Pisonet / Shop Mode',
+    pisonetDesc: 'Naggamit ka ba og computer shop o pisonet? Papason niini ang imong medical, education ug worker profiles, PhilHealth PIN, ug mga dokumento niining browser aron dili makita sa sunod nga mogamit.',
+    pisonetWarning: 'Dili na kini mabalik kon mapapas na. Siguroha nga na-download o na-print na ang imong mga porma.',
+    pisonetCharterPrompt: 'Gusto makahibalo unsaon pagpanalipod sa imong datos?',
+    pisonetCharterLink: 'Basaha ang among Data Privacy Charter ->',
+    pisonetCancel: 'Kanselahon',
+    pisonetClearing: 'Gipapas...',
+    pisonetConfirm: 'Oo, Papasa ang Tanan',
   },
   ilocano: {
     appName: 'TulongPH',
@@ -360,6 +427,27 @@ export const translations = {
     errDobRequired: 'Masapul nga ited ti petsa ti pannakaiyanak',
     errRepNameRequired: 'Pangngaasi a suratam ti naan-anay a nagan ti representante',
     errRepRelRequired: 'Pangngaasi a ibagam ti pannakainaigmo iti pasyente',
+    closeLabel: 'Irikep',
+    navGuideCalc: 'Giya ken Kwenta',
+    navPillarMedical: 'Salun-at ken Ospital',
+    navPillarEducation: 'Edukasion ken Scholarship',
+    navPillarWorker: 'Mangmangged ken Benepisio',
+    navSavedLocalShort: 'Naidulin',
+    navSavedLocalLong: 'Naidulin iti device',
+    navSavedLocalTitle: 'Awan ti server upload. Basaen ti Data Privacy Charter.',
+    navWipeShort: 'Ikkaten ti Datos',
+    navWipeAria: 'Ikkaten Amin a Datos (Pisonet / Shop Mode)',
+    navInstallShort: 'I-install ti App',
+    navInstallAria: 'Kasano nga i-install ti TulongPH iti telepono (Android ken iOS)',
+    pisonetTitle: 'Ikkaten Amin a Datos iti Daytoy a Computer?',
+    pisonetBadge: 'Pisonet / Shop Mode',
+    pisonetDesc: 'Agus-usarka kadi iti computer shop wenno pisonet? Ikkaten daytoy ti medical, education ken worker profiles, PhilHealth PIN, ken dagiti dokumento iti daytoy a browser tapno saan a makita ti sumaruno nga agusar.',
+    pisonetWarning: 'Saanen a maisubli no maikkat. Siguraduem a na-download wenno na-print dagiti pormam.',
+    pisonetCharterPrompt: 'Kayatmo a maammuan no kasano a maprotektaran ti datosmo?',
+    pisonetCharterLink: 'Basaen ti Data Privacy Charter mi ->',
+    pisonetCancel: 'Kanselaen',
+    pisonetClearing: 'Maik-ikkat...',
+    pisonetConfirm: 'Wen, Ikkaten Amin',
   },
 };
 
@@ -372,6 +460,20 @@ export const supportedLanguages = [
 
 export function isLanguage(value: unknown): value is Language {
   return typeof value === 'string' && supportedLanguages.some(({ id }) => id === value);
+}
+
+export function getHtmlLang(language: Language): string {
+  switch (language) {
+    case 'taglish':
+      return 'fil-PH';
+    case 'cebuano':
+      return 'ceb';
+    case 'ilocano':
+      return 'ilo';
+    case 'en':
+    default:
+      return 'en-PH';
+  }
 }
 
 export function getNextLanguage(current: Language): Language {

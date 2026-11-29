@@ -289,10 +289,23 @@ test('privacy wipe rejects pending document uploads and permits fresh saves in t
     }
     postMessage() {}
   }
-  runInNewContext(code, { exports: module.exports, require: () => idb,
-    window: { addEventListener() {}, dispatchEvent() {}, BroadcastChannel: MockBroadcastChannel },
+  runInNewContext(code, { exports: module.exports,
+    require: id => id === './printLifecycle.ts' ? { purgePrintArtifacts: () => 0 } : idb,
+    window: {
+      addEventListener() {},
+      dispatchEvent() {},
+      BroadcastChannel: MockBroadcastChannel,
+      caches: { keys: async () => [], delete: async () => true },
+    },
     BroadcastChannel: MockBroadcastChannel, Event,
-    localStorage: { setItem: (key, value) => local.set(key, value), getItem: key => local.get(key), clear: () => local.clear() },
+    localStorage: {
+      setItem: (key, value) => local.set(key, value),
+      getItem: key => local.get(key) ?? null,
+      removeItem: key => local.delete(key),
+      key: idx => Array.from(local.keys())[idx] ?? null,
+      get length() { return local.size; },
+      clear: () => local.clear(),
+    },
     sessionStorage: { clear() {} } });
   const storage = module.exports;
   await storage.saveWorkerSession(defaultWorkerProfile);

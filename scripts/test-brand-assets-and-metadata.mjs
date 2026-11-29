@@ -163,8 +163,21 @@ test('manifest and every route export complete independent civic metadata', () =
 });
 
 test('owned UTF-8 sources contain no em dash', () => {
-  const handoff = read('.agent-handoff.md');
-  const owned = handoff.split('  - `').slice(1).map(part => part.split('`')[0]).filter(path => !/\.(png|ico)$/.test(path));
-  assert.ok(owned.length >= 15);
-  for (const path of new Set([...owned, 'src/components/shared/tulongLogo.json'])) assert.ok(!read(path).includes('\u2014'), path);
+  const brandAndMetadataSources = [
+    'scripts/generate-brand-assets.mjs',
+    'scripts/test-brand-assets-and-metadata.mjs',
+    'src/components/shared/TulongLogo.tsx',
+    'src/components/shared/tulongLogo.json',
+    'src/components/Navbar.tsx',
+    'src/components/shared/CivicFooter.tsx',
+    'src/app/not-found.tsx',
+    'src/app/manifest.ts',
+    'src/app/layout.tsx',
+    'src/app/edukasyon/layout.tsx',
+    'src/app/manggagawa/layout.tsx',
+    'src/app/install/layout.tsx',
+    'src/app/privacy/layout.tsx',
+  ];
+  assert.equal(brandAndMetadataSources.length, 13);
+  for (const path of brandAndMetadataSources) assert.ok(!read(path).includes('\u2014'), path);
 });

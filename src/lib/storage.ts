@@ -8,6 +8,7 @@ import type { OFWCaseRecord } from './ofwTracker';
 import { isGWATrackerRecord, type GWATrackerRecord } from './gwaTracker.ts';
 import type { WorkerProfileInput } from '@/types/worker';
 import { getCity, getProvince, resolveLocationMetadata } from './data/phLocations.ts';
+import { purgePrintArtifacts } from './printLifecycle.ts';
 
 export type RestoreSessionToken = symbol;
 let activeRestoreToken: RestoreSessionToken | null = null;
@@ -109,11 +110,95 @@ export async function ensureReadyForStorage(): Promise<void> {
   finally { storageReadiness = null; }
 }
 
+export const WIPE_ACTIVE_PREFIX = 'tulongph-wipe-active:';
+export const WIPE_OUTCOME_KEY = 'tulongph-wipe-outcome';
+export const WIPE_LEASE_TTL_MS = 60_000;
+export const WIPE_HEARTBEAT_INTERVAL_MS = 15_000;
+
 let wiping = false;
 let wipeGeneration = 0;
+const activeWipeIds = new Set<string>();
+
+interface WipeLeaseRecord {
+  startedAt: number;
+  heartbeatAt: number;
+}
+
+function listLocalStorageKeys(): string[] {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return [];
+  try {
+    if (typeof localStorage.length === 'number' && typeof localStorage.key === 'function') {
+      const keys: string[] = [];
+      for (let i = 0; i < localStorage.length; i += 1) {
+        const key = localStorage.key(i);
+        if (typeof key === 'string') keys.push(key);
+      }
+      return keys;
+    }
+    return Object.keys(localStorage);
+  } catch {
+    return [];
+  }
+}
+
+function parseWipeLease(raw: string | null): WipeLeaseRecord | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<WipeLeaseRecord>;
+    if (typeof parsed.startedAt === 'number' && Number.isFinite(parsed.startedAt)
+      && typeof parsed.heartbeatAt === 'number' && Number.isFinite(parsed.heartbeatAt)) {
+      return { startedAt: parsed.startedAt, heartbeatAt: parsed.heartbeatAt };
+    }
+  } catch {
+    /* Ignore malformed marker. */
+  }
+  return null;
+}
+
+function hasActiveWipeMarker(now = Date.now()): boolean {
+  for (const key of listLocalStorageKeys()) {
+    if (!key.startsWith(WIPE_ACTIVE_PREFIX)) continue;
+    try {
+      const lease = parseWipeLease(localStorage.getItem(key));
+      if (lease && now - lease.heartbeatAt < WIPE_LEASE_TTL_MS) {
+        return true;
+      }
+    } catch {
+      /* Ignore storage read errors. */
+    }
+  }
+  return false;
+}
+
+function isOwnLeaseActive(wipeId: string, now = Date.now()): boolean {
+  if (!activeWipeIds.has(wipeId)) return false;
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return true;
+  try {
+    const lease = parseWipeLease(localStorage.getItem(`${WIPE_ACTIVE_PREFIX}${wipeId}`));
+    if (!lease) return false;
+    return now - lease.heartbeatAt < WIPE_LEASE_TTL_MS;
+  } catch {
+    return false;
+  }
+}
+
+function parsePrivacyMessage(data: unknown): { type: 'wipe-start' | 'wipe-complete' | 'wipe-failed'; wipeId: string } | null {
+  if (data === 'wipe-start' || data === 'wipe-complete' || data === 'wipe-failed') {
+    return { type: data, wipeId: 'legacy' };
+  }
+  if (typeof data === 'object' && data !== null && 'type' in data) {
+    const type = (data as { type?: unknown }).type;
+    const wipeId = (data as { wipeId?: unknown }).wipeId;
+    if ((type === 'wipe-start' || type === 'wipe-complete' || type === 'wipe-failed')
+      && typeof wipeId === 'string' && wipeId.length > 0) {
+      return { type, wipeId };
+    }
+  }
+  return null;
+}
 
 export function isWipingInProgress(): boolean {
-  return wiping;
+  return wiping || activeWipeIds.size > 0 || hasActiveWipeMarker();
 }
 
 export function getWipeGeneration(): number {
@@ -130,14 +215,27 @@ const privacyChannel = typeof window !== 'undefined' && 'BroadcastChannel' in wi
   ? new BroadcastChannel('tulongph-privacy') : null;
 if (privacyChannel) {
   privacyChannel.onmessage = (event: MessageEvent<unknown>) => {
-    if (event.data === 'wipe-start') { wipeGeneration++; wiping = true; }
-    if (event.data === 'wipe-complete') {
+    const message = parsePrivacyMessage(event.data);
+    if (!message) return;
+    if (message.type === 'wipe-start') {
       wipeGeneration++;
+      activeWipeIds.add(message.wipeId);
+      purgePrintArtifacts();
+    }
+    if (message.type === 'wipe-complete') {
+      wipeGeneration++;
+      activeWipeIds.delete(message.wipeId);
       wiping = true;
+      purgePrintArtifacts();
       try { sessionStorage.clear(); } catch { window.alert('Burahin ang session data sa browser bago umalis.'); }
       window.dispatchEvent(new Event('tulongph-data-cleared'));
     }
-    if (event.data === 'wipe-failed') wiping = false;
+    if (message.type === 'wipe-failed') {
+      activeWipeIds.delete(message.wipeId);
+      if (activeWipeIds.size === 0 && !hasActiveWipeMarker()) {
+        wiping = false;
+      }
+    }
   };
 }
 
@@ -195,7 +293,7 @@ if (backupChannel) {
 
 export function beginBackupRestore(): RestoreSessionToken | null {
   reconcileRestoreLockState();
-  if (restoreLockActive || wiping || getActivePersistentLock() !== null) return null;
+  if (restoreLockActive || isWipingInProgress() || getActivePersistentLock() !== null) return null;
   lastCompletedAt = Math.max(lastCompletedAt, Number(localStorage.getItem(RESTORE_COMPLETED_KEY)) || 0);
   const startedAt = Math.max(Date.now(), lastCompletedAt + 1);
   const sessionId = crypto.randomUUID();
@@ -253,9 +351,42 @@ if (typeof window !== 'undefined') {
     }
   });
   window.addEventListener('storage', event => {
-    if (event.key === null && !privacyChannel) {
+    if (event.key?.startsWith(WIPE_ACTIVE_PREFIX)) {
+      const id = event.key.slice(WIPE_ACTIVE_PREFIX.length);
+      if (event.newValue) {
+        const lease = parseWipeLease(event.newValue);
+        if (lease && Date.now() - lease.heartbeatAt < WIPE_LEASE_TTL_MS) {
+          wipeGeneration++;
+          activeWipeIds.add(id);
+          purgePrintArtifacts();
+        }
+      } else {
+        activeWipeIds.delete(id);
+      }
+      return;
+    }
+    if (event.key === WIPE_OUTCOME_KEY && event.newValue) {
+      try {
+        const outcome = JSON.parse(event.newValue) as { wipeId?: string; status?: string };
+        if (typeof outcome.wipeId === 'string') {
+          activeWipeIds.delete(outcome.wipeId);
+        }
+        if (outcome.status === 'complete') {
+          wipeGeneration++;
+          wiping = true;
+          purgePrintArtifacts();
+          try { sessionStorage.clear(); } catch { window.alert('Burahin ang session data sa browser bago umalis.'); }
+          window.dispatchEvent(new Event('tulongph-data-cleared'));
+        }
+      } catch {
+        /* Ignore malformed outcome payload. */
+      }
+      return;
+    }
+    if (event.key === null && !privacyChannel && !hasActiveWipeMarker()) {
       wipeGeneration++;
       wiping = true;
+      purgePrintArtifacts();
       try { sessionStorage.clear(); } catch { window.alert('Burahin ang session data sa browser bago umalis.'); }
       window.dispatchEvent(new Event('tulongph-data-cleared'));
     }
@@ -283,14 +414,14 @@ interface RestoreJournal {
 }
 
 export async function saveRestoreJournal(token: RestoreSessionToken, snapshot: BackupBundle): Promise<void> {
-  if (wiping || !canWriteDuringRestore(token)) throw new Error('RESTORE_SESSION_LOST');
+  if (isWipingInProgress() || !canWriteDuringRestore(token)) throw new Error('RESTORE_SESSION_LOST');
   const generation = wipeGeneration;
   const sessionId = restoreSessionId;
   if (sessionId === null) throw new Error('RESTORE_SESSION_LOST');
   const journal = { sessionId, snapshot };
   localStorage.setItem(RESTORE_JOURNAL_SESSION_KEY, sessionId);
   await set(`${RESTORE_JOURNAL_KEY}_${sessionId}`, journal);
-  if (wiping || generation !== wipeGeneration || !canWriteDuringRestore(token)) throw new Error('RESTORE_SESSION_LOST');
+  if (isWipingInProgress() || generation !== wipeGeneration || !canWriteDuringRestore(token)) throw new Error('RESTORE_SESSION_LOST');
 }
 
 async function deleteRestoreJournal(sessionId: string | null): Promise<void> {
@@ -307,7 +438,7 @@ export async function clearRestoreJournal(token?: RestoreSessionToken): Promise<
 
 export async function recoverAbandonedRestore(): Promise<boolean> {
   const persistentLock = typeof window === 'undefined' ? null : localStorage.getItem(RESTORE_LOCK_KEY);
-  if (typeof window === 'undefined' || wiping || getActivePersistentLock() !== null) return false;
+  if (typeof window === 'undefined' || isWipingInProgress() || getActivePersistentLock() !== null) return false;
   let sessionId = localStorage.getItem(RESTORE_JOURNAL_SESSION_KEY);
   if (!sessionId && persistentLock) {
     try {
@@ -329,7 +460,7 @@ export async function recoverAbandonedRestore(): Promise<boolean> {
   if (token === null) return false;
   const generation = wipeGeneration;
   const assertOwnership = () => {
-    if (wiping || generation !== wipeGeneration || !canWriteDuringRestore(token)) throw new Error('RESTORE_SESSION_LOST');
+    if (isWipingInProgress() || generation !== wipeGeneration || !canWriteDuringRestore(token)) throw new Error('RESTORE_SESSION_LOST');
   };
   try {
     // Re-read under the lease in case another tab recovered while the first read was pending.
@@ -588,10 +719,39 @@ const workerWageNumberLimits = {
   unpaidHolidayDays: 1_000_000_000,
 } as const;
 
+const WORKER_SESSION_ALLOWED_KEYS = [
+  'sector', 'scenario', 'payrollSchedule', 'maternityType', 'contingencyDate', 'owwaMembership',
+  'province', 'cityMunicipality', 'barangay', 'separationCause', 'pensionType', 'mp2ContributionMode',
+  'mp2PayoutType', 'worksheetName', 'worksheetEmployer', 'worksheetEmployerAddress', 'worksheetStartDate',
+  'worksheetEndDate', 'worksheetUnpaidDetails', 'worksheetEventDetails', 'worksheetProjectTitle',
+  'worksheetProposedBudget',
+  'monthlySalary', 'averageMonthlySalaryCredit', 'highestSixMonthlySalaryCredit',
+  'funeralAverageMonthlySalaryCredit', 'unemploymentAverageMonthlySalaryCredit', 'contributionMonths',
+  'recentContributionMonths', 'qualifyingBenefitContributions', 'unemploymentRecentContributions',
+  'age', 'pagibigContributionMonths', 'pagibigTAV', 'pagibigOutstandingLoan', 'sssOutstandingLoan',
+  'sssCalamityOutstandingLoan', 'loanProratedDays', 'sicknessDays', 'approvedECMedicalReimbursement',
+  'gsisNetTakeHomePay', 'gsisOutstandingLoan', 'gsisLoanTermYears', 'gsisEmergencyOutstanding',
+  'regionalDailyWage', 'tupadDays', 'unpaidDays', 'monthsWorkedInCurrentYear',
+  'unusedServiceIncentiveLeaveDays', 'yearsOfService', 'unpaidOvertimeHours', 'unpaidHolidayDays',
+  'disabilityDurationMonths', 'gsisAdvanceInsuranceMonths', 'mp2MonthlyContribution',
+  'mp2OneTimeDeposit', 'mp2DividendRatePercent',
+  'pagibigRecentContribution', 'ofwSeaBased', 'hadRecentCondonation', 'hasPastDueLoan',
+  'employerRemittancesCurrent', 'calamityDeclared', 'employerDifferentialExempt', 'sickLeaveExhausted',
+  'isWorkRelated', 'hasPermanentDisability', 'involuntarilySeparated',
+  'unemploymentClaimWithinThreeYears', 'gsisPermanent', 'gsisEmergencyRenewal',
+  'regionalDailyWageManual', 'returnedWithinThreeYears', 'hasDisabilityOrDependent',
+] as const;
+
 function normalizeWorkerSession(value: unknown): WorkerSessionData | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const record = value as Record<string, unknown>;
-  const normalized = { ...record } as unknown as WorkerSessionData;
+  const cleaned: Record<string, unknown> = {};
+  for (const key of WORKER_SESSION_ALLOWED_KEYS) {
+    if (Object.prototype.hasOwnProperty.call(record, key) && record[key] !== undefined) {
+      cleaned[key] = record[key];
+    }
+  }
+  const normalized = cleaned as unknown as WorkerSessionData;
   for (const [key, limit] of Object.entries(workerWageNumberLimits) as [keyof typeof workerWageNumberLimits, number][]) {
     const amount = record[key];
     Object.assign(normalized, { [key]: typeof amount === 'number' && Number.isFinite(amount)
@@ -665,14 +825,14 @@ export const defaultMedicalCase: MedicalCase = {
   seniorPwdDiscount: 0,
   netRemainingBalance: 0,
   neededAssistanceType: 'guarantee_letter',
-  dateAdmitted: new Date().toISOString().split('T')[0],
+  dateAdmitted: '',
   admissionStatus: 'confined_running_bill',
 };
 
 // Storage Helpers
 async function saveSimpleRecord<T>(key: string, data: T, token?: RestoreSessionToken): Promise<void> {
   if (token === undefined) await ensureReadyForStorage();
-  if (typeof window === 'undefined' || wiping || !canWriteDuringRestore(token)) return;
+  if (typeof window === 'undefined' || isWipingInProgress() || !canWriteDuringRestore(token)) return;
   await set(key, data);
 }
 
@@ -686,7 +846,7 @@ async function loadSimpleRecord<T>(key: string, fallback: T): Promise<T> {
 async function saveTrackedRecord<T>(key: string, data: T, token?: RestoreSessionToken): Promise<void> {
   const expectedGeneration = wipeGeneration;
   await ensureReadyForStorage();
-  if (typeof window === 'undefined' || wiping || (token === undefined && expectedGeneration !== wipeGeneration)) return;
+  if (typeof window === 'undefined' || isWipingInProgress() || (token === undefined && expectedGeneration !== wipeGeneration)) return;
   if (!canWriteDuringRestore(token)) return;
   await set(key, data);
 }
@@ -700,7 +860,7 @@ async function loadNullableRecord<T>(key: string): Promise<T | null> {
 async function clearTrackedRecord(key: string, token?: RestoreSessionToken): Promise<void> {
   const expectedGeneration = wipeGeneration;
   await ensureReadyForStorage();
-  if (typeof window === 'undefined' || wiping || (token === undefined && expectedGeneration !== wipeGeneration)) return;
+  if (typeof window === 'undefined' || isWipingInProgress() || (token === undefined && expectedGeneration !== wipeGeneration)) return;
   if (!canWriteDuringRestore(token)) return;
   await del(key);
 }
@@ -731,7 +891,7 @@ export async function loadMedicalCase(): Promise<MedicalCase> {
 
 export async function saveDocuments(docs: StoredDocument[], expectedGeneration?: number, token?: RestoreSessionToken): Promise<void> {
   if (token === undefined) await ensureReadyForStorage();
-  if (typeof window === 'undefined' || wiping) return;
+  if (typeof window === 'undefined' || isWipingInProgress()) return;
   if (!canWriteDuringRestore(token)) return;
   const generationToCheck = expectedGeneration ?? wipeGeneration;
   if (generationToCheck !== wipeGeneration) return;
@@ -793,78 +953,269 @@ export async function clearGWATracker(token?: RestoreSessionToken): Promise<void
   return clearTrackedRecord(KEYS.GWA_TRACKER, token);
 }
 
+function runLeaseCheckedIdbAction(
+  dbName: string,
+  storeName: string,
+  wipeId: string,
+  action: { type: 'clear' } | { type: 'delete'; key: IDBValidKey },
+  fallback: () => Promise<void>,
+): Promise<void> {
+  if (typeof indexedDB === 'undefined' || typeof indexedDB.open !== 'function') {
+    if (!isOwnLeaseActive(wipeId)) return Promise.reject(new Error('WIPE_LEASE_EXPIRED'));
+    return fallback();
+  }
+  return new Promise((resolve, reject) => {
+    const openReq = indexedDB.open(dbName);
+    openReq.onupgradeneeded = () => {
+      const db = openReq.result;
+      if (!db.objectStoreNames.contains(storeName)) {
+        db.createObjectStore(storeName);
+      }
+    };
+    openReq.onerror = () => reject(openReq.error ?? new Error('IDB_OPEN_FAILED'));
+    openReq.onsuccess = () => {
+      const db = openReq.result;
+      // Validate lease immediately before destructive transaction/request submission.
+      if (!isOwnLeaseActive(wipeId)) {
+        try { db.close(); } catch { /* ignore */ }
+        reject(new Error('WIPE_LEASE_EXPIRED'));
+        return;
+      }
+      if (!db.objectStoreNames.contains(storeName)) {
+        try { db.close(); } catch { /* ignore */ }
+        resolve();
+        return;
+      }
+      try {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        if (action.type === 'clear') store.clear();
+        else store.delete(action.key);
+        tx.oncomplete = () => {
+          try { db.close(); } catch { /* ignore */ }
+          resolve();
+        };
+        tx.onerror = () => {
+          const err = tx.error ?? new Error(action.type === 'clear' ? 'IDB_CLEAR_FAILED' : 'IDB_DELETE_FAILED');
+          try { db.close(); } catch { /* ignore */ }
+          reject(err);
+        };
+        tx.onabort = () => {
+          const err = tx.error ?? new Error(action.type === 'clear' ? 'IDB_CLEAR_ABORTED' : 'IDB_DELETE_ABORTED');
+          try { db.close(); } catch { /* ignore */ }
+          reject(err);
+        };
+      } catch (err) {
+        try { db.close(); } catch { /* ignore */ }
+        reject(err);
+      }
+    };
+  });
+}
+
+function clearApplicantLocalStorageKeys(): void {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
+  if (typeof localStorage.removeItem === 'function') {
+    const keys = listLocalStorageKeys();
+    for (const key of keys) {
+      if (key.startsWith(WIPE_ACTIVE_PREFIX)) continue;
+      localStorage.removeItem(key);
+    }
+  } else {
+    localStorage.clear();
+  }
+  localStorage.setItem('tulong_lang', 'taglish');
+}
+
+function emitTransientStorageOutcome(wipeId: string, status: 'complete' | 'failed'): void {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(WIPE_OUTCOME_KEY, JSON.stringify({ wipeId, status, at: Date.now() }));
+    if (typeof localStorage.removeItem === 'function') {
+      localStorage.removeItem(WIPE_OUTCOME_KEY);
+    }
+  } catch {
+    /* Ignore storage errors when signaling peers. */
+  }
+}
+
 export async function clearAllUserData(): Promise<void> {
+  const wipeId = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `wipe-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const markerKey = `${WIPE_ACTIVE_PREFIX}${wipeId}`;
+  const startedAt = Date.now();
+
   wipeGeneration++;
-  wiping = true;
+  activeWipeIds.add(wipeId);
+  purgePrintArtifacts();
   if (restoreLockActive) {
     activeRestoreToken = null;
     restoreLockActive = false;
   }
-  privacyChannel?.postMessage('wipe-start');
-  const errors: unknown[] = [];
-  let journalSessionId = restoreSessionId;
-  if (typeof window !== 'undefined') {
-    try { journalSessionId = localStorage.getItem(RESTORE_JOURNAL_SESSION_KEY) ?? journalSessionId; }
-    catch (error) { errors.push(error); }
-  }
-  // 1. Purge all keys from IndexedDB (idb-keyval store)
-  const clearResults = await Promise.allSettled([clear(), clear(workerSessionStore)]);
-  if (clearResults.some(result => result.status === 'rejected')) {
-    // Fallback to explicit key deletions
-    const results = await Promise.allSettled([
-      del(RESTORE_JOURNAL_KEY),
-      ...(journalSessionId ? [del(`${RESTORE_JOURNAL_KEY}_${journalSessionId}`)] : []),
-      del(KEYS.PATIENT),
-      del(KEYS.REPRESENTATIVE),
-      del(KEYS.CASE),
-      del(KEYS.DOCUMENTS),
-      del(KEYS.APPLICATIONS),
-      del(KEYS.EDUCATION),
-      del(KEYS.WORKER),
-      del(KEYS.LANGUAGE),
-      del(KEYS.SHARED_CONTEXT),
-      del(KEYS.TREATMENT_TRACKER),
-      del(KEYS.OFW_CASE_TRACKER),
-      del(KEYS.GWA_TRACKER),
-      del(KEYS.WORKER, workerSessionStore),
-    ]);
-    results.forEach(result => { if (result.status === 'rejected') errors.push(result.reason); });
-  }
 
-  // 2. Wipe browser local and session storage
-  if (typeof window !== 'undefined') {
-    try { localStorage.clear(); } catch (e) { errors.push(e); }
-    try { localStorage.setItem('tulong_lang', 'taglish'); } catch (e) { errors.push(e); }
-    try { sessionStorage.clear(); } catch (e) { errors.push(e); }
+  let leaseWriteFailed = false;
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    try {
+      localStorage.setItem(markerKey, JSON.stringify({ startedAt, heartbeatAt: startedAt }));
+    } catch {
+      leaseWriteFailed = true;
+    }
+  }
+  privacyChannel?.postMessage({ type: 'wipe-start', wipeId });
 
-    // 3. Ask the app service worker to clear its caches, then verify the origin cache store is empty.
-    try { await requestServiceWorkerCacheClear(); } catch (e) { errors.push(e); }
-    if ('caches' in window) {
+  const heartbeatTimer = typeof setInterval !== 'undefined'
+    ? setInterval(() => {
+      if (!isOwnLeaseActive(wipeId)) {
+        if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+        return;
+      }
       try {
-        const cacheKeys = await caches.keys();
-        await Promise.all(cacheKeys.map((k) => caches.delete(k)));
-        if ((await caches.keys()).length > 0) throw new Error('CacheStorage still contains entries after deletion.');
-      } catch (e) {
-        errors.push(e);
+        localStorage.setItem(markerKey, JSON.stringify({ startedAt, heartbeatAt: Date.now() }));
+      } catch {
+        /* Ignore transient heartbeat write error. */
+      }
+    }, WIPE_HEARTBEAT_INTERVAL_MS)
+    : null;
+
+  const errors: unknown[] = [];
+  if (leaseWriteFailed) errors.push(new Error('Failed to write wipe lease marker.'));
+
+  const settle = (succeeded: boolean) => {
+    if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
+    activeWipeIds.delete(wipeId);
+    if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+      try {
+        if (typeof localStorage.removeItem === 'function') {
+          localStorage.removeItem(markerKey);
+        }
+      } catch {
+        /* Ignore marker removal failure. */
       }
     }
-    if (errors.length) {
+    const status = succeeded ? 'complete' : 'failed';
+    privacyChannel?.postMessage({ type: succeeded ? 'wipe-complete' : 'wipe-failed', wipeId });
+    emitTransientStorageOutcome(wipeId, status);
+    if (succeeded && typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('tulongph-data-cleared'));
+    }
+    if (activeWipeIds.size === 0 && !hasActiveWipeMarker()) {
       wiping = false;
-      privacyChannel?.postMessage('wipe-failed');
+    }
+  };
+
+  const assertOwnLease = () => {
+    if (!isOwnLeaseActive(wipeId)) {
+      errors.push(new Error('WIPE_LEASE_EXPIRED'));
+      settle(false);
       throw new Error('Hindi nabura ang lahat ng storage. Burahin ang site data sa browser bago umalis.');
     }
-    privacyChannel?.postMessage('wipe-complete');
-    window.dispatchEvent(new Event('tulongph-data-cleared'));
+  };
+
+  try {
+    let journalSessionId = restoreSessionId;
+    if (typeof window !== 'undefined') {
+      try { journalSessionId = localStorage.getItem(RESTORE_JOURNAL_SESSION_KEY) ?? journalSessionId; }
+      catch (error) { errors.push(error); }
+    }
+
+    // 1. Purge all keys from IndexedDB (lease validated at actual request submission)
+    const clearResults = await Promise.allSettled([
+      runLeaseCheckedIdbAction('keyval-store', 'keyval', wipeId, { type: 'clear' }, () => clear()),
+      runLeaseCheckedIdbAction('tulongph-worker-session', 'workerSession', wipeId, { type: 'clear' }, () => clear(workerSessionStore)),
+    ]);
+    assertOwnLease();
+    if (clearResults.some(result => result.status === 'rejected')) {
+      const defaultKeys: string[] = [
+        RESTORE_JOURNAL_KEY,
+        ...(journalSessionId ? [`${RESTORE_JOURNAL_KEY}_${journalSessionId}`] : []),
+        KEYS.PATIENT,
+        KEYS.REPRESENTATIVE,
+        KEYS.CASE,
+        KEYS.DOCUMENTS,
+        KEYS.APPLICATIONS,
+        KEYS.EDUCATION,
+        KEYS.WORKER,
+        KEYS.LANGUAGE,
+        KEYS.SHARED_CONTEXT,
+        KEYS.TREATMENT_TRACKER,
+        KEYS.OFW_CASE_TRACKER,
+        KEYS.GWA_TRACKER,
+      ];
+      const results = await Promise.allSettled([
+        ...defaultKeys.map(k => runLeaseCheckedIdbAction('keyval-store', 'keyval', wipeId, { type: 'delete', key: k }, () => del(k))),
+        runLeaseCheckedIdbAction('tulongph-worker-session', 'workerSession', wipeId, { type: 'delete', key: KEYS.WORKER }, () => del(KEYS.WORKER, workerSessionStore)),
+      ]);
+      results.forEach(result => { if (result.status === 'rejected') errors.push(result.reason); });
+    }
+
+    assertOwnLease();
+
+    // 2. Wipe applicant localStorage keys (preserving peer active wipe markers) and sessionStorage
+    if (typeof window !== 'undefined') {
+      try { clearApplicantLocalStorageKeys(); } catch (e) { errors.push(e); }
+      try { sessionStorage.clear(); } catch (e) { errors.push(e); }
+
+      // 3. Ask the app service worker to clear its caches, then settle all client CacheStorage deletions.
+      let swAcknowledged = false;
+      try { swAcknowledged = await requestServiceWorkerCacheClear(); } catch (e) { errors.push(e); }
+
+      assertOwnLease();
+
+      let clientVerifiedEmptyCaches = false;
+      if ('caches' in window && window.caches && typeof window.caches.keys === 'function') {
+        try {
+          const cacheKeys = await window.caches.keys();
+          assertOwnLease();
+          const deleteResults = await Promise.allSettled(cacheKeys.map((k) => window.caches.delete(k)));
+          const hadRejection = deleteResults.some(
+            result => result.status === 'rejected' || result.value === false,
+          );
+          if (hadRejection) {
+            errors.push(new Error('One or more CacheStorage entries failed to delete.'));
+          } else {
+            const remaining = await window.caches.keys();
+            if (remaining.length > 0) {
+              errors.push(new Error('CacheStorage still contains entries after deletion.'));
+            } else {
+              clientVerifiedEmptyCaches = true;
+            }
+          }
+        } catch (e) {
+          errors.push(e);
+        }
+      }
+
+      if (!swAcknowledged && !clientVerifiedEmptyCaches) {
+        errors.push(new Error('Could not verify CacheStorage cleanup.'));
+      }
+
+      if (errors.length > 0) {
+        settle(false);
+        throw new Error('Hindi nabura ang lahat ng storage. Burahin ang site data sa browser bago umalis.');
+      }
+      settle(true);
+      return;
+    }
+
+    if (errors.length > 0) {
+      settle(false);
+      throw new Error('Hindi nabura ang lahat ng storage. Burahin ang site data sa browser bago umalis.');
+    }
+    settle(true);
+  } catch (err) {
+    if (activeWipeIds.has(wipeId)) {
+      settle(false);
+    }
+    throw err;
   }
-  // Other tabs remain blocked until their reload; this caller can start a fresh session.
-  wiping = false;
 }
 
 export const clearAllLocalData = clearAllUserData;
 
 export async function saveEducationSession(data: StudentEducationProfile, token?: RestoreSessionToken): Promise<void> {
   if (token === undefined) await ensureReadyForStorage();
-  if (typeof window === 'undefined' || wiping) return;
+  if (typeof window === 'undefined' || isWipingInProgress()) return;
   if (!canWriteDuringRestore(token)) return;
   localStorage.setItem(KEYS.EDUCATION, JSON.stringify(data));
 }
@@ -883,11 +1234,11 @@ export async function clearEducationSession(): Promise<void> {
 
 export async function saveSharedFamilyContext(context: Partial<SharedFamilyContext>, token?: RestoreSessionToken): Promise<void> {
   if (token === undefined) await ensureReadyForStorage();
-  if (typeof window === 'undefined' || wiping) return;
+  if (typeof window === 'undefined' || isWipingInProgress()) return;
   if (!canWriteDuringRestore(token)) return;
   const generation = wipeGeneration;
   const previous = await loadSharedFamilyContext();
-  if (wiping || generation !== wipeGeneration || !canWriteDuringRestore(token)) return;
+  if (isWipingInProgress() || generation !== wipeGeneration || !canWriteDuringRestore(token)) return;
   const merged = normalizeSharedFamilyContext({ ...previous, ...context, updatedAt: new Date().toISOString() });
   if (!merged) return;
 
@@ -928,7 +1279,7 @@ export async function clearSharedFamilyContext(): Promise<void> {
 
 export async function saveWorkerSession(data: WorkerSessionData, token?: RestoreSessionToken): Promise<void> {
   if (token === undefined) await ensureReadyForStorage();
-  if (typeof window === 'undefined' || wiping) return;
+  if (typeof window === 'undefined' || isWipingInProgress()) return;
   if (!canWriteDuringRestore(token)) return;
   await set(KEYS.WORKER, normalizeWorkerSession(data), workerSessionStore);
 }
@@ -952,7 +1303,7 @@ export async function loadWorkerSession(): Promise<WorkerSessionData | null> {
   try { saved = await get<WorkerSessionData>(KEYS.WORKER, workerSessionStore); } catch {
     // Continue to the legacy localStorage draft when IndexedDB is unavailable.
   }
-  if (wiping || generation !== wipeGeneration) return null;
+  if (isWipingInProgress() || generation !== wipeGeneration) return null;
   const normalized = normalizeWorkerSession(saved);
   if (normalized) return normalized;
 
@@ -963,7 +1314,7 @@ export async function loadWorkerSession(): Promise<WorkerSessionData | null> {
   try { data = normalizeWorkerSession(JSON.parse(legacy)); } catch { return null; }
   if (!data) return null;
   try {
-    if (wiping || generation !== wipeGeneration) return null;
+    if (isWipingInProgress() || generation !== wipeGeneration) return null;
     await set(KEYS.WORKER, data, workerSessionStore);
     localStorage.removeItem(KEYS.WORKER);
   } catch {
@@ -972,10 +1323,10 @@ export async function loadWorkerSession(): Promise<WorkerSessionData | null> {
   return data;
 }
 
-async function requestServiceWorkerCacheClear(): Promise<void> {
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+async function requestServiceWorkerCacheClear(): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
   let registration: ServiceWorkerRegistration | undefined;
-  try { registration = await navigator.serviceWorker.getRegistration('/'); } catch { return; }
+  try { registration = await navigator.serviceWorker.getRegistration('/'); } catch { return false; }
   const candidates = [
     navigator.serviceWorker.controller,
     registration?.active,
@@ -983,30 +1334,33 @@ async function requestServiceWorkerCacheClear(): Promise<void> {
     registration?.installing,
   ].filter((worker): worker is ServiceWorker => worker !== null && worker !== undefined);
   const workers = [...new Set(candidates.filter(worker => new URL(worker.scriptURL).pathname === '/sw.js'))];
-  if (workers.length === 0) return;
+  if (workers.length === 0) return false;
   if (typeof MessageChannel === 'undefined') {
-    workers.forEach(worker => worker.postMessage('CLEAR_CACHE'));
-    return;
+    workers.forEach(worker => {
+      try { worker.postMessage('CLEAR_CACHE'); } catch { /* ignore */ }
+    });
+    return false;
   }
 
-  await Promise.all(workers.map(worker => new Promise<void>(resolve => {
+  const acknowledgements = await Promise.all(workers.map(worker => new Promise<boolean>(resolve => {
     const channel = new MessageChannel();
     const timer = setTimeout(() => {
       channel.port1.close();
-      resolve();
+      resolve(false);
     }, 2000);
     channel.port1.onmessage = event => {
       if (event.data === 'CACHE_CLEARED') {
         clearTimeout(timer);
         channel.port1.close();
-        resolve();
+        resolve(true);
       }
     };
     try { worker.postMessage('CLEAR_CACHE', [channel.port2]); }
     catch {
       clearTimeout(timer);
       channel.port1.close();
-      resolve();
+      resolve(false);
     }
   })));
+  return acknowledgements.length > 0 && acknowledgements.every(Boolean);
 }

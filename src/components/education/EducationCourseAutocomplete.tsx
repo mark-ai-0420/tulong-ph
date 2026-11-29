@@ -107,6 +107,7 @@ export function EducationCourseAutocomplete({ id, profile, onChange, language, o
       {results.length ? results.map((program, index) => <button
         type="button"
         role="option"
+        tabIndex={-1}
         id={`${resultsId}-${index}`}
         aria-selected={index === activeIndex}
         key={program.id}

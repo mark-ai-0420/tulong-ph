@@ -1,9 +1,12 @@
 'use client';
 
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
-import { isLanguage, type Language } from '@/lib/i18n';
+import { getHtmlLang, isLanguage, type Language } from '@/lib/i18n';
 
-export function useCivicRouteSync(setLanguage: Dispatch<SetStateAction<Language>>) {
+export function useCivicRouteSync(
+  setLanguage: Dispatch<SetStateAction<Language>>,
+  language?: Language
+) {
   const [privacyToast, setPrivacyToast] = useState(false);
   useEffect(() => {
     if (window.location.hash !== '#privacy-cleared') return;
@@ -19,9 +22,14 @@ export function useCivicRouteSync(setLanguage: Dispatch<SetStateAction<Language>
     const syncLanguage = () => {
       try {
         const savedLanguage = localStorage.getItem('tulong_lang');
-        setLanguage(isLanguage(savedLanguage) ? savedLanguage : 'taglish');
+        const nextLang: Language = isLanguage(savedLanguage) ? savedLanguage : 'taglish';
+        setLanguage(nextLang);
+        document.documentElement.lang = getHtmlLang(nextLang);
       }
-      catch { setLanguage('taglish'); }
+      catch {
+        setLanguage('taglish');
+        document.documentElement.lang = getHtmlLang('taglish');
+      }
     };
     const onStorage = (event: StorageEvent) => {
       if (event.key === 'tulong_lang' || event.key === null) syncLanguage();
@@ -30,6 +38,12 @@ export function useCivicRouteSync(setLanguage: Dispatch<SetStateAction<Language>
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, [setLanguage]);
+
+  useEffect(() => {
+    if (language) {
+      document.documentElement.lang = getHtmlLang(language);
+    }
+  }, [language]);
 
   return { privacyToast, setPrivacyToast };
 }

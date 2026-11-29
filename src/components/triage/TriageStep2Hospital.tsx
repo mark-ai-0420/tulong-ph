@@ -58,6 +58,7 @@ export function TriageStep2Hospital({
   const t = translations[language];
   // Step 2 Hospital Autocomplete State & Ref
   const [isHospitalDropdownOpen, setIsHospitalDropdownOpen] = useState<boolean>(false);
+  const [activeHospitalIndex, setActiveHospitalIndex] = useState<number>(-1);
   const hospitalDropdownRef = React.useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -67,6 +68,7 @@ export function TriageStep2Hospital({
         !hospitalDropdownRef.current.contains(event.target as Node)
       ) {
         setIsHospitalDropdownOpen(false);
+        setActiveHospitalIndex(-1);
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
@@ -85,6 +87,12 @@ export function TriageStep2Hospital({
     }).slice(0, 6);
   }, [medicalCase.hospitalName]);
 
+  useEffect(() => {
+    if (isHospitalDropdownOpen && activeHospitalIndex >= 0) {
+      document.getElementById(`hospital-option-${activeHospitalIndex}`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [activeHospitalIndex, isHospitalDropdownOpen]);
+
   const handleSelectHospitalCenter = (center: MalasakitCenterLocation) => {
     // If DOH Retained or Specialty Medical Center -> public_doh, if LGU -> public_lgu
     const newType: HospitalType = center.hospitalType.includes('LGU') ? 'public_lgu' : 'public_doh';
@@ -98,11 +106,38 @@ export function TriageStep2Hospital({
     });
     clearFieldError('hospitalName');
     setIsHospitalDropdownOpen(false);
+    setActiveHospitalIndex(-1);
   };
 
-  // Auto-calculate net bill
+  const handleHospitalKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (hospitalSuggestions.length > 0) {
+        setIsHospitalDropdownOpen(true);
+        setActiveHospitalIndex((current) => Math.min(hospitalSuggestions.length - 1, current + 1));
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (hospitalSuggestions.length > 0) {
+        setIsHospitalDropdownOpen(true);
+        setActiveHospitalIndex((current) => Math.max(0, current < 0 ? hospitalSuggestions.length - 1 : current - 1));
+      }
+    } else if (event.key === 'Escape') {
+      if (isHospitalDropdownOpen) {
+        event.preventDefault();
+        setIsHospitalDropdownOpen(false);
+        setActiveHospitalIndex(-1);
+      }
+    } else if (event.key === 'Enter' && isHospitalDropdownOpen && hospitalSuggestions.length > 0) {
+      event.preventDefault();
+      const target = hospitalSuggestions[activeHospitalIndex >= 0 ? activeHospitalIndex : 0];
+      if (target) handleSelectHospitalCenter(target);
+    }
+  };
+
+  // Auto-calculate net bill (manual overrides clamp to non-negative centavos)
   const handleBillChange = (total: number, philhealth: number, seniorPwd: number) => {
-    const net = Math.max(0, total - philhealth - seniorPwd);
+    const net = Math.max(0, Math.round((total - philhealth - seniorPwd) * 100) / 100);
     onUpdateMedicalCase({
       ...medicalCase,
       totalHospitalBill: total,
@@ -119,6 +154,8 @@ export function TriageStep2Hospital({
       hospitalType: medicalCase.hospitalType,
       isSeniorCitizen: patient.isSeniorCitizen,
       isPWD: patient.isPWD,
+      isIndigent: patient.socioeconomicClass === 'indigent',
+      is4PsBeneficiary: patient.is4PsBeneficiary,
       patientAge: getPatientAge(),
       diagnosis: medicalCase.diagnosis,
       category: medicalCase.category,
@@ -127,9 +164,9 @@ export function TriageStep2Hospital({
     setAutoCalculationState(breakdown);
     onUpdateMedicalCase({
       ...medicalCase,
-      philhealthDeduction: Math.round(breakdown.philhealthDeductionAmount),
-      seniorPwdDiscount: Math.round(breakdown.totalSeniorPwdRelief),
-      netRemainingBalance: Math.round(breakdown.netRemainingBalance),
+      philhealthDeduction: breakdown.philhealthDeductionAmount,
+      seniorPwdDiscount: breakdown.totalSeniorPwdRelief,
+      netRemainingBalance: breakdown.netRemainingBalance,
       isAutoCalculated: true,
       philhealthMatchedCondition: breakdown.philhealthMatchedCondition,
       seniorPwdVatExempt: breakdown.vatAmountRemoved,
@@ -146,14 +183,19 @@ export function TriageStep2Hospital({
     medicalCase.philhealthDeduction > 0 ||
     (autoCalculationState ? autoCalculationState.philhealthDeductionAmount > 0 : false);
 
-  const isNbbEligible =
-    medicalCase.hospitalType === 'public_doh' &&
-    (patient.isSeniorCitizen ||
-      patient.isPWD ||
-      (typeof calculatedAge === 'number' && calculatedAge >= 60) ||
-      patient.socioeconomicClass === 'indigent' ||
-      patient.is4PsBeneficiary ||
-      Boolean(autoCalculationState?.isNoBalanceBillingEligible));
+  const liveBillingAssessment = computeStatutoryDeductions({
+    totalBill: medicalCase.totalHospitalBill,
+    hospitalType: medicalCase.hospitalType,
+    isSeniorCitizen: patient.isSeniorCitizen,
+    isPWD: patient.isPWD,
+    isIndigent: patient.socioeconomicClass === 'indigent',
+    is4PsBeneficiary: patient.is4PsBeneficiary,
+    patientAge: calculatedAge,
+    diagnosis: medicalCase.diagnosis,
+    category: medicalCase.category,
+  });
+
+  const isNbbEligible = liveBillingAssessment.isNoBalanceBillingEligible;
 
   const showBreakdownCard = Boolean(
     autoCalculationState ||
@@ -244,10 +286,14 @@ export function TriageStep2Hospital({
 
             {/* Admission Status 3-Pill Toggle */}
             <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200 space-y-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
+              <span id="admission-status-label" className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
                 {language === 'taglish' ? 'Kasalukuyang Estado ng Admission / Confinement:' : 'Current Admission Status:'}
               </span>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div
+                role="radiogroup"
+                aria-labelledby="admission-status-label"
+                className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+              >
                 {[
                   {
                     id: 'confined_running_bill' as AdmissionStatus,
@@ -264,7 +310,7 @@ export function TriageStep2Hospital({
                     label: t.statusOutpatient,
                     description: t.statusOutpatientHint,
                   },
-                ].map((item) => {
+                ].map((item, idx, list) => {
                   const currentStatus = medicalCase.admissionStatus || 'confined_running_bill';
                   const isSelected = currentStatus === item.id;
                   return (
@@ -273,12 +319,26 @@ export function TriageStep2Hospital({
                       type="button"
                       role="radio"
                       aria-checked={isSelected}
+                      tabIndex={isSelected ? 0 : -1}
                       onClick={() =>
                         onUpdateMedicalCase({
                           ...medicalCase,
                           admissionStatus: item.id,
                         })
                       }
+                      onKeyDown={(e) => {
+                        if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+                          const nextIdx = (idx + delta + list.length) % list.length;
+                          onUpdateMedicalCase({
+                            ...medicalCase,
+                            admissionStatus: list[nextIdx].id,
+                          });
+                          const radios = e.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+                          radios?.[nextIdx]?.focus();
+                        }
+                      }}
                       className={`min-h-[44px] p-3 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer focus-ring ${
                         isSelected
                           ? 'border-2 border-blue-900 bg-blue-50/80 shadow-xs ring-2 ring-blue-900/10'
@@ -336,6 +396,7 @@ export function TriageStep2Hospital({
                 required
                 aria-required="true"
                 aria-invalid={isFieldInvalid('diagnosis')}
+                aria-describedby={isFieldInvalid('diagnosis') ? 'case-diagnosis-error' : undefined}
                 value={medicalCase.diagnosis}
                 onChange={(e) => {
                   onUpdateMedicalCase({ ...medicalCase, diagnosis: e.target.value });
@@ -350,8 +411,8 @@ export function TriageStep2Hospital({
                 }`}
               />
               {isFieldInvalid('diagnosis') && (
-                <p className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <p id="case-diagnosis-error" className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{errors.diagnosis}</span>
                 </p>
               )}
@@ -368,13 +429,38 @@ export function TriageStep2Hospital({
 
             {/* Hospital Classification Selection: 3 clean, high-contrast selection cards */}
             <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
+              <span id="hospital-type-label" className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
                 {t.hospitalType} *
-              </label>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              </span>
+              <div
+                role="radiogroup"
+                aria-labelledby="hospital-type-label"
+                className="grid grid-cols-1 md:grid-cols-3 gap-3"
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    const order: HospitalType[] = ['public_doh', 'public_lgu', 'private'];
+                    const idx = Math.max(0, order.indexOf(medicalCase.hospitalType));
+                    const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+                    const nextIdx = (idx + delta + order.length) % order.length;
+                    const nextType = order[nextIdx];
+                    onUpdateMedicalCase({
+                      ...medicalCase,
+                      hospitalType: nextType,
+                      hasMalasakitCenter: nextType !== 'private',
+                      privateStrategy: nextType === 'private' ? (medicalCase.privateStrategy || 'gl_stacking') : undefined,
+                    });
+                    const radios = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+                    radios[nextIdx]?.focus();
+                  }
+                }}
+              >
                 {/* Public - DOH Retained / Specialty */}
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={medicalCase.hospitalType === 'public_doh'}
+                  tabIndex={medicalCase.hospitalType === 'public_doh' ? 0 : -1}
                   onClick={() =>
                     onUpdateMedicalCase({
                       ...medicalCase,
@@ -427,6 +513,9 @@ export function TriageStep2Hospital({
                 {/* Public - LGU Provincial / City / District */}
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={medicalCase.hospitalType === 'public_lgu'}
+                  tabIndex={medicalCase.hospitalType === 'public_lgu' ? 0 : -1}
                   onClick={() =>
                     onUpdateMedicalCase({
                       ...medicalCase,
@@ -479,6 +568,9 @@ export function TriageStep2Hospital({
                 {/* Private Hospital / Medical Center */}
                 <button
                   type="button"
+                  role="radio"
+                  aria-checked={medicalCase.hospitalType === 'private'}
+                  tabIndex={medicalCase.hospitalType === 'private' ? 0 : -1}
                   onClick={() =>
                     onUpdateMedicalCase({
                       ...medicalCase,
@@ -533,14 +625,15 @@ export function TriageStep2Hospital({
               <div className="pt-1">
                 <button
                   type="button"
+                  aria-expanded={showRa11463Details}
                   onClick={() => setShowRa11463Details((prev) => !prev)}
-                  className="text-xs font-semibold text-blue-900 hover:text-blue-700 inline-flex items-center gap-1.5 py-1 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] px-2 rounded-lg text-xs font-semibold text-blue-900 hover:text-blue-700 inline-flex items-center gap-1.5 py-2 cursor-pointer focus-ring"
                 >
-                  <HelpCircle className="w-3.5 h-3.5" />
+                  <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>
                     Bakit magkaiba ang proseso sa Pribado at Publiko? [{showRa11463Details ? 'Isara' : 'Buksan'}]
                   </span>
-                  {showRa11463Details ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  {showRa11463Details ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
                 </button>
 
                 {showRa11463Details && (
@@ -562,17 +655,38 @@ export function TriageStep2Hospital({
 
                 {/* Strategy Selector (2 Interactive Radio Cards) */}
                 <div className="space-y-2.5">
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
+                  <span id="private-strategy-label" className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
                     {language === 'taglish'
                       ? 'Piliin ang Inyong Estratehiya sa Pribadong Ospital:'
                       : 'Select Your Private Hospital Strategy:'} *
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-labelledby="private-strategy-label"
+                    className="grid grid-cols-1 sm:grid-cols-2 gap-3.5"
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        const order: ('gl_stacking' | 'transfer_referral')[] = ['gl_stacking', 'transfer_referral'];
+                        const current = medicalCase.privateStrategy || 'gl_stacking';
+                        const idx = Math.max(0, order.indexOf(current));
+                        const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+                        const nextIdx = (idx + delta + order.length) % order.length;
+                        onUpdateMedicalCase({
+                          ...medicalCase,
+                          privateStrategy: order[nextIdx],
+                        });
+                        const radios = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
+                        radios[nextIdx]?.focus();
+                      }
+                    }}
+                  >
                     {/* Option A: GL Stacking */}
                     <button
                       type="button"
                       role="radio"
                       aria-checked={(medicalCase.privateStrategy || 'gl_stacking') === 'gl_stacking'}
+                      tabIndex={(medicalCase.privateStrategy || 'gl_stacking') === 'gl_stacking' ? 0 : -1}
                       onClick={() =>
                         onUpdateMedicalCase({
                           ...medicalCase,
@@ -624,6 +738,7 @@ export function TriageStep2Hospital({
                       type="button"
                       role="radio"
                       aria-checked={medicalCase.privateStrategy === 'transfer_referral'}
+                      tabIndex={medicalCase.privateStrategy === 'transfer_referral' ? 0 : -1}
                       onClick={() =>
                         onUpdateMedicalCase({
                           ...medicalCase,
@@ -694,13 +809,21 @@ export function TriageStep2Hospital({
                   aria-autocomplete="list"
                   aria-controls="hospital-suggestions-list"
                   aria-expanded={isHospitalDropdownOpen && hospitalSuggestions.length > 0}
+                  aria-activedescendant={
+                    isHospitalDropdownOpen && activeHospitalIndex >= 0 && hospitalSuggestions[activeHospitalIndex]
+                      ? `hospital-option-${activeHospitalIndex}`
+                      : undefined
+                  }
                   aria-invalid={isFieldInvalid('hospitalName')}
+                  aria-describedby={isFieldInvalid('hospitalName') ? 'hospital-name-error' : undefined}
                   value={medicalCase.hospitalName}
                   onChange={(e) => {
                     onUpdateMedicalCase({ ...medicalCase, hospitalName: e.target.value });
                     clearFieldError('hospitalName');
                     setIsHospitalDropdownOpen(true);
+                    setActiveHospitalIndex(-1);
                   }}
+                  onKeyDown={handleHospitalKeyDown}
                   onFocus={() => {
                     if (medicalCase.hospitalName && medicalCase.hospitalName.trim().length > 0) {
                       setIsHospitalDropdownOpen(true);
@@ -719,7 +842,7 @@ export function TriageStep2Hospital({
                   }`}
                 />
                 <div className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
-                  <Building className="w-4 h-4" />
+                  <Building className="w-4 h-4" aria-hidden="true" />
                 </div>
               </div>
 
@@ -735,19 +858,23 @@ export function TriageStep2Hospital({
                     <span>160+ Malasakit Centers Directory</span>
                     <span className="text-blue-900 font-semibold">{hospitalSuggestions.length} found</span>
                   </div>
-                  {hospitalSuggestions.map((center) => (
+                  {hospitalSuggestions.map((center, index) => (
                     <button
                       key={center.id}
+                      id={`hospital-option-${index}`}
                       type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        handleSelectHospitalCenter(center);
-                      }}
-                      className="w-full text-left p-3 hover:bg-blue-50/80 transition-colors flex items-start justify-between gap-3 group cursor-pointer"
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={index === activeHospitalIndex}
+                      onPointerDown={(e) => e.preventDefault()}
+                      onClick={() => handleSelectHospitalCenter(center)}
+                      className={`w-full text-left p-3 transition-colors flex items-start justify-between gap-3 group cursor-pointer ${
+                        index === activeHospitalIndex ? 'bg-blue-50/90' : 'hover:bg-blue-50/80'
+                      }`}
                     >
                       <div className="space-y-0.5 min-w-0">
                         <div className="text-xs font-bold text-slate-900 group-hover:text-blue-900 flex items-center gap-1.5">
-                          <Building className="w-3.5 h-3.5 text-blue-900 shrink-0" />
+                          <Building className="w-3.5 h-3.5 text-blue-900 shrink-0" aria-hidden="true" />
                           <span className="truncate">{center.hospitalName}</span>
                         </div>
                         <p className="text-xs text-slate-500 truncate pl-5">
@@ -768,8 +895,8 @@ export function TriageStep2Hospital({
               )}
 
               {isFieldInvalid('hospitalName') && (
-                <p className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                <p id="hospital-name-error" className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                   <span>{errors.hospitalName}</span>
                 </p>
               )}
@@ -804,9 +931,9 @@ export function TriageStep2Hospital({
                   id="btn-auto-compute"
                   type="button"
                   onClick={handleAutoCompute}
-                  className="min-h-[44px] h-11 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs inline-flex items-center gap-2 cursor-pointer shadow-xs transition-colors shrink-0"
+                  className="min-h-[44px] h-11 px-4 py-2 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs inline-flex items-center gap-2 cursor-pointer shadow-xs transition-colors shrink-0 focus-ring"
                 >
-                  <Zap className="w-4 h-4 text-amber-300 shrink-0" />
+                  <Zap className="w-4 h-4 text-amber-300 shrink-0" aria-hidden="true" />
                   <span>Auto-Kalkulahin (PhilHealth & Senior/PWD)</span>
                 </button>
               </div>
@@ -827,6 +954,7 @@ export function TriageStep2Hospital({
                     inputMode="numeric"
                     min="0"
                     aria-invalid={isFieldInvalid('totalHospitalBill')}
+                    aria-describedby={isFieldInvalid('totalHospitalBill') ? 'total-bill-error' : undefined}
                     value={medicalCase.totalHospitalBill || ''}
                     onChange={(e) => {
                       const totalVal = Number(e.target.value) || 0;
@@ -848,8 +976,8 @@ export function TriageStep2Hospital({
                     }`}
                   />
                   {isFieldInvalid('totalHospitalBill') && (
-                    <p className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
-                      <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <p id="total-bill-error" className="text-xs text-red-600 mt-1 font-semibold flex items-center gap-1">
+                      <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>{errors.totalHospitalBill}</span>
                     </p>
                   )}
@@ -912,7 +1040,9 @@ export function TriageStep2Hospital({
               <div id="net-remaining-balance" aria-live="polite" aria-atomic="true" className="flex items-center justify-between p-4 rounded-xl bg-slate-900 text-white mt-2 shadow-xs">
                 <span className="text-sm font-bold text-slate-200">{t.netRemaining}:</span>
                 <span id="net-remaining-amount" className="tabular-nums text-xl font-bold text-amber-300">
-                  ₱ {Math.round(medicalCase.netRemainingBalance).toLocaleString()}
+                  ₱ {Number.isInteger(medicalCase.netRemainingBalance)
+                    ? medicalCase.netRemainingBalance.toLocaleString('en-PH')
+                    : medicalCase.netRemainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
 

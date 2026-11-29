@@ -46,7 +46,7 @@ import {
   formatBytes,
   getStandardizedDocFileName,
 } from '@/lib/compressor';
-import { getWipeGeneration, saveDocuments } from '@/lib/storage';
+import { getWipeGeneration, isWipingInProgress, saveDocuments } from '@/lib/storage';
 import { DocumentType } from '@/types/assistance';
 
 interface PrintFormsViewProps {
@@ -212,6 +212,7 @@ export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
 
   const handleDownload = async () => {
     if (isPrescriptionChecklist) {
+      if (isWipingInProgress()) return;
       window.print();
       return;
     }
@@ -244,20 +245,25 @@ export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
         triggerToast('Na-download na ang Hospital Checklist Cover Sheet!');
       }
     } catch (err) {
-      console.error('PDF Generation Error:', err);
+      if (process.env.NODE_ENV !== 'production') {
+        console.error('PDF Generation Error:', err);
+      }
     } finally {
       setIsGenerating(false);
     }
   };
 
   const handleDirectPrint = async () => {
+    if (isWipingInProgress()) return;
     if (isPrescriptionChecklist) {
       window.print();
       return;
     }
 
+    const gen = getWipeGeneration();
     setIsGenerating(true);
     try {
+      let started = false;
       if (selectedForm === 'complete_packet') {
         const doc = await generateCompleteHospitalPacketPdf(
           patient,
@@ -266,20 +272,24 @@ export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
           documents,
           includeVaultAttachments
         );
-        printPdfDocument(doc);
+        started = printPdfDocument(doc, gen);
       } else if (selectedForm === 'malasakit') {
         const doc = await generateMalasakitFormPdf(patient, representative, medicalCase);
-        printPdfDocument(doc);
+        started = printPdfDocument(doc, gen);
       } else if (selectedForm === 'dswd') {
         const doc = await generateDSWDIntakePdf(patient, representative, medicalCase);
-        printPdfDocument(doc);
+        started = printPdfDocument(doc, gen);
       } else {
         const doc = await generateChecklistCoverSheetPdf(patient, representative, medicalCase, documents);
-        printPdfDocument(doc);
+        started = printPdfDocument(doc, gen);
       }
-      triggerToast('Binubuksan ang print dialog...');
+      if (started) {
+        triggerToast('Binubuksan ang print dialog...');
+      }
     } catch (err) {
-      console.error('Direct Print Error:', err);
+      if (process.env.NODE_ENV !== 'production') {
+        console.error('Direct Print Error:', err);
+      }
     } finally {
       setIsGenerating(false);
     }
@@ -360,7 +370,9 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
           if (shareFileErr instanceof Error && shareFileErr.name === 'AbortError') {
             return;
           }
-          console.warn('File share attempt skipped or failed, falling back to text share/clipboard:', shareFileErr);
+          if (process.env.NODE_ENV !== 'production') {
+            console.warn('File share attempt skipped or failed, falling back to text share/clipboard:', shareFileErr);
+          }
         }
 
         if (!sharedFile) {
@@ -380,7 +392,9 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
             if (textShareErr instanceof Error && textShareErr.name === 'AbortError') {
               return;
             }
-            console.warn('Text share failed, falling back to clipboard:', textShareErr);
+            if (process.env.NODE_ENV !== 'production') {
+              console.warn('Text share failed, falling back to clipboard:', textShareErr);
+            }
           }
         }
       }
@@ -401,7 +415,9 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
         );
       }
     } catch (err) {
-      console.error('Share Error:', err);
+      if (process.env.NODE_ENV !== 'production') {
+        console.error('Share Error:', err);
+      }
       if (typeof navigator !== 'undefined' && navigator.clipboard) {
         try {
           await navigator.clipboard.writeText(shareMessage);
@@ -421,7 +437,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
 
   return (
     <div className="space-y-6">
-      <div className={isPrescriptionChecklist ? 'print:hidden' : ''}>
+      <div className="print:hidden">
       <CivicViewHeader
         icon={Printer}
         badge={isPrescriptionChecklist
@@ -436,11 +452,12 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
         actions={
 <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             <button
+              type="button"
               onClick={handleDirectPrint}
               disabled={isGenerating}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm transition-all shadow-xs active:scale-95 disabled:opacity-50 cursor-pointer"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm transition-all shadow-xs active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
             >
-              <Printer className="w-4 h-4 text-white" />
+              <Printer className="w-4 h-4 text-white" aria-hidden="true" />
               <span>
                 {isPrescriptionChecklist
                   ? language === 'taglish'
@@ -456,20 +473,22 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
             {!isPrescriptionChecklist && (
               <>
                 <button
+                  type="button"
                   onClick={handleDownload}
                   disabled={isGenerating}
-                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-4 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                  className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-4 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
                 >
-                  <Download className="w-4 h-4 text-slate-600" />
+                  <Download className="w-4 h-4 text-slate-600" aria-hidden="true" />
                   <span>{isGenerating ? (language === 'taglish' ? 'Ginagawa...' : 'Generating...') : (language === 'taglish' ? 'I-download ang PDF' : 'Download PDF')}</span>
                 </button>
                 <button
+                  type="button"
                   onClick={handleShareToRelatives}
                   disabled={isGenerating}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
                   title={language === 'taglish' ? 'I-share sa Kamag-anak (Viber / Messenger)' : 'Share to Relatives (Viber / Messenger)'}
                 >
-                  <Share2 className="w-4 h-4 text-white" />
+                  <Share2 className="w-4 h-4 text-white" aria-hidden="true" />
                   <span>{language === 'taglish' ? 'I-share (Viber/Messenger)' : 'Share (Viber/Messenger)'}</span>
                 </button>
               </>
@@ -505,71 +524,81 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
 
       {/* Success Notification */}
       {successToast && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-xs">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+        <div role="status" aria-live="polite" className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs font-semibold flex items-center gap-2 shadow-xs">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" aria-hidden="true" />
           <span>{successToast}</span>
         </div>
       )}
 
       {/* Form Navigation Tabs */}
       <div className="bg-white p-2 rounded-2xl border border-[#E2DFD6] shadow-xs">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           <button
+            type="button"
+            aria-pressed={selectedForm === 'complete_packet'}
             onClick={() => setSelectedForm('complete_packet')}
-            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all focus-ring cursor-pointer ${
               selectedForm === 'complete_packet'
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <Files className="w-4 h-4 shrink-0" />
+            <Files className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 whitespace-normal break-words">{language === 'taglish' ? 'Kumpletong Packet (3-in-1)' : 'Complete Packet'}</span>
           </button>
 
           <button
+            type="button"
+            aria-pressed={selectedForm === 'malasakit'}
             onClick={() => setSelectedForm('malasakit')}
-            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all focus-ring cursor-pointer ${
               selectedForm === 'malasakit'
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <FileText className="w-4 h-4 shrink-0" />
+            <FileText className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 whitespace-normal break-words">Malasakit Unified Form</span>
           </button>
 
           <button
+            type="button"
+            aria-pressed={selectedForm === 'dswd'}
             onClick={() => setSelectedForm('dswd')}
-            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all focus-ring cursor-pointer ${
               selectedForm === 'dswd'
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <Building className="w-4 h-4 shrink-0" />
+            <Building className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 whitespace-normal break-words">DSWD AICS Intake Sheet</span>
           </button>
 
           <button
+            type="button"
+            aria-pressed={selectedForm === 'checklist'}
             onClick={() => setSelectedForm('checklist')}
-            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all focus-ring cursor-pointer ${
               selectedForm === 'checklist'
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <FileCheck className="w-4 h-4 shrink-0" />
+            <FileCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 whitespace-normal break-words">{language === 'taglish' ? 'Checklist Cover Sheet' : 'Filing Checklist'}</span>
           </button>
           <button
+            type="button"
+            aria-pressed={isPrescriptionChecklist}
             onClick={() => setSelectedForm('prescription_checklist')}
-            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+            className={`min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all focus-ring cursor-pointer ${
               isPrescriptionChecklist
                 ? 'bg-blue-900 text-white shadow-xs'
                 : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
             }`}
           >
-            <FileCheck className="w-4 h-4 shrink-0" />
+            <FileCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span className="min-w-0 whitespace-normal break-words">
               {language === 'taglish' ? 'Checklist ng Reseta' : language === 'cebuano' ? 'Checklist sa Reseta' : language === 'ilocano' ? 'Checklist ti Reseta' : 'Prescription Checklist'}
             </span>
@@ -609,21 +638,22 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
 
           <button
             type="button"
+            aria-expanded={showDocDrawer}
             onClick={() => setShowDocDrawer(!showDocDrawer)}
-            className="min-h-[44px] h-11 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl border border-[#E2DFD6] hover:border-slate-400 bg-[#FAF8F5] hover:bg-slate-100 text-xs font-bold text-slate-800 transition-colors shrink-0"
+            className="min-h-[44px] h-11 inline-flex items-center justify-center gap-1.5 px-4 rounded-xl border border-[#E2DFD6] hover:border-slate-400 bg-[#FAF8F5] hover:bg-slate-100 text-xs font-bold text-slate-800 transition-colors shrink-0 focus-ring cursor-pointer"
           >
             <span>
               {showDocDrawer
                 ? language === 'taglish' ? 'Itago ang Drawer' : 'Hide Drawer'
                 : language === 'taglish' ? 'Buksan ang Upload Drawer' : 'Open Upload Drawer'}
             </span>
-            {showDocDrawer ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            {showDocDrawer ? <ChevronUp className="w-4 h-4" aria-hidden="true" /> : <ChevronDown className="w-4 h-4" aria-hidden="true" />}
           </button>
         </div>
 
         {compressionError && (
-          <div className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div role="alert" className="p-3 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>{compressionError}</span>
           </div>
         )}
@@ -684,11 +714,11 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                       <button
                         type="button"
                         onClick={() => handleRemoveDoc(req.type)}
-                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-red-600 hover:bg-slate-100 transition-colors"
+                        className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:text-red-600 hover:bg-slate-100 transition-colors focus-ring cursor-pointer"
                         title={language === 'taglish' ? 'Alisin ang dokumento' : 'Remove document'}
                         aria-label={language === 'taglish' ? 'Alisin ang dokumento' : 'Remove document'}
                       >
-                        <Trash2 className="w-4 h-4" />
+                        <Trash2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -706,9 +736,9 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                         <a
                           href={doc.dataUrl}
                           download={doc.fileName}
-                          className="min-h-[44px] px-3.5 inline-flex items-center justify-center gap-1 rounded-xl bg-white border border-emerald-300 text-emerald-950 hover:bg-emerald-100 font-bold text-xs transition-colors"
+                          className="min-h-[44px] px-3.5 inline-flex items-center justify-center gap-1 rounded-xl bg-white border border-emerald-300 text-emerald-950 hover:bg-emerald-100 font-bold text-xs transition-colors focus-ring"
                         >
-                          <Download className="w-3.5 h-3.5 text-emerald-800" />
+                          <Download className="w-3.5 h-3.5 text-emerald-800" aria-hidden="true" />
                           <span>PDF</span>
                         </a>
                       </div>
@@ -718,15 +748,15 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                   {/* Direct upload dropzone */}
                   {!isUploaded && (
                     <div className="mt-3 pt-2 border-t border-[#E2DFD6]">
-                      <label htmlFor={`print-upload-${req.type}`} className="relative flex items-center justify-center gap-2 w-full min-h-[44px] py-2 px-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500 bg-white hover:bg-blue-50/50 cursor-pointer text-xs font-bold text-blue-950 transition-colors">
+                      <label htmlFor={`print-upload-${req.type}`} className="relative flex items-center justify-center gap-2 w-full min-h-[44px] py-2 px-3 rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500 bg-white hover:bg-blue-50/50 cursor-pointer text-xs font-bold text-blue-950 transition-colors focus-within:outline focus-within:outline-2 focus-within:outline-blue-900">
                         {isProcessing ? (
                           <>
-                            <RefreshCw className="w-4 h-4 animate-spin text-blue-700" />
+                            <RefreshCw className="w-4 h-4 animate-spin text-blue-700" aria-hidden="true" />
                             <span>{language === 'taglish' ? 'Kino-convert at Kino-compress...' : 'Compressing to PDF...'}</span>
                           </>
                         ) : (
                           <>
-                            <Upload className="w-4 h-4 text-blue-700" />
+                            <Upload className="w-4 h-4 text-blue-700" aria-hidden="true" />
                             <span>{language === 'taglish' ? 'Pumili ng larawan para i-compress' : 'Upload and compress an image'}</span>
                           </>
                         )}
@@ -739,7 +769,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                           aria-label={language === 'taglish' ? `I-upload ang ${req.labelTl}` : `Upload ${req.labelEn}`}
                           disabled={isProcessing}
                           onChange={(e) => handleFileUpload(req.type, e)}
-                          className="hidden"
+                          className="sr-only"
                         />
                       </label>
                     </div>
@@ -776,16 +806,18 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
 
           {/* Toggle Quick Edit Panel */}
           <button
+            type="button"
+            aria-expanded={showQuickEdit}
             onClick={() => setShowQuickEdit(!showQuickEdit)}
-            className="min-h-[44px] h-11 inline-flex items-center gap-1.5 px-3 rounded-xl border border-transparent hover:border-slate-200 text-xs font-bold text-blue-700 hover:text-blue-900 transition-colors self-start sm:self-auto cursor-pointer"
+            className="min-h-[44px] h-11 inline-flex items-center gap-1.5 px-3 rounded-xl border border-transparent hover:border-slate-200 text-xs font-bold text-blue-700 hover:text-blue-900 transition-colors self-start sm:self-auto cursor-pointer focus-ring"
           >
-            <Edit3 className="w-3.5 h-3.5" />
+            <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
               {showQuickEdit
                 ? language === 'taglish' ? 'Itago ang Quick Edit' : 'Hide Quick Edit'
                 : language === 'taglish' ? 'Mabilisang Baguhin ang mga Detalye (Quick Edit)' : 'Quick Edit Form Details'}
             </span>
-            {showQuickEdit ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+            {showQuickEdit ? <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />}
           </button>
         </div>
 
@@ -805,7 +837,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                 autoComplete="off"
                 value={patient.lastName}
                 onChange={(e) => onUpdatePatient({ ...patient, lastName: e.target.value })}
-                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-blue-500"
                 placeholder="Dela Cruz"
               />
             </div>
@@ -818,7 +850,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                 autoComplete="off"
                 value={patient.firstName}
                 onChange={(e) => onUpdatePatient({ ...patient, firstName: e.target.value })}
-                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-blue-500"
                 placeholder="Juan"
               />
             </div>
@@ -836,7 +868,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                   const onlyNums = e.target.value.replace(/\D/g, '').slice(0, 12);
                   onUpdatePatient({ ...patient, philhealthNumber: onlyNums });
                 }}
-                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono font-medium focus:ring-2 focus:ring-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-mono font-medium focus:ring-2 focus:ring-blue-500"
                 placeholder="123456789012"
               />
             </div>
@@ -849,7 +881,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                 autoComplete="off"
                 value={medicalCase.hospitalName}
                 onChange={(e) => onUpdateMedicalCase({ ...medicalCase, hospitalName: e.target.value })}
-                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-blue-500"
                 placeholder="Philippine General Hospital"
               />
             </div>
@@ -862,7 +894,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                 autoComplete="off"
                 value={medicalCase.diagnosis}
                 onChange={(e) => onUpdateMedicalCase({ ...medicalCase, diagnosis: e.target.value })}
-                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-blue-500"
                 placeholder="Hal. Acute Coronary Syndrome"
               />
             </div>
@@ -875,7 +907,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                 autoComplete="off"
                 value={medicalCase.attendingPhysician}
                 onChange={(e) => onUpdateMedicalCase({ ...medicalCase, attendingPhysician: e.target.value })}
-                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-blue-500"
                 placeholder="Dr. Maria Santos, MD"
               />
             </div>
@@ -892,7 +924,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                   const net = Math.max(0, gross - medicalCase.philhealthDeduction - medicalCase.seniorPwdDiscount);
                   onUpdateMedicalCase({ ...medicalCase, totalHospitalBill: gross, netRemainingBalance: net });
                 }}
-                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-blue-500"
               />
             </div>
             <div>
@@ -904,7 +936,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                 autoComplete="off"
                 value={medicalCase.netRemainingBalance}
                 onChange={(e) => onUpdateMedicalCase({ ...medicalCase, netRemainingBalance: Number(e.target.value) })}
-                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500"
+                className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-blue-500"
               />
             </div>
           </form>
@@ -914,9 +946,9 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
 
       {/* LIVE PAPER PREVIEW CONTAINER */}
       <div className={`${civicPaperMat} flex flex-col items-center`}>
-        <div className={`w-full max-w-3xl flex items-center justify-between mb-3 text-xs font-bold text-slate-600 px-1 ${isPrescriptionChecklist ? 'print:hidden' : ''}`}>
+        <div className="print:hidden w-full max-w-3xl flex items-center justify-between mb-3 text-xs font-bold text-slate-600 px-1">
           <div className="flex items-center gap-1.5">
-            <FileText className="w-4 h-4 text-blue-600" />
+            <FileText className="w-4 h-4 text-blue-600" aria-hidden="true" />
             <span>
               {isPrescriptionChecklist
                 ? language === 'taglish' ? 'Preview: Checklist ng Reseta' : language === 'cebuano' ? 'Preview: Checklist sa Reseta' : language === 'ilocano' ? 'Preview: Checklist ti Reseta' : 'Preview: Prescription Checklist'
@@ -946,7 +978,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
       </div>
 
       {/* Prominent Bottom Action Bar */}
-      {!isPrescriptionChecklist && <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-[#E2DFD6] shadow-xs">
+      {!isPrescriptionChecklist && <div className="print:hidden flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-[#E2DFD6] shadow-xs">
         <div className="text-xs text-slate-700 font-medium">
           <strong className="text-slate-900 block font-bold text-sm">
             {language === 'taglish' ? 'Handa na bang mag-print ng dokumento?' : 'Ready to Print & Submit?'}
@@ -959,32 +991,35 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
         </div>
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <button
+            type="button"
             onClick={handleDirectPrint}
             disabled={isGenerating}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm transition-all shadow-md active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm transition-all shadow-md active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
           >
-            <Printer className="w-4 h-4 text-white" />
+            <Printer className="w-4 h-4 text-white" aria-hidden="true" />
             <span>{language === 'taglish' ? 'I-print ang Form' : 'Print Form'}</span>
           </button>
           <button
+            type="button"
             onClick={handleDownload}
             disabled={isGenerating}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-4 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm transition-all shadow-2xs active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-4 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm transition-all shadow-2xs active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
           >
-            <Download className="w-4 h-4 text-slate-600" />
+            <Download className="w-4 h-4 text-slate-600" aria-hidden="true" />
             <span>{isGenerating ? (language === 'taglish' ? 'Ginagawa...' : 'Generating...') : (language === 'taglish' ? 'I-download ang PDF' : 'Download PDF')}</span>
           </button>
           <button
+            type="button"
             onClick={handleShareToRelatives}
             disabled={isGenerating}
-            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm transition-all shadow-xs active:scale-95 disabled:opacity-50 cursor-pointer"
+            className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm transition-all shadow-xs active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
             title={
               language === 'taglish'
                 ? 'I-share sa Kamag-anak (Viber / Messenger)'
                 : 'Share to Relatives (Viber / Messenger)'
             }
           >
-            <Share2 className="w-4 h-4 text-white" />
+            <Share2 className="w-4 h-4 text-white" aria-hidden="true" />
             <span>
               {language === 'taglish'
                 ? 'I-share sa Kamag-anak (Viber / Messenger)'

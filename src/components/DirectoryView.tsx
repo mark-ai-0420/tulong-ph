@@ -182,14 +182,15 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
           <button
             type="button"
+            aria-pressed={activeTab === 'malasakit'}
             onClick={() => setActiveTab('malasakit')}
-            className={`min-h-[44px] flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            className={`min-h-[44px] flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer focus-ring ${
               activeTab === 'malasakit'
                 ? 'bg-white text-slate-900 shadow-2xs border border-[#E2DFD6]'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/50 border border-transparent'
             }`}
           >
-            <Building2 className="w-4 h-4 shrink-0 text-blue-900" />
+            <Building2 className="w-4 h-4 shrink-0 text-blue-900" aria-hidden="true" />
             <span>
               {language === 'taglish'
                 ? 'Malasakit Center Desks (200 Ospital)'
@@ -199,14 +200,15 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
 
           <button
             type="button"
+            aria-pressed={activeTab === 'agencies'}
             onClick={() => setActiveTab('agencies')}
-            className={`min-h-[44px] flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+            className={`min-h-[44px] flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all cursor-pointer focus-ring ${
               activeTab === 'agencies'
                 ? 'bg-white text-slate-900 shadow-2xs border border-[#E2DFD6]'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-white/50 border border-transparent'
             }`}
           >
-            <PhoneCall className="w-4 h-4 shrink-0 text-blue-900" />
+            <PhoneCall className="w-4 h-4 shrink-0 text-blue-900" aria-hidden="true" />
             <span>
               {language === 'taglish'
                 ? 'National Government Crisis Hotlines & Portals'
@@ -322,11 +324,12 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                 <button
                   key={reg}
                   type="button"
+                  aria-pressed={selectedRegion === reg}
                   onClick={() => {
                     setSelectedRegion(reg);
                     setVisibleCount(PAGE_SIZE);
                   }}
-                  className={`min-h-[44px] max-w-full px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-normal break-words transition-colors cursor-pointer ${
+                  className={`min-h-[44px] max-w-full px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-normal break-words transition-colors cursor-pointer focus-ring ${
                     selectedRegion === reg
                       ? 'bg-blue-900 text-white shadow-xs'
                       : 'bg-[#FAF9F5] border border-[#E2DFD6] text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -339,7 +342,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
           </div>
 
           {/* Hospital Results Count and Batch Info */}
-          <div className="flex items-center justify-between gap-2 px-1 text-xs text-slate-600 font-semibold">
+          <div role="status" aria-live="polite" className="flex items-center justify-between gap-2 px-1 text-xs text-slate-600 font-semibold">
             <span>
               {language === 'taglish'
                 ? `Ipinapakita ang ${displayedHospitals.length} sa ${filteredHospitals.length} ospital`
@@ -376,9 +379,9 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                       </span>
                     </div>
 
-                    <h3 className="text-base font-bold text-slate-900 leading-snug">
+                    <h2 className="text-base font-bold text-slate-900 leading-snug">
                       {hospital.hospitalName}
-                    </h3>
+                    </h2>
 
                     <div className="text-xs text-slate-700 space-y-2 pt-1">
                       <div className="flex items-start gap-2">
@@ -404,11 +407,11 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="min-h-11 px-3 py-2.5 inline-flex items-center gap-1.5 font-bold text-slate-700 hover:text-blue-700 text-xs transition-colors cursor-pointer"
+                        className="min-h-11 px-3 py-2.5 inline-flex items-center gap-1.5 font-bold text-slate-700 hover:text-blue-700 text-xs transition-colors cursor-pointer rounded-lg focus-ring"
                       >
-                        <Map className="w-3.5 h-3.5" />
+                        <Map className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>Google Maps</span>
-                        <ExternalLink className="w-3 h-3" />
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
                       </a>
                     </div>
 
@@ -417,18 +420,18 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleCopyPhone(hospital.contactNumber, hospital.id)}
-                        className="flex-1 min-h-[44px] h-11 px-3.5 py-2.5 rounded-xl border border-[#E2DFD6] hover:border-blue-500 bg-slate-50 hover:bg-slate-100 text-slate-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors active:scale-95 shadow-2xs cursor-pointer"
+                        className="flex-1 min-h-[44px] h-11 px-3.5 py-2.5 rounded-xl border border-[#E2DFD6] hover:border-blue-500 bg-slate-50 hover:bg-slate-100 text-slate-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors active:scale-95 shadow-2xs cursor-pointer focus-ring"
                       >
                         {copiedId === hospital.id ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                             <span className="text-emerald-800 font-extrabold">
                               {language === 'taglish' ? 'Kinopya ang Telepono!' : 'Copied Phone!'}
                             </span>
                           </>
                         ) : (
                           <>
-                            <Copy className="w-3.5 h-3.5 text-slate-600" />
+                            <Copy className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
                             <span>{language === 'taglish' ? 'Kopyahin ang Telepono' : 'Copy Phone Number'}</span>
                           </>
                         )}
@@ -437,9 +440,9 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                       {/* Direct Call Link */}
                       <a
                         href={`tel:${parseDialableNumber(hospital.contactNumber)}`}
-                        className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors shadow-xs shrink-0"
+                        className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors shadow-xs shrink-0 focus-ring"
                       >
-                        <Phone className="w-3.5 h-3.5" />
+                        <Phone className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{hospital.contactNumber}</span>
                       </a>
                     </div>
@@ -455,7 +458,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
               <button
                 type="button"
                 onClick={handleLoadMore}
-                className="w-full sm:w-auto min-h-[48px] px-8 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-900/20 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto min-h-[48px] px-8 py-3 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-md shadow-blue-900/20 transition-all active:scale-95 flex items-center justify-center gap-2 cursor-pointer focus-ring"
               >
                 <ChevronDown className="w-4 h-4" />
                 <span>
@@ -520,8 +523,9 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                 <button
                   key={cat.id}
                   type="button"
+                  aria-pressed={selectedCategory === cat.id}
                   onClick={() => setSelectedCategory(cat.id)}
-                  className={`min-h-[44px] max-w-full px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-normal break-words transition-colors ${
+                  className={`min-h-[44px] max-w-full px-3.5 py-2.5 rounded-xl text-xs font-bold whitespace-normal break-words transition-colors cursor-pointer focus-ring ${
                     selectedCategory === cat.id
                       ? 'bg-blue-900 text-white shadow-xs'
                       : 'bg-[#FAF8F5] border border-[#E2DFD6] text-slate-700 hover:bg-slate-100 hover:text-slate-900'
@@ -571,7 +575,7 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                           {agency.processingTime}
                         </span>
                       </div>
-                      <h3 className="text-base font-bold text-slate-900">{agency.name}</h3>
+                      <h2 className="text-base font-bold text-slate-900">{agency.name}</h2>
                       <p className="text-xs text-slate-700 mt-1 max-w-3xl leading-relaxed">
                         {language === 'taglish' ? agency.descriptionTl : agency.descriptionEn}
                       </p>
@@ -603,18 +607,18 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                           e.stopPropagation();
                           handleCopyPhone(agency.hotline, agency.id);
                         }}
-                        className="min-h-[44px] h-11 px-3.5 py-2.5 rounded-xl border border-[#E2DFD6] hover:border-blue-500 bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors active:scale-95 shadow-2xs"
+                        className="min-h-[44px] h-11 px-3.5 py-2.5 rounded-xl border border-[#E2DFD6] hover:border-blue-500 bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors active:scale-95 shadow-2xs cursor-pointer focus-ring"
                       >
                         {copiedId === agency.id ? (
                           <>
-                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                            <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
                             <span className="text-emerald-800 font-extrabold">
                               {language === 'taglish' ? 'Kinopya ang Telepono!' : 'Copied Phone!'}
                             </span>
                           </>
                         ) : (
                           <>
-                            <Copy className="w-3.5 h-3.5 text-slate-600" />
+                            <Copy className="w-3.5 h-3.5 text-slate-600" aria-hidden="true" />
                             <span>{language === 'taglish' ? 'Kopyahin ang Telepono' : 'Copy Phone Number'}</span>
                           </>
                         )}
@@ -631,9 +635,9 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                             <a
                               href={`tel:${dialable}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="min-h-[44px] h-11 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                              className="min-h-[44px] h-11 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors shadow-2xs focus-ring"
                             >
-                              <Phone className="w-3.5 h-3.5 text-blue-800 shrink-0" />
+                              <Phone className="w-3.5 h-3.5 text-blue-800 shrink-0" aria-hidden="true" />
                               <span>{language === 'taglish' ? 'Tumawag' : 'Call'}</span>
                             </a>
                           );
@@ -646,10 +650,10 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                               key={idx}
                               href={`tel:${dialable}`}
                               onClick={(e) => e.stopPropagation()}
-                              className="min-h-[44px] h-11 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors shadow-2xs"
+                              className="min-h-[44px] h-11 px-3.5 py-2.5 rounded-xl bg-blue-50 border border-blue-200 hover:bg-blue-100 text-blue-950 font-bold text-xs inline-flex items-center justify-center gap-1.5 transition-colors shadow-2xs focus-ring"
                               title={`Call ${dialable}`}
                             >
-                              <Phone className="w-3.5 h-3.5 text-blue-800 shrink-0" />
+                              <Phone className="w-3.5 h-3.5 text-blue-800 shrink-0" aria-hidden="true" />
                               <span>{opt.label}</span>
                             </a>
                           );
@@ -662,10 +666,10 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="min-h-[44px] h-11 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs shadow-xs transition-colors"
+                        className="min-h-[44px] h-11 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs shadow-xs transition-colors focus-ring"
                       >
                         <span>{t.openOfficialPortal}</span>
-                        <ExternalLink className="w-3.5 h-3.5" />
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                       </a>
                     </div>
                   </div>
@@ -684,9 +688,9 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {/* Eligibility */}
                           <div className="bg-[#FAF8F5] p-4 rounded-xl border border-[#E2DFD6] space-y-2">
-                            <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
+                            <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
                               {language === 'taglish' ? 'Sino ang Kwalipikado?' : 'Who is Eligible?'}
-                            </h4>
+                            </h3>
                             <ul className="space-y-1.5 text-slate-700 list-disc pl-4 leading-relaxed">
                               {(language === 'taglish'
                                 ? agency.eligibilityTl
@@ -699,9 +703,9 @@ export const DirectoryView: React.FC<DirectoryViewProps> = ({
 
                           {/* How to Apply */}
                           <div className="bg-[#FAF8F5] p-4 rounded-xl border border-[#E2DFD6] space-y-2">
-                            <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
+                            <h3 className="font-bold text-slate-900 text-xs uppercase tracking-wider">
                               {language === 'taglish' ? 'Paano Mag-apply?' : 'Step-by-Step Procedure:'}
-                            </h4>
+                            </h3>
                             <ol className="space-y-1.5 text-slate-700 list-decimal pl-4 leading-relaxed">
                               {(language === 'taglish'
                                 ? agency.howToApplyStepsTl
