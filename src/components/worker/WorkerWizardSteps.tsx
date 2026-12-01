@@ -8,6 +8,8 @@ import { CrossPillarBridgeCard } from '@/components/shared/CrossPillarBridgeCard
 import { ShareChecklistCard } from '@/components/shared/ShareChecklistCard';
 import { buildWorkerShareText, projectWorkerShareInput } from '@/lib/shareChecklist';
 import { OFWCaseTrackerCard } from '@/components/worker/OFWCaseTrackerCard';
+import { WorkerJobLossPlaybookCard } from '@/components/worker/WorkerJobLossPlaybookCard';
+import type { WorkerWorksheetSelection } from '@/lib/pdfGenerator';
 import type { Language } from '@/lib/i18n';
 import type { WorkerProfileInput, WorkerScenario } from '@/types/worker';
 import { calculateWorkerBenefitsAndLoans } from '@/lib/workerBenefitsCalculator';
@@ -59,14 +61,14 @@ interface WorkerWizardStepsProps {
   stepHeader: ReactNode;
   worksheet: WorkerWorksheetFields;
   onWorksheetChange: (fields: WorkerWorksheetFields) => void;
-  onPrint: () => void;
+  onOpenPrintWorksheet?: (selection?: WorkerWorksheetSelection) => void;
 }
 
 export function WorkerWizardSteps({
   step, profile, onChange, language, english, local, ageLabel, ageHint, pensionText,
   labelText, sectorLabels, localizedPensionExplanation, update, resetSalaryCredits,
   resetPagibigTAV, ofwCase, updateOFWCase, ofwCaseStorageError, roadmapQuery,
-  setRoadmapQuery, roadmapAgency, setRoadmapAgency, stepHeader, worksheet, onWorksheetChange, onPrint,
+  setRoadmapQuery, roadmapAgency, setRoadmapAgency, stepHeader, worksheet, onWorksheetChange, onOpenPrintWorksheet,
 }: WorkerWizardStepsProps) {
   const result = calculateWorkerBenefitsAndLoans(profile);
   const payrollSchedule = profile.payrollSchedule === 'five_day_week' || profile.payrollSchedule === 'monthly_paid'
@@ -381,6 +383,7 @@ export function WorkerWizardSteps({
             <p className="text-sm font-semibold">{profile.scenario === 'pension_savings' ? pensionText.title : labelText(scenarios.find(scenario => scenario.id === profile.scenario)?.title ?? '')}</p>
             <p className="text-sm tabular-nums">{result.matchedPrograms.length} {english ? 'programs to ask about' : 'programang maaaring itanong'}</p>
           </section>
+          <WorkerJobLossPlaybookCard profile={profile} worksheet={worksheet} result={result} language={language} onOpenDemandLetter={() => onOpenPrintWorksheet?.('demand_letter')} />
           {profile.scenario === 'pension_savings' && result.pension && result.mp2 && <section role="region" aria-labelledby="worker-pension-result" className={`${civicCard} min-w-0 space-y-4`}>
             <h3 id="worker-pension-result" className="text-lg font-bold text-slate-900">{pensionText.result}</h3>
             <p role="status" aria-atomic="true" className="sr-only">{pensionText.monthlyPension}: {peso(result.pension.totalMonthlyPension)}. {pensionText.maturity}: {peso(result.mp2.totalValueAtMaturity)}.</p>
@@ -483,7 +486,7 @@ export function WorkerWizardSteps({
               <p className="text-xs text-slate-600">{local('Panghanda lang ang mga halaga. Hindi ito pinal na pasya ng ahensya. Ipa-check sa DOLE ang separation pay at sa employer ang 13th-month at leave pay.', 'Preparation estimates only, not an agency decision. Ask DOLE to check separation pay and your employer to confirm 13th-month and leave pay.', 'Banabana lamang kini para mangandam, dili pinal nga desisyon sa ahensya. Pangutana sa DOLE bahin sa separation pay ug sa employer bahin sa 13th-month ug leave pay.', 'Pagarup laeng dagitoy a gatad para iti panagsagana, saan a pinal a pangngeddeng ti ahensia. Damagen iti DOLE ti separation pay ken iti employer ti 13th-month ken leave pay.')}</p>
               <button type="button" className={civicPrimary} onClick={() => {
                 onWorksheetChange({ ...worksheet, worksheetUnpaidDetails: result.wageClaims.formattedSummary });
-                onPrint();
+                onOpenPrintWorksheet?.('sena');
               }}>{english ? 'Transfer estimate to SEnA Worksheet' : 'Ilipat ang Kuwenta sa SEnA Worksheet'}</button>
             </div>}
             {profile.scenario === 'loans' && <p>{result.loans.length} candidate loan illustrations. Hindi pinagsasama ang magkakaibang loan entitlement.</p>}
@@ -523,7 +526,7 @@ export function WorkerWizardSteps({
           </details>)}</div>
           </ActionRoadmapStepCard>
           <ActionRoadmapStepCard step={3} title={english ? 'Bring Your Printable Worker Packet' : 'Dalhin ang Printable Worker Packet'} open>
-          <PrintablePacketCallout language={language} buttonLabel={english ? 'Open Printable Worker Packet' : 'Buksan ang Printable Worker Packet'} onPrint={onPrint} />
+          <PrintablePacketCallout language={language} buttonLabel={english ? 'Open Printable Worker Packet' : 'Buksan ang Printable Worker Packet'} onPrint={() => onOpenPrintWorksheet?.()} />
           </ActionRoadmapStepCard>
           <ShareChecklistCard text={buildWorkerShareText(projectWorkerShareInput(result, profile), language)} language={language} idPrefix="worker-share" />
           <div className="grid min-w-0 gap-4 lg:grid-cols-2">

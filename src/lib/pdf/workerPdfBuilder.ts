@@ -1,7 +1,9 @@
 import type { jsPDF } from 'jspdf';
 import type { StoredDocument } from '../../types/assistance.ts';
 import type { WorkerProgram, WorkerProfileInput } from '../../types/worker.ts';
+import type { Language } from '../i18n.ts';
 import type { WorkerWorksheetFields } from '../storage.ts';
+import { getHrDemandLetterContent } from '../workerJobLossGuide.ts';
 import { calculateWorkerBenefitsAndLoans } from '../workerBenefitsCalculator.ts';
 import {
   USABLE_WIDTH,
@@ -21,9 +23,9 @@ import {
   packetLines
 } from './pdfPrimitives.ts';
 
-export type WorkerWorksheetSelection = 'all' | 'sena' | 'notice' | 'ecc' | 'livelihood';
+export type WorkerWorksheetSelection = 'all' | 'sena' | 'demand_letter' | 'notice' | 'ecc' | 'livelihood';
 
-const WORKER_SHEETS: Exclude<WorkerWorksheetSelection, 'all'>[] = ['sena', 'notice', 'ecc', 'livelihood'];
+const WORKER_SHEETS: Exclude<WorkerWorksheetSelection, 'all'>[] = ['sena', 'demand_letter', 'notice', 'ecc', 'livelihood'];
 
 function workerBasics(doc: jsPDF, fields: WorkerWorksheetFields, y: number): number {
   return [
@@ -33,8 +35,33 @@ function workerBasics(doc: jsPDF, fields: WorkerWorksheetFields, y: number): num
   ].reduce((nextY, row) => drawPacketFieldRow(doc, row, nextY), y);
 }
 
-function drawWorkerSignature(doc: jsPDF, y: number): number {
-  return drawPacketParagraph(doc, 'Signature and date', 'Worker / proponent signature: ___________________________________________       Date: ____________________', y, false);
+function drawWorkerSignature(
+  doc: jsPDF, y: number,
+  label = 'Signature and date',
+  line = 'Worker / proponent signature: ___________________________________________       Date: ____________________',
+): number {
+  return drawPacketParagraph(doc, label, line, y, false);
+}
+
+function drawDemandLetter(
+  doc: jsPDF, profile: WorkerProfileInput, fields: WorkerWorksheetFields,
+  result: ReturnType<typeof calculateWorkerBenefitsAndLoans>, language: Language,
+) {
+  const letter = getHrDemandLetterContent(profile, fields, result, language);
+  let y = drawPacketHeader(doc, letter.fields[1].label + ' / HR', letter.title, letter.disclaimer);
+  y = drawPacketMetadata(doc, 'WRK-DEMAND', y);
+  y = drawPacketSection(doc, letter.employmentDetails, y);
+  y = drawPacketFieldRow(doc, [letter.fields[0], letter.fields[1]], y);
+  y = drawPacketFieldRow(doc, [letter.fields[2]], y);
+  y = drawPacketFieldRow(doc, letter.fields.slice(3), y);
+  y = drawPacketParagraph(doc, letter.salutation, letter.request.join(' '), y + 1, false);
+  for (const { label, lines } of letter.sections) {
+    const detail = lines.flatMap(line => line.split(/\r\n?|\n/)).map(line => line.trim()).filter(Boolean).join(' / ');
+    y = drawPacketParagraph(doc, label, detail, y, true);
+  }
+  y = drawPacketParagraph(doc, letter.followUpLabel, letter.followUp, y, false);
+  drawWorkerSignature(doc, y, letter.closing, `${letter.signature}: ________________________     ${letter.date}: ________________________`);
+  drawPacketFooter(doc, 'HR / COE');
 }
 
 function drawWorkerSheet(
@@ -43,8 +70,14 @@ function drawWorkerSheet(
   fields: WorkerWorksheetFields,
   selection: Exclude<WorkerWorksheetSelection, 'all'>,
   result: ReturnType<typeof calculateWorkerBenefitsAndLoans>,
-  documents: StoredDocument[]
+  documents: StoredDocument[],
+  language: Language,
 ): void {
+  if (selection === 'demand_letter') {
+    drawDemandLetter(doc, profile, fields, result, language);
+    return;
+  }
+
   const config = {
     sena: {
       agency: 'DOLE NATIONAL CONCILIATION AND MEDIATION BOARD / SEnA RA 10396',
@@ -152,13 +185,14 @@ export function buildWorkerWorksheetPages(
   profile: WorkerProfileInput,
   fields: WorkerWorksheetFields,
   selectedWorksheet: WorkerWorksheetSelection,
-  documents: StoredDocument[]
+  documents: StoredDocument[],
+  language: Language = 'en',
 ): void {
   const result = calculateWorkerBenefitsAndLoans(profile);
   const selectedSheets = selectedWorksheet === 'all' ? WORKER_SHEETS : [selectedWorksheet];
   selectedSheets.forEach((selection, index) => {
     if (index > 0) doc.addPage();
-    drawWorkerSheet(doc, profile, fields, selection, result, documents);
+    drawWorkerSheet(doc, profile, fields, selection, result, documents, language);
   });
   if (selectedWorksheet === 'all') {
     doc.addPage();

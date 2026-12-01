@@ -4,11 +4,12 @@ import { Printer, Download, Share2, CheckCircle2 } from 'lucide-react';
 import { CivicViewHeader } from '@/components/shared/CivicViewHeader';
 import { civicCard, civicLabel, civicTextarea, civicPrimary, civicSecondary, civicPill, civicSelectedPill, civicPaperMat, civicPaper } from '@/components/shared/civicStyles';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Language } from '@/lib/i18n';
 import type { WorkerProfileInput } from '@/types/worker';
 import type { StoredDocument } from '@/types/assistance';
-import { isWipingInProgress, loadOFWCaseTracker, WORKER_WORKSHEET_LIMITS, type WorkerWorksheetFields } from '@/lib/storage';
+import { getWipeGeneration, isWipeFailedFrozen, isWipingInProgress, loadOFWCaseTracker, WORKER_WORKSHEET_LIMITS, type WorkerWorksheetFields } from '@/lib/storage';
+import { buildHrDemandLetter, getWorkerJobLossCopy } from '@/lib/workerJobLossGuide';
 import { calculateWorkerBenefitsAndLoans } from '@/lib/workerBenefitsCalculator';
 import { generateWorkerWorksheetPdf, type WorkerWorksheetSelection } from '@/lib/pdfGenerator';
 import { DocumentVault } from '@/components/DocumentVault';
@@ -19,13 +20,14 @@ import type { OFWCaseRecord } from '@/lib/ofwTracker';
 interface Props {
   profile: WorkerProfileInput;
   language?: Language;
+  initialWorksheet?: WorkerWorksheetSelection;
   worksheet: WorkerWorksheetFields;
   onWorksheetChange: (fields: WorkerWorksheetFields) => void;
   documents: StoredDocument[];
   onUpdateDocuments: (documents: StoredDocument[]) => void;
 }
 
-export function WorkerPrintView({ profile, language = 'taglish', worksheet: fields, onWorksheetChange, documents, onUpdateDocuments }: Props) {
+export function WorkerPrintView({ profile, language = 'taglish', initialWorksheet, worksheet: fields, onWorksheetChange, documents, onUpdateDocuments }: Props) {
   const english = language === 'en';
   const [busy, setBusy] = useState(false);
   const [moving, setMoving] = useState(true);
@@ -33,10 +35,15 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
   const [ofwCase, setOFWCase] = useState<OFWCaseRecord | null>(null);
   const [ofwCaseUnavailable, setOFWCaseUnavailable] = useState(false);
   const [selectedWorksheet, setSelectedWorksheet] = useState<WorkerWorksheetSelection>(
-    fields.worksheetUnpaidDetails.includes('TOTAL ESTIMATED SENA CLAIM:') ? 'sena' : 'all',
+    initialWorksheet ?? (fields.worksheetUnpaidDetails.includes('TOTAL ESTIMATED SENA CLAIM:') ? 'sena' : 'all'),
   );
+  const launchedWorksheet = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    launchedWorksheet.current?.focus();
+  }, []);
   const [successToast, setSuccessToast] = useState('');
   const result = calculateWorkerBenefitsAndLoans(profile);
+  const jobLossCopy = getWorkerJobLossCopy(language);
   const attachableDocumentCount = getAttachableDocuments(documents).length;
   useEffect(() => {
     let active = true;
@@ -54,6 +61,7 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
       'Attached evidence: contract, payslips, time records, termination notice, and correspondence.',
       'Preparation worksheet only. Free conciliation under RA 10396. Submit through a SEnA desk or sena.dole.gov.ph. Hotline 1349.',
     ] },
+    { key: 'demand_letter', title: jobLossCopy.title, lines: buildHrDemandLetter(profile, fields, result, language).split('\n\n').slice(1) },
     { key: 'notice', title: 'HR Maternity / Sickness Benefit Notice', lines: [
       `Worker: ${fields.worksheetName || '________________________'}`, `Employer: ${fields.worksheetEmployer || '________________________'}`,
       `Employment dates: ${fields.worksheetStartDate || '________'} to ${fields.worksheetEndDate || '________'}`, `Event / contingency: ${fields.worksheetEventDetails || '________________________'}`,
@@ -83,6 +91,7 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
   const worksheetOptions: { value: WorkerWorksheetSelection; label: string }[] = [
     { value: 'all', label: english ? 'All Worksheets' : 'All Worksheets / Lahat ng Worksheets' },
     { value: 'sena', label: 'DOLE SEnA Unpaid Wage RFA' },
+    { value: 'demand_letter', label: jobLossCopy.title },
     { value: 'notice', label: 'HR Maternity / Sickness Benefit Notice' },
     { value: 'ecc', label: 'ECC Work-Related Claim Checklist' },
     { value: 'livelihood', label: 'DOLE Kabuhayan / OWWA BPBH Proposal' },
@@ -99,6 +108,11 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
     { id: 'project', field: 'worksheetProjectTitle', label: 'Livelihood project / location / customers' },
     { id: 'budget', field: 'worksheetProposedBudget', label: 'Tools / costs / budget' },
   ] as const;
+  const visibleInputs = selectedWorksheet === 'demand_letter'
+    ? worksheetInputs.slice(0, 6).map((input, index) => ({
+      ...input, label: jobLossCopy.labels[index] ?? jobLossCopy.unpaid,
+    }))
+    : worksheetInputs;
   function showToast(message: string) {
     setSuccessToast(message);
     window.setTimeout(() => setSuccessToast(''), 4000);
@@ -106,24 +120,34 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
   const selectedLabel = worksheetOptions.find(option => option.value === selectedWorksheet)?.label ?? 'Worker worksheet';
   const shareSummary = `${selectedLabel}: preparation worksheet with details and requirements. Confirm current eligibility and documents with the relevant agency.`;
 
+  function exportBlocked(generation = getWipeGeneration()) {
+    if (!isWipingInProgress() && !isWipeFailedFrozen() && generation === getWipeGeneration()) return false;
+    setError(jobLossCopy.wipeBlocked);
+    return true;
+  }
+
   async function download() {
-    if (busy) return;
+    if (busy || exportBlocked()) return;
+    const generation = getWipeGeneration();
     setBusy(true);
     setSuccessToast('');
     try {
       setError('');
-      const doc = await generateWorkerWorksheetPdf(profile, fields, selectedWorksheet, documents, includeVaultAttachments);
+      const doc = await generateWorkerWorksheetPdf(profile, fields, selectedWorksheet, documents, includeVaultAttachments, language);
+      if (exportBlocked(generation)) return;
       doc.save(`TulongPH-Worker-${selectedWorksheet}.pdf`);
       showToast(english ? 'Worksheet PDF downloaded.' : 'Na-download ang worksheet PDF.');
     } catch { setError(english ? 'PDF download failed. Try Print / Save as PDF.' : 'Hindi na-download ang PDF. Subukan ang Print / Save as PDF.'); }
     finally { setBusy(false); }
   }
   async function handleShare() {
-    if (busy) return;
+    if (busy || exportBlocked()) return;
+    const generation = getWipeGeneration();
     setBusy(true); setError('');
     setSuccessToast('');
     try {
-      const doc = await generateWorkerWorksheetPdf(profile, fields, selectedWorksheet, documents, includeVaultAttachments);
+      const doc = await generateWorkerWorksheetPdf(profile, fields, selectedWorksheet, documents, includeVaultAttachments, language);
+      if (exportBlocked(generation)) return;
       const pdfBlob = doc.output('blob');
       const file = typeof File === 'undefined' ? null : new File([pdfBlob], `TulongPH-Worker-${selectedWorksheet}.pdf`, { type: 'application/pdf' });
       if (navigator.share) {
@@ -139,6 +163,7 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
             /* Try text sharing or clipboard next. */
           }
         }
+        if (exportBlocked(generation)) return;
         try {
           await navigator.share({ title: `TulongPH ${selectedLabel}`, text: shareSummary });
           showToast(english ? 'Summary shared.' : 'Naibahagi ang buod.');
@@ -148,6 +173,7 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
           /* Try the clipboard next. */
         }
       }
+      if (exportBlocked(generation)) return;
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(shareSummary);
         showToast(english ? 'Summary copied for sharing.' : 'Nakopya ang buod para maibahagi.');
@@ -160,9 +186,9 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
   }
   return <section className={moving ? "overflow-x-clip motion-reduce:overflow-x-visible" : "overflow-visible"}><div onAnimationEnd={e => { if (e.target === e.currentTarget) setMoving(false); }} className="space-y-6 animate-step-enter step-enter-forward">
     <style>{`@media print { @page { size: A4; margin: 15mm; } .worker-packet { color: #111; background: white; } .worker-packet article { break-inside: auto; border: 0; padding: 0; margin: 0; } .worker-packet article + article { break-before: page; } }`}</style>
-    <div className="print:hidden"><CivicViewHeader icon={Printer} badge={english ? 'Print-ready preparation worksheets' : 'Print-ready na preparation worksheets'} title="Printable Worker Packet" description={english ? 'Choose a worksheet and add your details. These preparation worksheets stay in the current tab and are not official filed applications.' : 'Pumili ng worksheet at idagdag ang detalye mo. Preparation worksheet lang ito, hindi official filed application. Nasa kasalukuyang tab ang datos.'} actions={<><button type="button" onClick={() => { if (isWipingInProgress()) return; window.print(); }} className={civicPrimary}><Printer aria-hidden="true" className="h-4 w-4" />{english ? 'Print / Save as PDF' : 'I-print / Save as PDF'}</button><button type="button" disabled={busy} onClick={() => void download()} className={civicSecondary}><Download aria-hidden="true" className="h-4 w-4" />{busy ? (english ? 'Generating PDF...' : 'Generating PDF...') : 'Download PDF'}</button><button type="button" disabled={busy} onClick={() => void handleShare()} className={civicSecondary}><Share2 aria-hidden="true" className="h-4 w-4" />{english ? 'Share' : 'Ibahagi'}</button></>} /></div>
+    <div className="print:hidden"><CivicViewHeader icon={Printer} badge={english ? 'Print-ready preparation worksheets' : 'Print-ready na preparation worksheets'} title="Printable Worker Packet" description={english ? 'Choose a worksheet and add your details. These preparation worksheets stay in the current tab and are not official filed applications.' : 'Pumili ng worksheet at idagdag ang detalye mo. Preparation worksheet lang ito, hindi official filed application. Nasa kasalukuyang tab ang datos.'} actions={<><button type="button" onClick={() => { if (exportBlocked()) return; setError(''); window.print(); }} className={civicPrimary}><Printer aria-hidden="true" className="h-4 w-4" />{english ? 'Print / Save as PDF' : 'I-print / Save as PDF'}</button><button type="button" disabled={busy} onClick={() => void download()} className={civicSecondary}><Download aria-hidden="true" className="h-4 w-4" />{busy ? (english ? 'Generating PDF...' : 'Generating PDF...') : 'Download PDF'}</button><button type="button" disabled={busy} onClick={() => void handleShare()} className={civicSecondary}><Share2 aria-hidden="true" className="h-4 w-4" />{english ? 'Share' : 'Ibahagi'}</button></>} /></div>
     <div role="group" aria-label={english ? 'Worksheet selector' : 'Pumili ng worksheet'} className="flex min-w-0 flex-wrap gap-2 print:hidden">
-      {worksheetOptions.map(option => <button key={option.value} type="button" aria-pressed={selectedWorksheet === option.value} onClick={() => setSelectedWorksheet(option.value)} className={`${selectedWorksheet === option.value ? civicSelectedPill : civicPill} min-w-0 whitespace-normal break-words`}>
+      {worksheetOptions.map(option => <button key={option.value} lang={option.value === 'demand_letter' ? jobLossCopy.locale : undefined} ref={option.value === initialWorksheet ? launchedWorksheet : undefined} type="button" aria-pressed={selectedWorksheet === option.value} onClick={() => setSelectedWorksheet(option.value)} className={`${selectedWorksheet === option.value ? civicSelectedPill : civicPill} min-w-0 whitespace-normal break-words`}>
         {option.label}
       </button>)}
     </div>
@@ -179,20 +205,20 @@ export function WorkerPrintView({ profile, language = 'taglish', worksheet: fiel
         onChange={event => setIncludeVaultAttachments(event.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-blue-900" />
       <span>{english ? `Append ${attachableDocumentCount} compliant vault image(s) to the worksheet PDF` : `Isama ang ${attachableDocumentCount} compliant na vault image sa worksheet PDF`}</span>
     </label>
-    <form autoComplete="off" onSubmit={e => e.preventDefault()} className={`${civicCard} grid sm:grid-cols-2 gap-4 print:hidden`}>
-      {worksheetInputs.map(({ id, field, label }) => <div key={id} className={['unpaid', 'event', 'project'].includes(id) ? 'sm:col-span-2 min-w-0' : 'min-w-0'}><label htmlFor={`worker-print-${id}`} className={civicLabel}>{label}</label>
+    <form lang={selectedWorksheet === 'demand_letter' ? jobLossCopy.locale : undefined} autoComplete="off" onSubmit={e => e.preventDefault()} className={`${civicCard} grid sm:grid-cols-2 gap-4 print:hidden`}>
+      {visibleInputs.map(({ id, field, label }) => <div key={id} className={['unpaid', 'event', 'project'].includes(id) ? 'sm:col-span-2 min-w-0' : 'min-w-0'}><label htmlFor={`worker-print-${id}`} className={civicLabel}>{label}</label>
         <textarea id={`worker-print-${id}`} autoComplete="off" rows={2} maxLength={WORKER_WORKSHEET_LIMITS[field]} value={fields[field]} onChange={e => onWorksheetChange({ ...fields, [field]: e.target.value.slice(0, WORKER_WORKSHEET_LIMITS[field]) })} className={`${civicTextarea} tabular-nums`} />
       </div>)}
     </form>
-    {fields.worksheetUnpaidDetails.includes('TOTAL ESTIMATED SENA CLAIM:') && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 print:hidden">
+    {(selectedWorksheet === 'all' || selectedWorksheet === 'sena') && fields.worksheetUnpaidDetails.includes('TOTAL ESTIMATED SENA CLAIM:') && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900 print:hidden">
       {english ? 'The wage estimate is pre-filled in the DOLE SEnA worksheet below.' : 'Nailipat na ang tantiya sa DOLE SEnA worksheet sa ibaba.'}
     </p>}
     {successToast && <p role="status" aria-live="polite" className="print:hidden flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900"><CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />{successToast}</p>}
     {error && <p role="alert" className="print:hidden text-sm text-red-800">{error}</p>}
     {ofwCaseUnavailable && <p role="alert" className="print:hidden text-sm text-amber-900">{english ? 'Saved OFW case details could not be loaded.' : 'Hindi na-load ang naka-save na OFW case.'}</p>}
     <div className={civicPaperMat}><p className="mb-4 text-xs font-semibold text-slate-600 print:hidden">{english ? `Preview: ${selectedLabel}, low-ink A4 print` : `Preview: ${selectedLabel}, matipid sa tinta`}</p><div className={`worker-packet ${civicPaper} min-w-0 space-y-8 tabular-nums`}>
-      {ofwCase && <OFWCaseTrackerCard record={ofwCase} onChange={() => undefined} language={language} readOnly />}
-      {visibleSections.map(section => <article key={section.key} className="min-w-0 space-y-3 border-b border-[#E2DFD6] pb-6 last:border-0">
+      {selectedWorksheet !== 'demand_letter' && ofwCase && <OFWCaseTrackerCard record={ofwCase} onChange={() => undefined} language={language} readOnly />}
+      {visibleSections.map(section => <article key={section.key} lang={section.key === 'demand_letter' ? jobLossCopy.locale : undefined} className="min-w-0 space-y-3 border-b border-[#E2DFD6] pb-6 last:border-0">
       <h2 className="text-lg font-bold mb-3">{section.title}</h2>{section.lines.map((line, i) => <p key={i} className="text-sm mb-2 whitespace-pre-wrap break-words">{line}</p>)}
       {section.checklistItems?.map(item => {
         const status = getChecklistDocumentStatus(item, documents, 'worker');

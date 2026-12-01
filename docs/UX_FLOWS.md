@@ -51,7 +51,7 @@
 ### Steps and system response
 
 1. **User**: Completes the 3-step `Guide & Calculator` tab (school/degree or employer/wage/contribution intake).
-2. **System**: Computes matched programs, persists session in `IndexedDB`, and offers 1-tap cross-pillar location/sector transfer.
+2. **System**: Computes matched programs, persists session in `IndexedDB`, and offers 1-tap cross-pillar location/sector transfer. On `/manggagawa` Step 3, job-loss, wage-claim, or non-remittance cases automatically surface the contextual 72-hour job-loss playbook, unremitted contributions complaint guide, and a copyable/printable DOLE Labor Advisory 06-20 HR Final Pay & COE follow-up letter with direct handoff to Print Forms (`demand_letter`).
 3. **User**: Switches to the `Print Forms` client tab to attach `<2MB` documents from the unified 16-slot vault, select worksheets, download/share PDFs, or print.
 4. **User**: Switches to the `Directory` client tab to filter schools, LGU scholarships, or regional DOLE/NLRC/OWWA/ECC/SSS/Pag-IBIG/GSIS desks across all 18 regions.
 

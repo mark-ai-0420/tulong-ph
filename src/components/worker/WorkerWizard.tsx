@@ -6,6 +6,7 @@ import { civicCard, civicPrimary, civicSecondary } from '@/components/shared/civ
 import { useEffect, useRef, useState } from 'react';
 import { WorkerWizardSteps, type LocatedWorkerProfile } from './WorkerWizardSteps';
 import { WizardStepper } from '@/components/shared/WizardStepper';
+import type { WorkerWorksheetSelection } from '@/lib/pdfGenerator';
 import type { Language } from '@/lib/i18n';
 import type { WorkerProfileInput } from '@/types/worker';
 import { createDefaultOFWCaseRecord, type OFWCaseRecord } from '@/lib/ofwTracker';
@@ -114,7 +115,7 @@ function localizedPensionExplanation(formulaUsed: PensionFormulaUsed, language: 
 export function WorkerWizard({
   profile,
   onChange,
-  onPrint,
+  onOpenPrintWorksheet,
   worksheet,
   onWorksheetChange,
   hydrated = true,
@@ -126,7 +127,7 @@ export function WorkerWizard({
   language?: Language;
   profile: LocatedWorkerProfile;
   onChange: (p: LocatedWorkerProfile) => void;
-  onPrint: () => void;
+  onOpenPrintWorksheet?: (selection?: WorkerWorksheetSelection) => void;
   worksheet: WorkerWorksheetFields;
   onWorksheetChange: (fields: WorkerWorksheetFields) => void;
   hydrated?: boolean;
@@ -409,7 +410,7 @@ export function WorkerWizard({
           ofwCase={ofwCase} updateOFWCase={updateOFWCase} ofwCaseStorageError={ofwCaseStorageError}
           roadmapQuery={roadmapQuery} setRoadmapQuery={setRoadmapQuery}
           roadmapAgency={roadmapAgency} setRoadmapAgency={setRoadmapAgency}
-          stepHeader={stepHeader} worksheet={worksheet} onWorksheetChange={onWorksheetChange} onPrint={onPrint}
+          stepHeader={stepHeader} worksheet={worksheet} onWorksheetChange={onWorksheetChange} onOpenPrintWorksheet={onOpenPrintWorksheet}
         />
         <div className="flex justify-between gap-3 border-t border-[#E2DFD6] pt-4">
           <button type="button" disabled={step === 1} onClick={() => go(step - 1)} className={`${button} disabled:opacity-40`}><ArrowLeft aria-hidden="true" className="h-4 w-4" />{backLabel}</button>

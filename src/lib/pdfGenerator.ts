@@ -7,6 +7,7 @@ import type {
 } from '../types/assistance.ts';
 import type { StudentEducationProfile } from '../types/education.ts';
 import type { WorkerProfileInput } from '../types/worker.ts';
+import type { Language } from './i18n.ts';
 import type { WorkerWorksheetFields } from './storage.ts';
 import { PAGE_WIDTH, PAGE_HEIGHT, MARGIN_LEFT, MARGIN_RIGHT, USABLE_WIDTH, drawOfficialHeader, drawSectionBanner, drawFieldCell, appendVaultAttachments, packetAscii } from './pdf/pdfPrimitives.ts';
 import { buildEducationPacketPages } from './pdf/educationPdfBuilder.ts';
@@ -715,11 +716,12 @@ export async function generateWorkerWorksheetPdf(
   fields: WorkerWorksheetFields,
   selection: WorkerWorksheetSelection = 'all',
   documents: StoredDocument[] = [],
-  includeVaultAttachments = false
+  includeVaultAttachments = false,
+  language: Language = 'en',
 ): Promise<jsPDF> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: false });
-  buildWorkerWorksheetPages(doc, profile, fields, selection, documents);
+  buildWorkerWorksheetPages(doc, profile, fields, selection, documents, language);
   if (includeVaultAttachments) await appendVaultAttachments(doc, documents);
   return doc;
 }

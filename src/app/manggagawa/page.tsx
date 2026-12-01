@@ -44,6 +44,7 @@ import type { StoredDocument } from '@/types/assistance';
 import type { WorkerProfileInput } from '@/types/worker';
 import { getNextLanguage } from '@/lib/i18n';
 import type { Language } from '@/lib/i18n';
+import type { WorkerWorksheetSelection } from '@/lib/pdfGenerator';
 
 type LocatedWorkerProfile = WorkerProfileInput & { province?: string; cityMunicipality?: string; barangay?: string; region?: string; hasDisabilityOrDependent?: boolean };
 
@@ -52,6 +53,7 @@ export default function WorkerPage() {
   const [worksheet, setWorksheet] = useState<WorkerWorksheetFields>(defaultWorkerWorksheetFields);
   const [documents, setDocuments] = useState<StoredDocument[]>([]);
   const [tab, setTab] = useState('triage');
+  const [initialWorksheet, setInitialWorksheet] = useState<WorkerWorksheetSelection>();
   const [language, setLanguage] = useState<Language>('taglish');
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -70,6 +72,7 @@ export default function WorkerPage() {
       clearRouteMemory();
       setActiveBridgeOverride(false);
       setTab('triage');
+      setInitialWorksheet(undefined);
       setProfile({ ...defaultWorkerProfile, region: '', hasDisabilityOrDependent: false });
       setWorksheet(defaultWorkerWorksheetFields);
       setDocuments([]);
@@ -182,12 +185,18 @@ export default function WorkerPage() {
     return () => { active = false; };
   }, []);
 
-  function handleTabChange(nextTab: string) {
+  function handleTabChange(nextTab: string, selection?: WorkerWorksheetSelection) {
+    setInitialWorksheet(selection);
     const validTab: PillarRouteTab = nextTab === 'print_forms' || nextTab === 'directory' ? nextTab : 'triage';
     setTab(validTab);
     if (!writesDisabled && !manualWipe.current && !isWipingInProgress() && !isWipeFailedFrozen()) {
       saveRouteTab('worker', validTab);
     }
+  }
+
+  function openPrintWorksheet(selection?: WorkerWorksheetSelection) {
+    if (writesDisabled || manualWipe.current || isWipingInProgress() || isWipeFailedFrozen()) return;
+    handleTabChange('print_forms', selection);
   }
 
   function update(next: LocatedWorkerProfile) {
@@ -229,7 +238,7 @@ export default function WorkerPage() {
     }
   }
   function updateWorksheet(next: WorkerWorksheetFields) {
-    if (!loaded || writesDisabled || manualWipe.current) return;
+    if (!loaded || writesDisabled || manualWipe.current || isWipingInProgress() || isWipeFailedFrozen()) return;
     const safe = normalizeWorkerWorksheetFields(next);
     setWorksheet(safe);
     void saveWorkerSession({ ...profile, ...safe }).catch(() => setError('Hindi na-save sa device. I-print ang worksheet bago umalis.'));
@@ -248,6 +257,7 @@ export default function WorkerPage() {
     setWorksheet(defaultWorkerWorksheetFields);
     setLanguage('taglish');
     setTab('triage');
+    setInitialWorksheet(undefined);
     try { await clearAllUserData(); }
     catch { manualWipe.current = false; setWiping(false); setWipeError(language === 'taglish' ? 'Hindi kumpleto ang pagbura. Subukan muli; huwag iwan ang shared computer habang may saved data.' : 'Clearing is incomplete. Retry before leaving this shared computer.'); }
   }
@@ -271,6 +281,6 @@ export default function WorkerPage() {
       onStart={() => { const target = document.getElementById('worker-wizard'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}
       onPrint={() => handleTabChange('print_forms')} onDirectory={() => handleTabChange('directory')} />}
     {error && <p role="alert" className="border border-amber-300 bg-amber-50 rounded-xl p-4 print:hidden">{error}</p>}
-    {!loaded ? <p role="status">{language === 'taglish' ? 'Binubuksan ang local session...' : 'Loading local session...'}</p> : writesDisabled ? <p role="status">{language === 'taglish' ? 'Nakahinto muna ang pag-save habang ina-update ang saved data.' : 'Saving is paused while saved data is being updated.'}</p> : tab === 'triage' ? <div id="worker-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><WorkerWizard language={language} profile={profile} onChange={update} onPrint={() => handleTabChange('print_forms')} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} worksheet={worksheet} onWorksheetChange={updateWorksheet} /></div> : tab === 'print_forms' ? <WorkerPrintView profile={profile} language={language} worksheet={worksheet} onWorksheetChange={updateWorksheet} documents={documents} onUpdateDocuments={updateDocuments} /> : <WorkerDirectoryView language={language} region={profile.region} province={profile.province} />}
+    {!loaded ? <p role="status">{language === 'taglish' ? 'Binubuksan ang local session...' : 'Loading local session...'}</p> : writesDisabled ? <p role="status">{language === 'taglish' ? 'Nakahinto muna ang pag-save habang ina-update ang saved data.' : 'Saving is paused while saved data is being updated.'}</p> : tab === 'triage' ? <div id="worker-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><WorkerWizard language={language} profile={profile} onChange={update} onOpenPrintWorksheet={openPrintWorksheet} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} worksheet={worksheet} onWorksheetChange={updateWorksheet} /></div> : tab === 'print_forms' ? <WorkerPrintView initialWorksheet={initialWorksheet} profile={profile} language={language} worksheet={worksheet} onWorksheetChange={updateWorksheet} documents={documents} onUpdateDocuments={updateDocuments} /> : <WorkerDirectoryView language={language} region={profile.region} province={profile.province} />}
   </CivicPageShell>;
 }
