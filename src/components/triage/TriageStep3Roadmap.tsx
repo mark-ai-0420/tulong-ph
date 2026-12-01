@@ -2,7 +2,9 @@ import { PrintablePacketCallout } from '@/components/shared/CivicStepCards';
 import { PlainLanguageGlossaryCard, QuickStartActionCard } from '@/components/shared/PlainLanguageGuide';
 import React, { useState, useEffect } from 'react';
 
-import { ArrowRight, ArrowLeft, AlertCircle, Building, Building2, Clock, ShieldCheck, ChevronRight, Printer, Copy, Check, ExternalLink, HeartHandshake, Ambulance, FileText, Phone, MapPin, Share2, Layers, Landmark, Search } from 'lucide-react';
+import { ArrowRight, ArrowLeft, AlertCircle, Building, Building2, Clock, ShieldCheck, ChevronRight, Printer, Copy, Check, ExternalLink, HeartHandshake, Ambulance, FileText, Phone, MapPin, Layers, Landmark, Search } from 'lucide-react';
+import { ShareChecklistCard } from '@/components/shared/ShareChecklistCard';
+import { buildMedicalShareText, projectMedicalShareInput } from '@/lib/shareChecklist';
 import { PatientProfile, RepresentativeProfile, MedicalCase, EmergencyCategory, StoredDocument, ApplicationRecord } from '@/types/assistance';
 import { TriageResult } from '@/lib/triageEngine';
 import { Language, translations } from '@/lib/i18n';
@@ -241,7 +243,6 @@ export function TriageStep3Roadmap({
 
   // Step 3 Feedback & Actions State
   const [copiedCenterPhone, setCopiedCenterPhone] = useState<boolean>(false);
-  const [copiedChecklist, setCopiedChecklist] = useState<boolean>(false);
 
   const handleCopyCenterPhone = (phone: string) => {
     navigator.clipboard.writeText(phone);
@@ -249,52 +250,7 @@ export function TriageStep3Roadmap({
     setTimeout(() => setCopiedCenterPhone(false), 2000);
   };
 
-  const handleShareChecklist = async () => {
-    if (!triageResult) return;
-
-    const patientName = `${patient.firstName} ${patient.lastName}`.trim() || (language === 'taglish' ? 'Pasyente' : 'Patient');
-    const hospital = medicalCase.hospitalName || (language === 'taglish' ? 'Ospital' : 'Hospital');
-    const netBal = medicalCase.netRemainingBalance.toLocaleString();
-
-    const docListFormatted = triageResult.allRequiredDocuments
-      .map((docType, idx) => {
-        const slot = DOCUMENT_SLOTS.find((s) => s.type === docType);
-        const label = language === 'taglish' ? slot?.labelTl || docType : slot?.labelEn || docType;
-        const isReady = documents.some((d) => d.docType === docType);
-        return `${idx + 1}. [${isReady ? '✓ Handa na' : 'Kailangan'}] ${label}`;
-      })
-      .join('\n');
-
-    const shareText = language === 'taglish'
-      ? `📋 TulongPH Medical Checklist\nPara kay: ${patientName}\nOspital: ${hospital}\nBalanse sa Bill: ₱${netBal}\n\nMga Kailangang Dokumento:\n${docListFormatted}\n\n💡 Paalala: Siguraduhing malinaw ang bawat kopya at hindi lalampas sa 2MB ang bawat PDF file para sa PCSO at Senado.\nMag-organisa sa: https://tulongph.vercel.app`
-      : `📋 TulongPH Medical Checklist\nPatient: ${patientName}\nHospital: ${hospital}\nRemaining Bill: ₱${netBal}\n\nRequired Documents:\n${docListFormatted}\n\n💡 Reminder: Ensure all scans/photos are clear and under 2MB PDF per file for PCSO & Senate.\nOrganize at: https://tulongph.vercel.app`;
-
-    const shareData = {
-      title: 'TulongPH Medical Checklist',
-      text: shareText,
-    };
-
-    if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare && navigator.canShare(shareData)) {
-      try {
-        await navigator.share(shareData);
-        return;
-      } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return;
-        }
-      }
-    }
-
-    try {
-      await navigator.clipboard.writeText(shareText);
-      setCopiedChecklist(true);
-      setTimeout(() => setCopiedChecklist(false), 2500);
-    } catch (e) {
-      if (process.env.NODE_ENV !== 'production') {
-        console.error('Failed to copy checklist to clipboard', e);
-      }
-    }
-  };
+  const medicalShareText = buildMedicalShareText(projectMedicalShareInput(patient, medicalCase), language);
 
   // Pre-formatted Senate justification generator
   const patientFullName = `${patient.firstName} ${patient.middleName} ${patient.lastName}`.trim();
@@ -1300,30 +1256,9 @@ export function TriageStep3Roadmap({
                       : 'Prepare and scan these documents to expedite Guarantee Letter processing across all assigned agencies.'}
                   </p>
                 </div>
-
-                {/* 1-Tap Web Share Button */}
-                <button
-                  type="button"
-                  onClick={handleShareChecklist}
-                  className="min-h-[44px] h-11 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring shrink-0"
-                >
-                  {copiedChecklist ? (
-                    <>
-                      <Check className="w-4 h-4 text-white" />
-                      <span>{language === 'taglish' ? 'Na-kopya ang Checklist!' : 'Checklist Copied!'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Share2 className="w-4 h-4" />
-                      <span>
-                        {language === 'taglish'
-                          ? 'I-share ang Checklist sa Messenger / Viber'
-                          : 'Share Checklist to Messenger / Viber'}
-                      </span>
-                    </>
-                  )}
-                </button>
               </div>
+
+              <ShareChecklistCard text={medicalShareText} language={language} idPrefix="medical-share" />
 
               {/* Checklist Items Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">

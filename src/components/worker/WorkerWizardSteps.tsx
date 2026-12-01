@@ -5,6 +5,8 @@ import { LocationHierarchyFields } from '@/components/shared/LocationHierarchyFi
 import { LiveReliefBreakdownBox, ActionRoadmapStepCard, PrintablePacketCallout } from '@/components/shared/CivicStepCards';
 import { PlainLanguageGlossaryCard, QuickStartActionCard } from '@/components/shared/PlainLanguageGuide';
 import { CrossPillarBridgeCard } from '@/components/shared/CrossPillarBridgeCard';
+import { ShareChecklistCard } from '@/components/shared/ShareChecklistCard';
+import { buildWorkerShareText, projectWorkerShareInput } from '@/lib/shareChecklist';
 import { OFWCaseTrackerCard } from '@/components/worker/OFWCaseTrackerCard';
 import type { Language } from '@/lib/i18n';
 import type { WorkerProfileInput, WorkerScenario } from '@/types/worker';
@@ -83,19 +85,28 @@ export function WorkerWizardSteps({
   const matchedPrograms = result.matchedPrograms.filter(program => (roadmapAgency === 'all' || program.agency === roadmapAgency) && `${program.name} ${program.agency}`.toLowerCase().includes(query));
   const visibleLoans = profile.scenario === 'loans' ? result.loans.filter(loan => (!query || loan.name.toLowerCase().includes(query)) && (roadmapAgency === 'all' || loan.name.toLowerCase().includes(roadmapAgency.split(' ')[0].toLowerCase()))) : [];
   function numeric(key: keyof WorkerProfileInput, label: string, hint?: string, max?: number) {
+    const current = Number(profile[key]);
+    const displayValue = current === 0 ? '' : current;
     return <div key={key}>
       <label htmlFor={`worker-${key}`} className={civicLabel}>{labelText(label)}</label>
-      <input id={`worker-${key}`} type="number" min="0" max={max} step="any" autoComplete="off"
-        className={control} value={Number(profile[key])} onChange={e => update(key, Math.max(0, Number(e.target.value)) as never)} />
+      <input id={`worker-${key}`} type="number" inputMode="decimal" min="0" max={max} step="any" placeholder="0" autoComplete="off"
+        className={`${control} text-base sm:text-sm`} value={displayValue} onChange={e => {
+          const raw = e.target.value;
+          const parsed = raw === '' ? 0 : Number(raw);
+          update(key, (Number.isFinite(parsed) ? Math.max(0, parsed) : 0) as never);
+        }} />
       {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
     </div>;
   }
   function wageNumeric(key: keyof WorkerProfileInput, label: string, hint: string, max?: number, step = 'any') {
+    const current = Number(profile[key] ?? 0);
+    const displayValue = current === 0 ? '' : current;
     return <div key={key}>
       <label htmlFor={`worker-${key}`} className={civicLabel}>{labelText(label)}</label>
-      <input id={`worker-${key}`} type="number" min="0" max={max} step={step} autoComplete="off"
-        className={control} value={Number(profile[key] ?? 0)} onChange={event => {
-          const entered = Number(event.target.value);
+      <input id={`worker-${key}`} type="number" inputMode="decimal" min="0" max={max} step={step} placeholder="0" autoComplete="off"
+        className={`${control} text-base sm:text-sm`} value={displayValue} onChange={event => {
+          const raw = event.target.value;
+          const entered = raw === '' ? 0 : Number(raw);
           const bounded = Number.isFinite(entered) ? Math.max(0, max === undefined ? entered : Math.min(max, entered)) : 0;
           update(key, bounded as never);
         }} />
@@ -104,11 +115,13 @@ export function WorkerWizardSteps({
   }
   function pensionNumeric(id: string, label: string, value: number, min: number, max: number | undefined,
     step: string, setValue: (value: number) => void, hint?: string) {
+    const displayValue = value === 0 ? '' : value;
     return <div key={id}>
       <label htmlFor={id} className={civicLabel}>{label}</label>
-      <input id={id} type="number" min={min} max={max} step={step} autoComplete="off" className={control} value={value}
+      <input id={id} type="number" inputMode="decimal" min={min} max={max} step={step} placeholder="0" autoComplete="off" className={`${control} text-base sm:text-sm`} value={displayValue}
         onChange={event => {
-          const entered = Number(event.target.value);
+          const raw = event.target.value;
+          const entered = raw === '' ? 0 : Number(raw);
           setValue(Number.isFinite(entered) ? Math.max(0, max === undefined ? entered : Math.min(max, entered)) : 0);
         }} />
       {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
@@ -512,11 +525,12 @@ export function WorkerWizardSteps({
           <ActionRoadmapStepCard step={3} title={english ? 'Bring Your Printable Worker Packet' : 'Dalhin ang Printable Worker Packet'} open>
           <PrintablePacketCallout language={language} buttonLabel={english ? 'Open Printable Worker Packet' : 'Buksan ang Printable Worker Packet'} onPrint={onPrint} />
           </ActionRoadmapStepCard>
+          <ShareChecklistCard text={buildWorkerShareText(projectWorkerShareInput(result, profile), language)} language={language} idPrefix="worker-share" />
           <div className="grid min-w-0 gap-4 lg:grid-cols-2">
             <CrossPillarBridgeCard pillar="medical" title={english ? 'Hospital Guarantee Letter while your SSS or EC claim is pending' : 'Guarantee Letter sa ospital habang naghihintay ng SSS o EC claim'}
               description={english ? 'Review Malasakit Centers and PCSO MAP for possible hospital assistance. Ask the hospital social service desk about current requirements.' : 'Suriin ang Malasakit Centers at PCSO MAP para sa posibleng tulong sa ospital. Itanong sa Medical Social Service ang kasalukuyang requirements.'}
               benefit={english ? 'Hospital assistance is assessed separately from worker claims' : 'Hiwalay ang assessment ng tulong sa ospital at worker claims'}
-              href="/" context={sharedContext} language={language} />
+              href="/?bridge=1" context={sharedContext} language={language} />
             <CrossPillarBridgeCard pillar="education" title={english ? 'Education support for children in school' : 'Tulong-edukasyon para sa mga anak na nag-aaral'}
               description={english ? 'Explore CHED / UniFAST TES, Free Higher Education, or OWWA EDSP, subject to program rules and available slots.' : 'Tingnan ang CHED / UniFAST TES, Free Higher Education, o OWWA EDSP ayon sa requirements at available slots.'}
               benefit={english ? 'Tuition support or scholarship; eligibility and funding apply' : 'Tulong-tuition o scholarship; may eligibility at funding requirements'}

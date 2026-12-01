@@ -32,13 +32,25 @@ import {
   loadApplications,
   saveApplications,
   clearAllUserData,
+  ensureReadyForStorage,
   getWipeGeneration,
+  isWipeFailedFrozen,
+  isWipingInProgress,
   applySharedFamilyContextToPatient,
   defaultPatientProfile,
   defaultRepresentativeProfile,
   defaultMedicalCase,
   loadSharedFamilyContext,
+  saveSharedFamilyContext,
+  type SharedFamilyContext,
 } from '@/lib/storage';
+import {
+  clearRouteMemory,
+  loadRouteTab,
+  saveRouteTab,
+  type PillarRouteTab,
+} from '@/lib/routeMemory';
+import { resolveLocationMetadata } from '@/lib/data/phLocations';
 import { getNextLanguage, Language, translations } from '@/lib/i18n';
 import { X, Layers } from 'lucide-react';
 import { StackingInfographic } from '@/components/StackingInfographic';
@@ -69,7 +81,19 @@ export default function Home() {
   const [medicalCase, setMedicalCase] = useState<MedicalCase>(defaultMedicalCase);
   const [documents, setDocuments] = useState<StoredDocument[]>([]);
   const [applications, setApplications] = useState<ApplicationRecord[]>([]);
-  const [, setIsLoaded] = useState(false);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [activeBridgeOverride, setActiveBridgeOverride] = useState(false);
+
+  useEffect(() => {
+    const handleCleared = () => {
+      clearRouteMemory();
+      setActiveBridgeOverride(false);
+      setCurrentTab('triage');
+      writesDisabled.current = true;
+    };
+    window.addEventListener('tulongph-data-cleared', handleCleared);
+    return () => window.removeEventListener('tulongph-data-cleared', handleCleared);
+  }, []);
 
   useEffect(() => {
     const pauseWrites = () => {
@@ -94,9 +118,19 @@ export default function Home() {
 
   // Load from IndexedDB on initial mount
   useEffect(() => {
-    async function initData() {
-      const generation = getWipeGeneration();
+    let active = true;
+    async function initData(attempt = 0) {
       try {
+        await ensureReadyForStorage();
+        if (!active) return;
+        const bridgeRequested = new URLSearchParams(window.location.search).get('bridge') === '1';
+        if (bridgeRequested) {
+          setActiveBridgeOverride(true);
+          setCurrentTab('triage');
+        } else {
+          setCurrentTab(loadRouteTab('medical'));
+        }
+        const generation = getWipeGeneration();
         const [savedP, savedR, savedC, savedDocs, savedApps, shared] = await Promise.all([
           loadPatientProfile(),
           loadRepresentativeProfile(),
@@ -105,7 +139,13 @@ export default function Home() {
           loadApplications(),
           loadSharedFamilyContext().catch(() => null),
         ]);
-        if (getWipeGeneration() !== generation) return;
+        if (!active) return;
+        if (getWipeGeneration() !== generation) {
+          if (attempt === 0 && !isWipingInProgress() && !isWipeFailedFrozen()) {
+            await initData(1);
+          }
+          return;
+        }
         const loadedPatient = shared ? applySharedFamilyContextToPatient(savedP, shared) : savedP;
         const now = new Date();
         const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
@@ -115,26 +155,73 @@ export default function Home() {
         setDocuments(savedDocs);
         setApplications(savedApps);
         const fromAnotherPillar = shared?.sourcePillar === 'education' || shared?.sourcePillar === 'worker';
-        if (fromAnotherPillar && shared && (shared.province || shared.cityMunicipality || shared.barangay || shared.is4Ps || shared.isPWD || shared.isOFW || shared.isSoloParent || shared.isSeniorCitizen || shared.monthlyIncome !== undefined)) {
+        const changedByShared = fromAnotherPillar && JSON.stringify(loadedPatient) !== JSON.stringify(savedP);
+        if (changedByShared) {
           setBridgeNotice(true);
           await savePatientProfile(loadedPatient);
         }
+        if (active && getWipeGeneration() === generation) setIsLoaded(true);
       } catch (err) {
         if (process.env.NODE_ENV !== 'production') {
           console.error('Failed to load local state', err);
         }
-      } finally {
-        if (getWipeGeneration() === generation) setIsLoaded(true);
+        if (active) setIsLoaded(true);
       }
     }
     initData();
+    return () => { active = false; };
   }, []);
+
+  const handleTabChange = (nextTab: string) => {
+    const validTab: PillarRouteTab = nextTab === 'print_forms' || nextTab === 'directory' ? nextTab : 'triage';
+    setCurrentTab(validTab);
+    if (!writesDisabled.current && !backupRestorePending && !isWipingInProgress() && !isWipeFailedFrozen()) {
+      saveRouteTab('medical', validTab);
+    }
+  };
 
   // Handlers with persistent sync
   const handleUpdatePatient = (p: PatientProfile) => {
     if (writesDisabled.current) return;
+    const prev = patient;
     setPatient(p);
     savePatientProfile(p);
+
+    if (isLoaded && !backupRestorePending && !isWipingInProgress() && !isWipeFailedFrozen()) {
+      const patch: Partial<SharedFamilyContext> = {};
+      if (p.address.province !== prev.address.province) patch.province = p.address.province;
+      if (p.address.cityMunicipality !== prev.address.cityMunicipality) patch.cityMunicipality = p.address.cityMunicipality;
+      if (p.address.barangay !== prev.address.barangay) patch.barangay = p.address.barangay;
+      if (p.address.region !== prev.address.region) patch.region = p.address.region;
+      if (p.address.province && p.address.cityMunicipality && (patch.province !== undefined || patch.cityMunicipality !== undefined)) {
+        const meta = resolveLocationMetadata(p.address.province, p.address.cityMunicipality);
+        patch.locationTier = meta.locationTier;
+        patch.regionalDailyWage = meta.regionalDailyWage;
+      }
+      if (p.is4PsBeneficiary !== prev.is4PsBeneficiary) patch.is4Ps = Boolean(p.is4PsBeneficiary);
+      if (p.isPWD !== prev.isPWD) patch.isPWD = Boolean(p.isPWD);
+      if (p.isOFWOrDependent !== prev.isOFWOrDependent) patch.isOFW = Boolean(p.isOFWOrDependent);
+      if (p.isSoloParent !== prev.isSoloParent) patch.isSoloParent = Boolean(p.isSoloParent);
+      if (p.isSeniorCitizen !== prev.isSeniorCitizen) patch.isSeniorCitizen = Boolean(p.isSeniorCitizen);
+      if (p.monthlyHouseholdIncome !== prev.monthlyHouseholdIncome && p.monthlyHouseholdIncome !== undefined) {
+        patch.monthlyIncome = p.monthlyHouseholdIncome;
+      }
+      if (Object.keys(patch).length > 0) {
+        patch.sourcePillar = 'medical';
+        const needsParentGuard = patch.province === undefined && (
+          patch.cityMunicipality !== undefined
+          || patch.barangay !== undefined
+          || patch.region !== undefined
+          || patch.locationTier !== undefined
+          || patch.regionalDailyWage !== undefined
+        );
+        void saveSharedFamilyContext(
+          patch,
+          undefined,
+          needsParentGuard ? { expectedParent: { province: p.address.province, cityMunicipality: p.address.cityMunicipality } } : undefined
+        );
+      }
+    }
   };
 
   const handleUpdateRepresentative = (r: RepresentativeProfile) => {
@@ -203,10 +290,10 @@ export default function Home() {
 
   return (
     <CivicPageShell navigation={<Navbar
-        currentTab={currentTab} onTabChange={setCurrentTab} language={language}
+        currentTab={currentTab} onTabChange={handleTabChange} language={language}
         onToggleLanguage={handleToggleLanguage} readyDocCount={readyDocsCount}
         onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)} isManualWipePending={() => manualWipe.current}
-      />} footer={<CivicFooter language={language} onTabChange={setCurrentTab} onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)}
+      />} footer={<CivicFooter language={language} onTabChange={handleTabChange} onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)}
         disclaimer={language === 'taglish'
           ? 'Disclaimer: Ang TulongPH ay isang independiyenteng civic utility at hindi ahensya ng gobyerno. Ang tulong pinansyal at mga Guarantee Letter ay eksklusibong ipinagkakaloob ng mga opisyal na hospital social workers (MSWD), DOH, DSWD, PCSO, at Senado alinsunod sa kanilang opisyal na proseso.'
           : 'Disclaimer: TulongPH is an independent civic utility and not a government agency. Financial aid and Guarantee Letters are evaluated and granted exclusively by official hospital social workers (MSWD), DOH, DSWD, PCSO, and the Senate.'}
@@ -248,7 +335,7 @@ export default function Home() {
               language={language}
               onSelectTab={(tab) => {
                 setIsInfographicModalOpen(false);
-                setCurrentTab(tab);
+                handleTabChange(tab);
               }}
             />
           </div>
@@ -282,7 +369,7 @@ export default function Home() {
         accent={language === 'taglish' ? 'May tulong ang gobyerno.' : 'Government aid is available.'}
         subtitle={t.appSubtitle} startHref="#triage-wizard-root" startLabel={language === 'taglish' ? 'Simulan ang Pagtutuos' : 'Start Triage'}
         onStart={() => { const target = document.getElementById('triage-wizard-root'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}
-        onPrint={() => setCurrentTab('print_forms')} thirdIcon={Layers}
+        onPrint={() => handleTabChange('print_forms')} thirdIcon={Layers}
         thirdLabel={language === 'taglish' ? '5-Hakbang Aid Infographic' : '5-Step Aid Infographic'} onThird={() => setIsInfographicModalOpen(true)} />}
 
         {/* View Switcher Container hosting the 3 consolidated tabs */}
@@ -303,10 +390,14 @@ export default function Home() {
               onUpdateRepresentative={handleUpdateRepresentative}
               onUpdateMedicalCase={handleUpdateMedicalCase}
               onNavigateToTab={(tab) => {
-                if (tab === 'vault') setCurrentTab('print_forms');
-                else if (tab === 'malasakit' || tab === 'senate' || tab === 'pcso') setCurrentTab('directory');
-                else setCurrentTab(tab);
+                if (tab === 'vault') handleTabChange('print_forms');
+                else if (tab === 'malasakit' || tab === 'senate' || tab === 'pcso') handleTabChange('directory');
+                else handleTabChange(tab);
               }}
+              hydrated={isLoaded}
+              stepOverride={activeBridgeOverride ? 1 : undefined}
+              onClearBridgeOverride={() => setActiveBridgeOverride(false)}
+              writesBlocked={writesFrozen || backupRestorePending}
               language={language}
             />
           )}

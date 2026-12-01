@@ -4,8 +4,9 @@ import { ArrowLeft, ArrowRight, Search, GraduationCap, CheckCircle2 } from 'luci
 import { PlainLanguageGlossaryCard, QuickStartActionCard } from '@/components/shared/PlainLanguageGuide';
 import { civicCard, civicLabel, civicInput, civicPrimary, civicSecondary, civicPill, civicSelectedPill } from '@/components/shared/civicStyles';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WizardStepper } from '@/components/shared/WizardStepper';
+import { loadRouteStep, saveRouteStep, type PillarWizardStep } from '@/lib/routeMemory';
 import { LocationHierarchyFields } from '@/components/shared/LocationHierarchyFields';
 import { EducationSchoolAutocomplete } from './EducationSchoolAutocomplete';
 import { EducationCourseAutocomplete } from './EducationCourseAutocomplete';
@@ -14,6 +15,8 @@ import { GWATrackerCard } from './GWATrackerCard';
 import { LGUScholarshipDirectoryCard } from './LGUScholarshipDirectoryCard';
 import { LiveReliefBreakdownBox, ActionRoadmapStepCard, PrintablePacketCallout } from '@/components/shared/CivicStepCards';
 import { CrossPillarBridgeCard } from '@/components/shared/CrossPillarBridgeCard';
+import { ShareChecklistCard } from '@/components/shared/ShareChecklistCard';
+import { buildEducationShareText, projectEducationShareInput } from '@/lib/shareChecklist';
 import { getProvince, resolveLocationMetadata } from '@/lib/data/phLocations';
 import type { EducationMatch, StudentEducationProfile } from '@/types/education';
 import type { Language } from '@/lib/i18n';
@@ -26,16 +29,68 @@ const secondaryButton = civicSecondary;
 type LocatedEducationProfile = StudentEducationProfile & { province?: string; barangay?: string };
 const money = (value: number) => new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 2 }).format(value);
 
-interface Props { profile: LocatedEducationProfile; onChange: (profile: StudentEducationProfile) => void; onPrint: () => void; language?: Language }
+interface Props {
+  profile: LocatedEducationProfile;
+  onChange: (profile: StudentEducationProfile) => void;
+  onPrint: () => void;
+  hydrated?: boolean;
+  stepOverride?: PillarWizardStep;
+  onClearBridgeOverride?: () => void;
+  writesBlocked?: boolean;
+  language?: Language;
+}
 
-export function EducationWizard({ profile, onChange, onPrint, language = 'taglish' }: Props) {
+function isEducationStep1Valid(profile: StudentEducationProfile): boolean {
+  return profile.educationLevel === 'jhs'
+    ? profile.yearLevel >= 7 && profile.yearLevel <= 10
+    : profile.educationLevel === 'shs'
+    ? profile.yearLevel >= 11 && profile.yearLevel <= 12
+    : profile.yearLevel >= 1 && profile.yearLevel <= 8;
+}
+
+export function EducationWizard({
+  profile,
+  onChange,
+  onPrint,
+  hydrated = true,
+  stepOverride,
+  onClearBridgeOverride,
+  writesBlocked = false,
+  language = 'taglish',
+}: Props) {
   const [roadmapQuery, setRoadmapQuery] = useState('');
   const [roadmapAgency, setRoadmapAgency] = useState('all');
-  const [step, setStep] = useState(1);
+  const [rawStep, setStep] = useState<number>(stepOverride ?? 1);
+  const step = stepOverride ?? rawStep;
+  const restoredStepOnceRef = useRef(false);
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
   const [stepAnimating, setStepAnimating] = useState(true);
   const [error, setError] = useState('');
   const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    if (stepOverride !== undefined || !hydrated || restoredStepOnceRef.current) return;
+    const savedStep = loadRouteStep('education');
+    if (savedStep === 1) {
+      restoredStepOnceRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      restoredStepOnceRef.current = true;
+      if (!isEducationStep1Valid(profile)) {
+        setStep(1);
+        return;
+      }
+      setStep(savedStep);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, profile, stepOverride]);
+
+  useEffect(() => {
+    const resetStep = () => setStep(1);
+    window.addEventListener('tulongph-data-cleared', resetStep);
+    return () => window.removeEventListener('tulongph-data-cleared', resetStep);
+  }, []);
   const result = evaluateEducationAssistance(profile);
   const local = (taglish: string, en: string, cebuano: string, ilocano: string) =>
     language === 'en' ? en : language === 'cebuano' ? cebuano : language === 'ilocano' ? ilocano : taglish;
@@ -73,11 +128,19 @@ export function EducationWizard({ profile, onChange, onPrint, language = 'taglis
         return;
       }
     }
+    restoredStepOnceRef.current = true;
     setError(''); setDirection(next > step ? 'forward' : 'backward'); setStepAnimating(true); setStep(next);
+    if (stepOverride !== undefined) onClearBridgeOverride?.();
+    if (!writesBlocked) {
+      const clamped: PillarWizardStep = next === 2 ? 2 : next === 3 ? 3 : 1;
+      saveRouteStep('education', clamped);
+    }
     requestAnimationFrame(() => heading.current?.focus());
   }
   function numberField(key: keyof StudentEducationProfile, id: string, label: string, max?: number, min = 0) {
-    return <div key={id}><label htmlFor={id} className={civicLabel}>{label}</label><input autoComplete="off" id={id} type="number" inputMode="decimal" min={min} max={max} step={key === 'gwa' || key === 'annualTuitionAndFees' || key === 'annualHouseholdIncome' ? '0.01' : '1'} className={inputClass} value={profile[key] as number} onChange={(event) => { const value = Math.max(0, Number(event.target.value)); if (key === 'regionalDailyWage') onChange({ ...profile, regionalDailyWage: value, regionalDailyWageManual: true }); else update(key, value); }} /></div>;
+    const numericValue = profile[key] as number;
+    const displayValue = min === 0 && numericValue === 0 ? '' : numericValue;
+    return <div key={id}><label htmlFor={id} className={civicLabel}>{label}</label><input autoComplete="off" id={id} type="number" inputMode="decimal" min={min} max={max} placeholder={min === 0 ? '0' : undefined} step={key === 'gwa' || key === 'annualTuitionAndFees' || key === 'annualHouseholdIncome' ? '0.01' : '1'} className={`${inputClass} text-base sm:text-sm`} value={displayValue} onChange={(event) => { const raw = event.target.value; const parsed = raw === '' ? 0 : Number(raw); const value = Number.isFinite(parsed) ? Math.max(0, parsed) : 0; if (key === 'regionalDailyWage') onChange({ ...profile, regionalDailyWage: value, regionalDailyWageManual: true }); else update(key, value); }} /></div>;
   }
   function checkbox(key: keyof StudentEducationProfile, id: string, label: string) {
     return <label key={id} htmlFor={id} className={`flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm ${profile[key] ? 'border-blue-600 bg-blue-50/50 text-blue-900' : 'border-[#E2DFD6] bg-white text-slate-800'}`}><input autoComplete="off" id={id} type="checkbox" checked={profile[key] as boolean} onChange={(event) => update(key, event.target.checked)} className="h-5 w-5 shrink-0 accent-blue-900 focus-ring" /><span>{label}</span></label>;
@@ -230,6 +293,7 @@ export function EducationWizard({ profile, onChange, onPrint, language = 'taglis
             {result.supplementalPrograms.length === 0 && <p className="text-sm text-slate-600">{local('Walang supplemental match sa kasalukuyang profile. Maaari kang magtanong sa LGU o school desk tungkol sa ibang lokal na tulong.', 'No supplemental match for the current profile. Ask the LGU or school desk about other local assistance.', 'Walay supplemental match sa kasamtangang profile. Mahimong mangutana sa LGU o school desk bahin sa lokal nga tabang.', 'Awan ti supplemental match iti agdama a profile. Mabalin ti agdamag iti LGU wenno school desk maipapan iti lokal a tulong.')}</p>}
             <PrintablePacketCallout language={language} buttonLabel={local('Buksan ang printable scholarship packet', 'Open printable scholarship packet', 'Ablihi ang printable nga scholarship packet', 'Lukatan ti printable a scholarship packet')} onPrint={onPrint} />
           </ActionRoadmapStepCard>
+          <ShareChecklistCard text={buildEducationShareText(projectEducationShareInput(result, profile), language)} language={language} idPrefix="education-share" />
           <details className="rounded-2xl border border-[#E2DFD6] bg-white">
             <summary className="min-h-[44px] cursor-pointer p-4 font-semibold text-slate-900 focus-ring">{local('Pang-monitor ng Grado at Deadlines ng Scholarship (Optional)', 'Track grades and scholarship deadlines (Optional)', 'Pag-monitor sa grado ug deadline sa scholarship (Opsyonal)', 'Subaybayan dagiti grado ken deadline ti scholarship (Opsyonal)')}</summary>
             <div className="grid gap-4 border-t border-[#E2DFD6] p-4 lg:grid-cols-2">
@@ -243,7 +307,7 @@ export function EducationWizard({ profile, onChange, onPrint, language = 'taglis
             <CrossPillarBridgeCard pillar="medical" title={local('May gastusin o bayarin sa ospital ang pamilya?', 'Does your family have hospital expenses or bills?', 'Aduna bay bayronon sa ospital ang pamilya?', 'Adda kadi bayadan iti ospital ti pamilia?')}
               description={local('Gamitin ang 5-layer aid stacking para suriin ang PhilHealth, Malasakit Center, at PCSO MAP.', 'Use the five-layer aid sequence to review PhilHealth, Malasakit Center, and PCSO MAP options.', 'Gamita ang 5-layer aid stacking aron masusi ang PhilHealth, Malasakit Center, ug PCSO MAP.', 'Usaren ti 5-layer aid stacking a mangkita iti PhilHealth, Malasakit Center, ken PCSO MAP.')}
               benefit={local('PhilHealth + Malasakit + PCSO MAP; assessment ng ahensya ang susunod', 'PhilHealth + Malasakit + PCSO MAP; agency assessment applies', 'PhilHealth + Malasakit + PCSO MAP; assessment sa ahensya ang mosunod', 'PhilHealth + Malasakit + PCSO MAP; assessment ti ahensia ti sumaruno')}
-              href="/" context={sharedContext} language={language} />
+              href="/?bridge=1" context={sharedContext} language={language} />
             <CrossPillarBridgeCard pillar="worker" title={local('Tulong para sa Nagtatrabahong Magulang o Estudyante', 'Support for a Working Parent or Student', 'Tabang alang sa Nagtrabaho nga Ginikanan o Estudyante', 'Tulong para iti Agtatrabaho a Nagannak wenno Estudiente')}
               description={local('Magtanong tungkol sa DOLE SPES, SSS Educational Assistance Loan Program (EALP), o OWWA ODSP.', 'Ask about DOLE SPES, the SSS Educational Assistance Loan Program (EALP), or OWWA ODSP.', 'Pangutana bahin sa DOLE SPES, SSS EALP, o OWWA ODSP.', 'Agdamag maipapan iti DOLE SPES, SSS EALP, wenno OWWA ODSP.')}
               benefit={local('May edad, kita, membership, school, at slot requirements', 'Age, income, membership, school, and slot requirements apply', 'Adunay edad, kita, membership, ug slot requirements', 'Adda edad, kita, membership, ken slot requirements')}

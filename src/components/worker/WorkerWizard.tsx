@@ -10,6 +10,7 @@ import type { Language } from '@/lib/i18n';
 import type { WorkerProfileInput } from '@/types/worker';
 import { createDefaultOFWCaseRecord, type OFWCaseRecord } from '@/lib/ofwTracker';
 import { loadOFWCaseTracker, saveOFWCaseTracker, type WorkerWorksheetFields } from '@/lib/storage';
+import { loadRouteStep, saveRouteStep, type PillarWizardStep } from '@/lib/routeMemory';
 
 const button = civicSecondary;
 const estimateSalaryCredit = (value: number) => value > 0 ? Math.min(20_000, Math.max(5_000, Math.round(value / 500) * 500)) : 0;
@@ -110,9 +111,28 @@ function localizedPensionExplanation(formulaUsed: PensionFormulaUsed, language: 
   return pensionExplanationText[language][formulaUsed];
 }
 
-export function WorkerWizard({ profile, onChange, onPrint, worksheet, onWorksheetChange, language = 'taglish' }: {
-  language?: Language; profile: LocatedWorkerProfile; onChange: (p: LocatedWorkerProfile) => void; onPrint: () => void;
-  worksheet: WorkerWorksheetFields; onWorksheetChange: (fields: WorkerWorksheetFields) => void;
+export function WorkerWizard({
+  profile,
+  onChange,
+  onPrint,
+  worksheet,
+  onWorksheetChange,
+  hydrated = true,
+  stepOverride,
+  onClearBridgeOverride,
+  writesBlocked = false,
+  language = 'taglish',
+}: {
+  language?: Language;
+  profile: LocatedWorkerProfile;
+  onChange: (p: LocatedWorkerProfile) => void;
+  onPrint: () => void;
+  worksheet: WorkerWorksheetFields;
+  onWorksheetChange: (fields: WorkerWorksheetFields) => void;
+  hydrated?: boolean;
+  stepOverride?: PillarWizardStep;
+  onClearBridgeOverride?: () => void;
+  writesBlocked?: boolean;
 }) {
   const english = language === 'en';
   const local = (taglish: string, en: string, cebuano: string, ilocano: string) =>
@@ -251,7 +271,9 @@ export function WorkerWizard({ profile, onChange, onPrint, worksheet, onWorkshee
   const labelText = (text: string) => english ? labels[text] ?? text : plainLabels[text] ?? text;
   const [roadmapQuery, setRoadmapQuery] = useState('');
   const [roadmapAgency, setRoadmapAgency] = useState('all');
-  const [step, setStep] = useState(1);
+  const [rawStep, setStep] = useState<number>(stepOverride ?? 1);
+  const step = stepOverride ?? rawStep;
+  const restoredStepOnceRef = useRef(false);
   const [backward, setBackward] = useState(false);
   const [moving, setMoving] = useState(true);
   const [ofwCase, setOFWCase] = useState<OFWCaseRecord | null>(null);
@@ -264,11 +286,25 @@ export function WorkerWizard({ profile, onChange, onPrint, worksheet, onWorkshee
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [step]);
   useEffect(() => {
+    if (stepOverride !== undefined || !hydrated || restoredStepOnceRef.current) return;
+    const savedStep = loadRouteStep('worker');
+    if (savedStep === 1) {
+      restoredStepOnceRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      restoredStepOnceRef.current = true;
+      setStep(savedStep);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, stepOverride]);
+  useEffect(() => {
     const handleDataCleared = () => {
       clearManualOverrides();
       setAverageSalaryCreditManual(false);
       setHighestSixSalaryCreditManual(false);
       setPagibigTAVManual(false);
+      setStep(1);
     };
     window.addEventListener('tulongph-data-cleared', handleDataCleared);
     return () => window.removeEventListener('tulongph-data-cleared', handleDataCleared);
@@ -336,7 +372,18 @@ export function WorkerWizard({ profile, onChange, onPrint, worksheet, onWorkshee
     setPagibigTAVManual(false);
     onChange({ ...profile, pagibigTAV: profile.pagibigContributionMonths * 400 });
   }
-  function go(next: number) { if (next === step) return; setMoving(true); setBackward(next < step); setStep(next); }
+  function go(next: number) {
+    if (next === step) return;
+    restoredStepOnceRef.current = true;
+    setMoving(true);
+    setBackward(next < step);
+    setStep(next);
+    if (stepOverride !== undefined) onClearBridgeOverride?.();
+    if (!writesBlocked) {
+      const clamped: PillarWizardStep = next === 2 ? 2 : next === 3 ? 3 : 1;
+      saveRouteStep('worker', clamped);
+    }
+  }
   const stepHeader = <div className="space-y-4">
     <div>
       <h2 ref={heading} className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 focus:outline-none" tabIndex={-1}><BriefcaseBusiness aria-hidden="true" className="mr-2 inline h-5 w-5 text-blue-900" />{english ? 'Step' : 'Hakbang'} <span className="tabular-nums">{step}</span>: {english ? ['Sector and contributions', 'Current needs', 'Calculation and guide'][step - 1] : step === 1 ? 'Sektor at kontribusyon' : step === 2 ? 'Pangangailangan ngayon' : 'Kompyutasyon at gabay'}</h2>

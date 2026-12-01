@@ -10,7 +10,7 @@
 | Education Aid Wizard | Match scholarships (FHE, CHED/UniFAST, DOST-SEI, TESDA, OWWA, LGU) and track GWA/stipends | `/edukasyon` (`Guide & Calculator` tab) | Tailored scholarship stack, priority degree match, application calendar, and printable packet |
 | Worker Aid Wizard | Estimate SSS/GSIS/Pag-IBIG/ECC/DOLE/OWWA benefits, SEnA unpaid wages, pensions, and OFW cases | `/manggagawa` (`Guide & Calculator` tab) | Itemized benefit/wage worksheet, regional desk guidance, and printable forms |
 | Privacy & Encrypted Backup | Inspect local data guarantees, export/restore password-encrypted `.tulongph` backups, or wipe session | `/privacy` or Top Navigation privacy pill | Verified local-only storage, encrypted backup saved/restored, or full privacy wipe completed |
-| Offline PWA Install | Install TulongPH to Android, iOS, or desktop home screen for offline hospital/barangay use | `/install` or Top Navigation install link | App installed as standalone PWA with 5 cached offline routes |
+| Offline PWA Install & QR Poster | Install TulongPH to Android, iOS, or desktop home screen or download a printable monochrome A4 QR poster for community/barangay sharing | `/install` or Top Navigation install link | App installed as standalone PWA with 5 cached offline routes, or localized A4 QR poster PDF (`https://tulongph.vercel.app`) downloaded offline |
 | Pisonet Wipe & Idle Guard | Delete all saved records manually or automatically after inactivity on shared computers | Top Navigation `Pisonet Wipe` modal / 13-min warning + 15-min auto-wipe | All `IndexedDB`, `localStorage`, `sessionStorage`, `CacheStorage`, and print blobs purged |
 
 ---
@@ -27,8 +27,8 @@
 2. **System**: Validates required fields, persists draft locally in `IndexedDB`, and supports switching between 4 languages (`taglish`, `cebuano`, `ilocano`, `en`).
 3. **User**: Enters hospital name, diagnosis/procedure, and running bill in Step 2.
 4. **System**: Auto-completes hospital against 200+ verified public hospitals (detecting DOH-retained vs. LGU vs. private) and computes PhilHealth Case Rates/Z-Benefits, Senior/PWD discounts, and PCSO/Malasakit/DSWD bands.
-5. **User**: Reviews Step 3 (Aid Stacking Roadmap) and optionally switches to the `Print Forms` or `Directory` client tabs on `/` without losing form state.
-6. **System**: Displays deduction sequence, remaining balance, GL/treatment quota trackers, generic prescription guide, document checklist, and matched Malasakit desk details.
+5. **User**: Reviews Step 3 (Aid Stacking Roadmap), optionally copies a safe, identifier-free checklist for Messenger/Viber/SMS via `ShareChecklistCard` (with keyboard-focused `<textarea>` fallback if clipboard access is blocked), or switches to the `Print Forms`, `Directory`, or another pillar route without losing active tab, wizard step, or shared family context.
+6. **System**: Displays deduction sequence, remaining balance, GL/treatment quota trackers, generic prescription guide, document checklist, and matched Malasakit desk details. User edits auto-sync shared household location, sector flags, and income to `SharedFamilyContext` across pillars, while per-route tab/step memory persists in `sessionStorage` and clears automatically on privacy wipe or encrypted backup restore.
 
 ### Alternate and failure paths
 
@@ -87,8 +87,8 @@
 
 1. **User**: Opens `/install` from the top navigation bar or footer.
 2. **System**: Detects browser install capability (native `beforeinstallprompt` on supported Android/desktop browsers, or step-by-step Share -> Add to Home Screen instructions for iOS Safari) and shows offline cache readiness for all 5 shell routes.
-3. **User**: Taps install or follows the device-specific steps.
-4. **System**: Installs TulongPH as a standalone PWA backed by `public/sw.js`.
+3. **User**: Taps install or follows the device-specific steps, or clicks **Download A4 QR Poster** to save a localized low-ink monochrome PDF poster (`TulongPH-QR-Poster-<lang>.pdf`) containing an offline-generated ISO/IEC 18004 QR code pointing to `https://tulongph.vercel.app`.
+4. **System**: Installs TulongPH as a standalone PWA backed by `public/sw.js` and serves both the inline `<svg>` QR preview and A4 PDF poster download completely offline once cached.
 
 ---
 

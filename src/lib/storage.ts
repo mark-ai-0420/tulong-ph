@@ -116,8 +116,69 @@ export const WIPE_LEASE_TTL_MS = 60_000;
 export const WIPE_HEARTBEAT_INTERVAL_MS = 15_000;
 
 let wiping = false;
+let wipeFailedFrozen = false;
 let wipeGeneration = 0;
 const activeWipeIds = new Set<string>();
+
+export const ROUTE_MEMORY_ROUTES = ['medical', 'education', 'worker'] as const;
+export type RouteMemoryKey = (typeof ROUTE_MEMORY_ROUTES)[number];
+export const ROUTE_MEMORY_TAB_PREFIX = 'tulongph_nav_tab:';
+export const ROUTE_MEMORY_STEP_PREFIX = 'tulongph_nav_step:';
+export const ROUTE_MEMORY_RESTORE_MARKER_KEY = 'tulongph_route_memory_restore_marker';
+
+export function isWipeFailedFrozen(): boolean {
+  return wipeFailedFrozen;
+}
+
+export function clearRouteMemory(): boolean {
+  if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') return true;
+  let allCleared = true;
+  for (const route of ROUTE_MEMORY_ROUTES) {
+    try {
+      sessionStorage.removeItem(`${ROUTE_MEMORY_TAB_PREFIX}${route}`);
+    } catch {
+      allCleared = false;
+    }
+    try {
+      sessionStorage.removeItem(`${ROUTE_MEMORY_STEP_PREFIX}${route}`);
+    } catch {
+      allCleared = false;
+    }
+  }
+  try {
+    sessionStorage.removeItem(ROUTE_MEMORY_RESTORE_MARKER_KEY);
+  } catch {
+    allCleared = false;
+  }
+  return allCleared;
+}
+
+export function readCurrentRestoreMarker(): string {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return '';
+  try {
+    return localStorage.getItem(RESTORE_COMPLETED_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
+
+export function reconcileRouteMemoryRestoreMarker(): { ok: boolean; marker: string } {
+  const marker = readCurrentRestoreMarker();
+  if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') {
+    return { ok: true, marker };
+  }
+  let storedMarker = '';
+  try {
+    storedMarker = sessionStorage.getItem(ROUTE_MEMORY_RESTORE_MARKER_KEY) ?? '';
+  } catch {
+    return { ok: false, marker };
+  }
+  if (marker !== storedMarker) {
+    const cleared = clearRouteMemory();
+    return { ok: cleared, marker };
+  }
+  return { ok: true, marker };
+}
 
 interface WipeLeaseRecord {
   startedAt: number;
@@ -227,10 +288,18 @@ if (privacyChannel) {
       activeWipeIds.delete(message.wipeId);
       wiping = true;
       purgePrintArtifacts();
+      try {
+        if (typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
+          localStorage.removeItem(KEYS.SHARED_CONTEXT);
+        }
+      } catch {
+        /* Ignore storage error during peer wipe cleanup. */
+      }
       try { sessionStorage.clear(); } catch { window.alert('Burahin ang session data sa browser bago umalis.'); }
       window.dispatchEvent(new Event('tulongph-data-cleared'));
     }
     if (message.type === 'wipe-failed') {
+      wipeFailedFrozen = true;
       activeWipeIds.delete(message.wipeId);
       if (activeWipeIds.size === 0 && !hasActiveWipeMarker()) {
         wiping = false;
@@ -242,6 +311,13 @@ if (privacyChannel) {
 const backupChannel = typeof window !== 'undefined' && 'BroadcastChannel' in window
   ? new BroadcastChannel('tulongph-backup') : null;
 function dispatchBackupRestoreEvent(type: string) {
+  if (type === 'tulongph-data-restored') {
+    try {
+      reconcileRouteMemoryRestoreMarker();
+    } catch {
+      /* Never fail a restore because of sessionStorage restrictions. */
+    }
+  }
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(type));
 }
 if (backupChannel) {
@@ -320,8 +396,8 @@ export function finishBackupRestore(token: RestoreSessionToken, success: boolean
     return;
   }
   const sessionId = restoreSessionId;
-  const completedAt = Math.max(Date.now(), activeSessionStartedAt, lastCompletedAt,
-    Number(localStorage.getItem(RESTORE_COMPLETED_KEY)) || 0);
+  const prevCompleted = Math.max(lastCompletedAt, Number(localStorage.getItem(RESTORE_COMPLETED_KEY)) || 0);
+  const completedAt = Math.max(Date.now(), activeSessionStartedAt, prevCompleted + 1);
   localStorage.setItem(RESTORE_COMPLETED_KEY, String(completedAt));
   if (getActivePersistentLock()?.sessionId === restoreSessionId) localStorage.removeItem(RESTORE_LOCK_KEY);
   lastCompletedAt = completedAt;
@@ -342,6 +418,11 @@ function canWriteDuringRestore(token?: RestoreSessionToken): boolean {
     return true;
   }
   return !restoreLockActive && getActivePersistentLock() === null;
+}
+
+export function canPersistRouteMemory(): boolean {
+  if (typeof window === 'undefined') return false;
+  return canWriteDuringRestore(undefined) && !isWipingInProgress() && !isWipeFailedFrozen();
 }
 
 if (typeof window !== 'undefined') {
@@ -375,8 +456,20 @@ if (typeof window !== 'undefined') {
           wipeGeneration++;
           wiping = true;
           purgePrintArtifacts();
+          try {
+            if (typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
+              localStorage.removeItem(KEYS.SHARED_CONTEXT);
+            }
+          } catch {
+            /* Ignore storage error during peer wipe cleanup. */
+          }
           try { sessionStorage.clear(); } catch { window.alert('Burahin ang session data sa browser bago umalis.'); }
           window.dispatchEvent(new Event('tulongph-data-cleared'));
+        } else if (outcome.status === 'failed') {
+          wipeFailedFrozen = true;
+          if (activeWipeIds.size === 0 && !hasActiveWipeMarker()) {
+            wiping = false;
+          }
         }
       } catch {
         /* Ignore malformed outcome payload. */
@@ -560,11 +653,15 @@ type SharedAddress = {
 const locationKey = (value: string) => value.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
 function sameProvince(left: string, right: string): boolean {
-  return locationKey(getProvince(left)?.name ?? left) === locationKey(getProvince(right)?.name ?? right);
+  const leftName = typeof getProvince === 'function' ? (getProvince(left)?.name ?? left) : left;
+  const rightName = typeof getProvince === 'function' ? (getProvince(right)?.name ?? right) : right;
+  return locationKey(leftName) === locationKey(rightName);
 }
 
 function sameCity(province: string, left: string, right: string): boolean {
-  return locationKey(getCity(province, left)?.name ?? left) === locationKey(getCity(province, right)?.name ?? right);
+  const leftName = typeof getCity === 'function' ? (getCity(province, left)?.name ?? left) : left;
+  const rightName = typeof getCity === 'function' ? (getCity(province, right)?.name ?? right) : right;
+  return locationKey(leftName) === locationKey(rightName);
 }
 
 function adoptSharedAddress<T extends SharedAddress>(current: T, context: SharedFamilyContext): T {
@@ -647,6 +744,14 @@ export function mergeEducationSharedContext<T extends object>(profile: T, contex
   if (context.isPWD && current.isPWD !== true) merged.isPWD = true;
   if (context.isOFW && current.isOWWADependent !== true) merged.isOWWADependent = true;
   if (context.isSoloParent && current.isSoloParentDependent !== true) merged.isSoloParentDependent = true;
+  if (
+    context.monthlyIncome !== undefined
+    && Number.isFinite(context.monthlyIncome)
+    && context.monthlyIncome > 0
+    && (current.annualHouseholdIncome === 0 || current.annualHouseholdIncome === undefined)
+  ) {
+    merged.annualHouseholdIncome = Math.round(context.monthlyIncome * 12);
+  }
   return merged as T;
 }
 
@@ -1082,6 +1187,9 @@ export async function clearAllUserData(): Promise<void> {
   if (leaseWriteFailed) errors.push(new Error('Failed to write wipe lease marker.'));
 
   const settle = (succeeded: boolean) => {
+    if (!succeeded) {
+      wipeFailedFrozen = true;
+    }
     if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
     activeWipeIds.delete(wipeId);
     if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
@@ -1232,38 +1340,251 @@ export async function clearEducationSession(): Promise<void> {
   if (typeof window !== 'undefined') localStorage.removeItem(KEYS.EDUCATION);
 }
 
-export async function saveSharedFamilyContext(context: Partial<SharedFamilyContext>, token?: RestoreSessionToken): Promise<void> {
-  if (token === undefined) await ensureReadyForStorage();
-  if (typeof window === 'undefined' || isWipingInProgress()) return;
-  if (!canWriteDuringRestore(token)) return;
-  const generation = wipeGeneration;
-  const previous = await loadSharedFamilyContext();
-  if (isWipingInProgress() || generation !== wipeGeneration || !canWriteDuringRestore(token)) return;
-  const merged = normalizeSharedFamilyContext({ ...previous, ...context, updatedAt: new Date().toISOString() });
-  if (!merged) return;
-
-  const province = merged.province?.trim() ?? '';
-  const city = merged.cityMunicipality?.trim() ?? '';
-  const locationChanged = previous !== null && (
-    (context.province?.trim() && !sameProvince(previous.province ?? '', province)) ||
-    (context.cityMunicipality?.trim() && !sameCity(province || previous.province || '', previous.cityMunicipality ?? '', city))
-  );
-  if (locationChanged && province && city) {
-    const metadata = resolveLocationMetadata(province, city);
-    merged.locationTier = metadata.locationTier;
-    merged.regionalDailyWage = metadata.regionalDailyWage;
-  }
-
-  localStorage.setItem(KEYS.SHARED_CONTEXT, JSON.stringify(merged));
+export interface SharedFamilyContextPatchOptions {
+  fillOnly?: boolean;
+  expectedParent?: {
+    province?: string;
+    cityMunicipality?: string;
+  };
 }
 
-export async function loadSharedFamilyContext(): Promise<SharedFamilyContext | null> {
-  await ensureReadyForStorage();
-  if (typeof window === 'undefined') return null;
+const SHARED_NON_ADDRESS_KEYS = ['is4Ps', 'isPWD', 'isOFW', 'isSoloParent', 'isSeniorCitizen', 'monthlyIncome'] as const;
+const SHARED_ADDRESS_META_KEYS = ['province', 'cityMunicipality', 'barangay', 'region', 'locationTier', 'regionalDailyWage'] as const;
+const SHARED_DESCENDANT_META_KEYS = ['cityMunicipality', 'barangay', 'region', 'locationTier', 'regionalDailyWage'] as const;
+
+export function mergeSharedFamilyContextPatch(
+  previous: SharedFamilyContext | null,
+  patch: Partial<SharedFamilyContext>,
+  options?: SharedFamilyContextPatchOptions
+): SharedFamilyContext | null {
+  if (options?.fillOnly) {
+    const base: Record<string, unknown> = previous ? { ...previous } : {};
+    for (const key of SHARED_NON_ADDRESS_KEYS) {
+      if (previous?.[key] === undefined && patch[key] !== undefined) {
+        base[key] = patch[key];
+      }
+    }
+
+    const fillIfUndefined = (keys: readonly (typeof SHARED_ADDRESS_META_KEYS)[number][]) => {
+      for (const key of keys) {
+        if (previous?.[key] === undefined && patch[key] !== undefined) {
+          base[key] = patch[key];
+        }
+      }
+    };
+
+    const prevProv = previous?.province;
+    const prevCity = previous?.cityMunicipality;
+    const patchProv = typeof patch.province === 'string' ? patch.province.trim() : '';
+    const patchCity = typeof patch.cityMunicipality === 'string' ? patch.cityMunicipality.trim() : '';
+
+    if (prevProv === '') {
+      // Explicitly cleared province blocks all address and metadata fills.
+    } else if (prevProv === undefined) {
+      const cityCleared = prevCity === '';
+      const cityConflicts = typeof prevCity === 'string'
+        && prevCity.trim() !== ''
+        && !sameCity(patchProv, prevCity, patchCity);
+      if (!cityCleared && !cityConflicts) {
+        if (patch.province !== undefined) base.province = patch.province;
+        if (patchProv !== '') {
+          fillIfUndefined(SHARED_DESCENDANT_META_KEYS);
+        }
+      }
+    } else if (prevProv.trim() !== '') {
+      if (patchProv !== '' && sameProvince(prevProv, patchProv)) {
+        if (prevCity === undefined) {
+          if (patchCity !== '') {
+            base.cityMunicipality = patch.cityMunicipality;
+            fillIfUndefined(['barangay', 'region', 'locationTier', 'regionalDailyWage']);
+          }
+        } else if (prevCity === '') {
+          // Explicitly cleared city leaves descendants and metadata untouched.
+        } else if (patchCity !== '' && sameCity(prevProv, prevCity, patchCity)) {
+          fillIfUndefined(['barangay', 'region', 'locationTier', 'regionalDailyWage']);
+        }
+      }
+    }
+
+    if (patch.sourcePillar !== undefined) base.sourcePillar = patch.sourcePillar;
+    base.updatedAt = new Date().toISOString();
+    return normalizeSharedFamilyContext(base);
+  }
+
+  const effectivePatch: Partial<SharedFamilyContext> = {};
+  for (const key of [...SHARED_NON_ADDRESS_KEYS, ...SHARED_ADDRESS_META_KEYS, 'sourcePillar'] as const) {
+    if (patch[key] !== undefined) {
+      (effectivePatch as Record<string, unknown>)[key] = patch[key];
+    }
+  }
+
+  const hasDescendantOrMeta = SHARED_DESCENDANT_META_KEYS.some(key => effectivePatch[key] !== undefined);
+  if (effectivePatch.province === undefined && hasDescendantOrMeta && options?.expectedParent !== undefined) {
+    const expProv = options.expectedParent.province?.trim() ?? '';
+    const expCity = options.expectedParent.cityMunicipality?.trim() ?? '';
+    const prevProv = previous?.province;
+    const prevCity = previous?.cityMunicipality;
+
+    const provinceMismatch = prevProv === ''
+      || (typeof prevProv === 'string' && prevProv.trim() !== '' && !sameProvince(prevProv, expProv));
+
+    const needsCityCheck = effectivePatch.cityMunicipality === undefined;
+    const cityMismatch = needsCityCheck && (
+      prevCity === ''
+      || (typeof prevCity === 'string' && prevCity.trim() !== '' && !sameCity((prevProv?.trim() || expProv), prevCity, expCity))
+    );
+
+    if (provinceMismatch || cityMismatch) {
+      for (const key of SHARED_DESCENDANT_META_KEYS) {
+        delete effectivePatch[key];
+      }
+      const hasRemainingContent = Object.keys(effectivePatch).some(key => key !== 'sourcePillar' && key !== 'updatedAt');
+      if (!hasRemainingContent) return null;
+    } else {
+      if (prevProv === undefined && expProv) {
+        effectivePatch.province = expProv;
+      }
+      if (prevCity === undefined && expCity && effectivePatch.cityMunicipality === undefined) {
+        effectivePatch.cityMunicipality = expCity;
+      }
+    }
+  }
+
+  const merged: Record<string, unknown> = previous ? { ...previous } : {};
+  for (const [key, value] of Object.entries(effectivePatch)) {
+    merged[key] = value;
+  }
+
+  const touchedAddress = SHARED_ADDRESS_META_KEYS.some(key => effectivePatch[key] !== undefined);
+  if (touchedAddress) {
+    const prevProv = previous?.province?.trim() ?? '';
+    const prevCity = previous?.cityMunicipality?.trim() ?? '';
+    const nextProv = typeof merged.province === 'string' ? merged.province.trim() : '';
+    const provChanged = effectivePatch.province !== undefined && !sameProvince(prevProv, nextProv);
+
+    if (effectivePatch.province !== undefined && nextProv === '') {
+      merged.province = '';
+      merged.cityMunicipality = '';
+      merged.barangay = '';
+      merged.region = '';
+      delete merged.locationTier;
+      delete merged.regionalDailyWage;
+    } else {
+      if (provChanged) {
+        merged.cityMunicipality = effectivePatch.cityMunicipality ?? '';
+        merged.barangay = effectivePatch.barangay ?? '';
+      } else if (
+        effectivePatch.cityMunicipality !== undefined
+        && !sameCity(nextProv || prevProv, prevCity, (effectivePatch.cityMunicipality ?? '').trim())
+      ) {
+        merged.barangay = effectivePatch.barangay ?? '';
+      }
+
+      const nextCity = typeof merged.cityMunicipality === 'string' ? merged.cityMunicipality.trim() : '';
+      const cityChanged = effectivePatch.cityMunicipality !== undefined
+        && !sameCity(nextProv || prevProv, prevCity, nextCity);
+
+      if (nextProv !== '' && nextCity === '') {
+        merged.barangay = '';
+        merged.region = typeof effectivePatch.region === 'string' && effectivePatch.region.trim()
+          ? effectivePatch.region
+          : (typeof getProvince === 'function' ? (getProvince(nextProv)?.region ?? '') : '');
+        delete merged.locationTier;
+        delete merged.regionalDailyWage;
+      } else if ((provChanged || cityChanged) && nextProv !== '' && nextCity !== '') {
+        const metadata = typeof resolveLocationMetadata === 'function' ? resolveLocationMetadata(nextProv, nextCity) : null;
+        const provRecord = typeof getProvince === 'function' ? getProvince(nextProv) : null;
+        if (effectivePatch.region === undefined && (provChanged || !merged.region)) {
+          merged.region = provRecord?.region ?? (typeof merged.region === 'string' ? merged.region : '');
+        }
+        if (effectivePatch.locationTier === undefined && metadata) {
+          merged.locationTier = metadata.locationTier;
+        }
+        if (effectivePatch.regionalDailyWage === undefined && metadata) {
+          merged.regionalDailyWage = metadata.regionalDailyWage;
+        }
+      }
+    }
+  }
+
+  merged.updatedAt = new Date().toISOString();
+  return normalizeSharedFamilyContext(merged);
+}
+
+let sharedContextWriteQueue: Promise<void> = Promise.resolve();
+
+function readStoredSharedFamilyContext(): SharedFamilyContext | null {
+  if (typeof window === 'undefined' || typeof localStorage === 'undefined') return null;
   let value: string | null;
   try { value = localStorage.getItem(KEYS.SHARED_CONTEXT); } catch { return null; }
   if (!value) return null;
   try { return normalizeSharedFamilyContext(JSON.parse(value)); } catch { return null; }
+}
+
+export async function saveSharedFamilyContext(
+  context: Partial<SharedFamilyContext>,
+  token?: RestoreSessionToken,
+  options?: SharedFamilyContextPatchOptions
+): Promise<boolean> {
+  // Token-bearing backup restore/rollback preserves exact live snapshot-merge behavior.
+  if (token !== undefined) {
+    if (typeof window === 'undefined' || isWipingInProgress()) return false;
+    if (!canWriteDuringRestore(token)) return false;
+    const generation = wipeGeneration;
+    const previous = readStoredSharedFamilyContext();
+    if (isWipingInProgress() || generation !== wipeGeneration || !canWriteDuringRestore(token)) return false;
+    const merged = normalizeSharedFamilyContext({ ...previous, ...context, updatedAt: new Date().toISOString() });
+    if (!merged) return false;
+
+    const province = merged.province?.trim() ?? '';
+    const city = merged.cityMunicipality?.trim() ?? '';
+    const locationChanged = previous !== null && (
+      (context.province?.trim() && !sameProvince(previous.province ?? '', province)) ||
+      (context.cityMunicipality?.trim() && !sameCity(province || previous.province || '', previous.cityMunicipality ?? '', city))
+    );
+    if (locationChanged && province && city) {
+      const metadata = resolveLocationMetadata(province, city);
+      merged.locationTier = metadata.locationTier;
+      merged.regionalDailyWage = metadata.regionalDailyWage;
+    }
+
+    localStorage.setItem(KEYS.SHARED_CONTEXT, JSON.stringify(merged));
+    return true;
+  }
+
+  const submittedGeneration = getWipeGeneration();
+  const hadPriorContextAtSubmit = readStoredSharedFamilyContext() !== null;
+
+  const runQueuedWrite = async (): Promise<boolean> => {
+    await ensureReadyForStorage();
+    if (typeof window === 'undefined') return false;
+    // Reconcile persistent restore state BEFORE checking generation/wipe/freeze.
+    if (!canWriteDuringRestore(undefined)) return false;
+    if (submittedGeneration !== getWipeGeneration() || isWipingInProgress() || isWipeFailedFrozen()) return false;
+
+    const previous = readStoredSharedFamilyContext();
+    if (hadPriorContextAtSubmit && previous === null) return false;
+
+    const merged = mergeSharedFamilyContextPatch(previous, context, options);
+    if (!merged) return false;
+
+    if (!canWriteDuringRestore(undefined)) return false;
+    if (submittedGeneration !== getWipeGeneration() || isWipingInProgress() || isWipeFailedFrozen()) return false;
+    if (hadPriorContextAtSubmit && readStoredSharedFamilyContext() === null) return false;
+
+    localStorage.setItem(KEYS.SHARED_CONTEXT, JSON.stringify(merged));
+    return true;
+  };
+
+  const resultPromise = sharedContextWriteQueue.then(runQueuedWrite, runQueuedWrite);
+  sharedContextWriteQueue = resultPromise.then(() => undefined, () => undefined);
+  return resultPromise;
+}
+
+export async function loadSharedFamilyContext(): Promise<SharedFamilyContext | null> {
+  await sharedContextWriteQueue.catch(() => undefined);
+  await ensureReadyForStorage();
+  return readStoredSharedFamilyContext();
 }
 
 export async function clearSharedFamilyContext(): Promise<void> {

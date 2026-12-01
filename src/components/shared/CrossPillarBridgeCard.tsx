@@ -22,22 +22,41 @@ interface Props {
   language?: Language;
 }
 
+const bridgeErrorMessages: Record<Language, string> = {
+  taglish: 'Hindi nailipat ang detalye ng pamilya sa device dahil may nagaganap na wipe o restore. Subukan muli.',
+  cebuano: 'Wala mabalhin ang detalye sa pamilya sa device tungod kay naay nagpadayon nga wipe o restore. Sulayi pag-usab.',
+  ilocano: 'Saan a naiyakar ti detalye ti pamilia iti device gapu ta adda agdama a wipe wenno restore. Padasem manen.',
+  en: 'Family details could not be transferred on this device right now. Please try again.',
+};
+
+const bridgeCtaLabels: Record<Language, { busy: string; idle: string }> = {
+  taglish: { busy: 'Sine-save ang detalye...', idle: 'Buksan at ilipat ang lokasyon at sektor' },
+  cebuano: { busy: 'Gi-save ang detalye...', idle: 'Ablihi ug ibalhin ang lokasyon ug sektor' },
+  ilocano: { busy: 'Mai-save ti detalye...', idle: 'Luktanna ken iyakar ti lokasion ken sektor' },
+  en: { busy: 'Saving family details...', idle: 'Open and transfer family details' },
+};
+
 export function CrossPillarBridgeCard({ pillar, title, description, benefit, href, context, language = 'taglish' }: Props) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const { label, Icon } = pillars[pillar];
-  const english = language === 'en';
+  const cta = bridgeCtaLabels[language] ?? bridgeCtaLabels.taglish;
 
   async function continueWithContext() {
     if (busy) return;
     setBusy(true);
     setError('');
     try {
-      await saveSharedFamilyContext(context);
+      const saved = await saveSharedFamilyContext(context, undefined, { fillOnly: true });
+      if (!saved) {
+        setError(bridgeErrorMessages[language] ?? bridgeErrorMessages.taglish);
+        setBusy(false);
+        return;
+      }
       router.push(href);
     } catch {
-      setError(english ? 'Family details could not be saved on this device. Please try again.' : 'Hindi nailipat ang detalye ng pamilya sa device. Subukan muli.');
+      setError(bridgeErrorMessages[language] ?? bridgeErrorMessages.taglish);
       setBusy(false);
     }
   }
@@ -54,7 +73,7 @@ export function CrossPillarBridgeCard({ pillar, title, description, benefit, hre
       <span className="max-w-full break-words rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold leading-relaxed text-emerald-950">{benefit}</span>
       <button type="button" onClick={continueWithContext} disabled={busy}
         className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-blue-900 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70 focus-ring sm:w-auto">
-        <span>{busy ? (english ? 'Saving family details...' : 'Sine-save ang detalye...') : (english ? 'Open and transfer family details' : 'Buksan at ilipat ang lokasyon at sektor')}</span>
+        <span>{busy ? cta.busy : cta.idle}</span>
         <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0" />
       </button>
       {error && <p role="alert" className="text-sm leading-relaxed text-red-800">{error}</p>}
