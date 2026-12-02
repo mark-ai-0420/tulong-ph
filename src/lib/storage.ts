@@ -271,6 +271,10 @@ export function incrementWipeGeneration(): number {
   return wipeGeneration;
 }
 
+function notifyWipeStateChanged() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event('tulongph-wipe-state-changed'));
+}
+
 // A second open pillar must not write an old profile back after a privacy wipe.
 const privacyChannel = typeof window !== 'undefined' && 'BroadcastChannel' in window
   ? new BroadcastChannel('tulongph-privacy') : null;
@@ -281,6 +285,7 @@ if (privacyChannel) {
     if (message.type === 'wipe-start') {
       wipeGeneration++;
       activeWipeIds.add(message.wipeId);
+      notifyWipeStateChanged();
       purgePrintArtifacts();
     }
     if (message.type === 'wipe-complete') {
@@ -304,6 +309,7 @@ if (privacyChannel) {
       if (activeWipeIds.size === 0 && !hasActiveWipeMarker()) {
         wiping = false;
       }
+      notifyWipeStateChanged();
     }
   };
 }
@@ -439,6 +445,7 @@ if (typeof window !== 'undefined') {
         if (lease && Date.now() - lease.heartbeatAt < WIPE_LEASE_TTL_MS) {
           wipeGeneration++;
           activeWipeIds.add(id);
+          notifyWipeStateChanged();
           purgePrintArtifacts();
         }
       } else {
@@ -470,6 +477,7 @@ if (typeof window !== 'undefined') {
           if (activeWipeIds.size === 0 && !hasActiveWipeMarker()) {
             wiping = false;
           }
+          notifyWipeStateChanged();
         }
       } catch {
         /* Ignore malformed outcome payload. */
@@ -1153,6 +1161,7 @@ export async function clearAllUserData(): Promise<void> {
 
   wipeGeneration++;
   activeWipeIds.add(wipeId);
+  notifyWipeStateChanged();
   purgePrintArtifacts();
   if (restoreLockActive) {
     activeRestoreToken = null;
@@ -1189,6 +1198,7 @@ export async function clearAllUserData(): Promise<void> {
   const settle = (succeeded: boolean) => {
     if (!succeeded) {
       wipeFailedFrozen = true;
+      notifyWipeStateChanged();
     }
     if (heartbeatTimer !== null) clearInterval(heartbeatTimer);
     activeWipeIds.delete(wipeId);

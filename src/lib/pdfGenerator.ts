@@ -9,12 +9,14 @@ import type { StudentEducationProfile } from '../types/education.ts';
 import type { WorkerProfileInput } from '../types/worker.ts';
 import type { Language } from './i18n.ts';
 import type { WorkerWorksheetFields } from './storage.ts';
-import { PAGE_WIDTH, PAGE_HEIGHT, MARGIN_LEFT, MARGIN_RIGHT, USABLE_WIDTH, drawOfficialHeader, drawSectionBanner, drawFieldCell, appendVaultAttachments, packetAscii } from './pdf/pdfPrimitives.ts';
-import { buildEducationPacketPages } from './pdf/educationPdfBuilder.ts';
+import { PAGE_WIDTH, PAGE_HEIGHT, MARGIN_LEFT, MARGIN_RIGHT, USABLE_WIDTH, drawOfficialHeader, drawSectionBanner, drawFieldCell, appendVaultAttachments, packetAscii, packetFieldValue, drawPacketHeader, drawPacketParagraph, drawPacketChecklist, drawPacketFooter } from './pdf/pdfPrimitives.ts';
+import { buildEducationPacketPages, type EducationWorksheetSelection } from './pdf/educationPdfBuilder.ts';
 import { buildWorkerWorksheetPages, type WorkerWorksheetSelection } from './pdf/workerPdfBuilder.ts';
+import { getBurialAidSheetContent } from './medicalEmergencyGuides.ts';
 import { registerPrintArtifact } from './printLifecycle.ts';
-import { getWipeGeneration, isWipingInProgress } from './storage.ts';
+import { getWipeGeneration, isWipeFailedFrozen, isWipingInProgress } from './storage.ts';
 
+export type { EducationWorksheetSelection } from './pdf/educationPdfBuilder.ts';
 export type { WorkerWorksheetSelection } from './pdf/workerPdfBuilder.ts';
 
 /**
@@ -664,16 +666,37 @@ export async function generateCompleteHospitalPacketPdf(
   return doc;
 }
 
+export function savePdfDocument(doc: jsPDF, filename: string, expectedGeneration: number): boolean {
+  const canDownload = () => !isWipingInProgress() && !isWipeFailedFrozen() && getWipeGeneration() === expectedGeneration;
+  if (!canDownload()) return false;
+
+  const blob = doc.output('blob');
+  const anchor = document.createElement('a');
+  if (!canDownload()) return false;
+  const blobUrl = URL.createObjectURL(blob);
+  try {
+    anchor.href = blobUrl;
+    anchor.download = filename;
+    document.body.appendChild(anchor);
+    if (!canDownload()) return false;
+    anchor.click();
+    return true;
+  } finally {
+    URL.revokeObjectURL(blobUrl);
+    anchor.remove();
+  }
+}
+
 /**
  * Helper: Triggers native browser print dialog for a generated jsPDF instance.
  * Returns false if aborted by an active or recent privacy wipe.
  */
 export function printPdfDocument(doc: jsPDF, expectedGeneration?: number): boolean {
-  if (isWipingInProgress()) return false;
+  if (isWipingInProgress() || isWipeFailedFrozen()) return false;
   if (expectedGeneration !== undefined && getWipeGeneration() !== expectedGeneration) return false;
   const generation = expectedGeneration ?? getWipeGeneration();
   const blob = doc.output('blob');
-  if (isWipingInProgress() || getWipeGeneration() !== generation) return false;
+  if (isWipingInProgress() || isWipeFailedFrozen() || getWipeGeneration() !== generation) return false;
   const blobUrl = URL.createObjectURL(blob);
 
   const iframe = document.createElement('iframe');
@@ -690,7 +713,7 @@ export function printPdfDocument(doc: jsPDF, expectedGeneration?: number): boole
 
   iframe.onload = () => {
     setTimeout(() => {
-      if (isWipingInProgress() || getWipeGeneration() !== generation || !iframe.isConnected) return;
+      if (isWipingInProgress() || isWipeFailedFrozen() || getWipeGeneration() !== generation || !iframe.isConnected) return;
       iframe.focus();
       iframe.contentWindow?.print();
     }, 500);
@@ -698,16 +721,38 @@ export function printPdfDocument(doc: jsPDF, expectedGeneration?: number): boole
   return true;
 }
 
+export async function generateBurialAidSheetPdf(
+  patient: PatientProfile,
+  representative: RepresentativeProfile,
+  medicalCase: MedicalCase,
+  documents: StoredDocument[],
+  language: Language = 'en',
+): Promise<jsPDF> {
+  const { jsPDF } = await import('jspdf');
+  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: false });
+  const sheet = getBurialAidSheetContent(patient, representative, medicalCase, documents, language);
+  let y = drawPacketHeader(doc, 'TulongPH', sheet.title, sheet.disclaimer);
+  for (const { label, value } of sheet.fields) {
+    y = drawPacketParagraph(doc, label, packetFieldValue(value), y);
+  }
+  y = drawPacketChecklist(doc, sheet.checklist.map((item) => item.replace(/^\[ \] /, '')), y);
+  drawPacketParagraph(doc, 'DSWD AICS / LGU', sheet.disclosure, y, false);
+  drawPacketFooter(doc, 'TulongPH');
+  return doc;
+}
+
 export async function generateEducationPacketPdf(
   profile: StudentEducationProfile,
   recipient = 'Sa Kinauukulan (To Whom It May Concern)',
   documents: StoredDocument[] = [],
-  includeVaultAttachments = false
+  includeVaultAttachments = false,
+  selection: EducationWorksheetSelection = 'scholarship_packet',
+  language: Language = 'en',
 ): Promise<jsPDF> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: false });
-  buildEducationPacketPages(doc, profile, recipient, documents);
-  if (includeVaultAttachments) await appendVaultAttachments(doc, documents);
+  buildEducationPacketPages(doc, profile, recipient, documents, selection, language);
+  if (selection === 'scholarship_packet' && includeVaultAttachments) await appendVaultAttachments(doc, documents);
   return doc;
 }
 

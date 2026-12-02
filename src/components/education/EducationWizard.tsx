@@ -13,6 +13,7 @@ import { EducationCourseAutocomplete } from './EducationCourseAutocomplete';
 import { ScholarshipCalendarCard } from './ScholarshipCalendarCard';
 import { GWATrackerCard } from './GWATrackerCard';
 import { LGUScholarshipDirectoryCard } from './LGUScholarshipDirectoryCard';
+import { FirstTimeJobseekerCard } from './FirstTimeJobseekerCard';
 import { LiveReliefBreakdownBox, ActionRoadmapStepCard, PrintablePacketCallout } from '@/components/shared/CivicStepCards';
 import { CrossPillarBridgeCard } from '@/components/shared/CrossPillarBridgeCard';
 import { ShareChecklistCard } from '@/components/shared/ShareChecklistCard';
@@ -20,6 +21,7 @@ import { buildEducationShareText, projectEducationShareInput } from '@/lib/share
 import { getProvince, resolveLocationMetadata } from '@/lib/data/phLocations';
 import type { EducationMatch, StudentEducationProfile } from '@/types/education';
 import type { Language } from '@/lib/i18n';
+import type { EducationWorksheetSelection } from '@/lib/pdfGenerator';
 import { evaluateEducationAssistance } from '@/lib/educationEngine';
 import { educationPrograms } from '@/lib/data/educationPrograms';
 
@@ -33,6 +35,7 @@ interface Props {
   profile: LocatedEducationProfile;
   onChange: (profile: StudentEducationProfile) => void;
   onPrint: () => void;
+  onOpenPrintWorksheet?: (selection?: EducationWorksheetSelection) => void;
   hydrated?: boolean;
   stepOverride?: PillarWizardStep;
   onClearBridgeOverride?: () => void;
@@ -52,6 +55,7 @@ export function EducationWizard({
   profile,
   onChange,
   onPrint,
+  onOpenPrintWorksheet,
   hydrated = true,
   stepOverride,
   onClearBridgeOverride,
@@ -303,6 +307,12 @@ export function EducationWizard({
           </details>
           <details className="rounded-xl border border-[#E2DFD6] bg-white"><summary className="min-h-[44px] cursor-pointer p-4 font-bold focus-ring">{local('Lahat ng sakop na programa at requirements', 'All covered programs and requirements', 'Tanan nga sakop nga programa ug rekisito', 'Amin a sakop a programa ken kasapulan')}</summary><div className="space-y-5 p-4">{educationPrograms.map((program) => <article key={program.id} className="border-t border-[#E2DFD6] pt-4 text-sm leading-relaxed"><h3 className="font-bold">{program.name}</h3><p className="mt-2 tabular-nums">{program.benefits}</p><ul className="my-2 list-disc pl-5">{program.eligibility.map((item) => <li key={item}>{item}</li>)}</ul><a href={program.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center text-blue-900 underline focus-ring">{program.statutoryBasis}</a></article>)}</div></details>
           <LGUScholarshipDirectoryCard profile={profile} language={language} />
+          <FirstTimeJobseekerCard
+            profile={profile}
+            language={language}
+            writesBlocked={writesBlocked}
+            onOpenPrintWorksheet={onOpenPrintWorksheet}
+          />
           <div className="grid min-w-0 gap-4 lg:grid-cols-2">
             <CrossPillarBridgeCard pillar="medical" title={local('May gastusin o bayarin sa ospital ang pamilya?', 'Does your family have hospital expenses or bills?', 'Aduna bay bayronon sa ospital ang pamilya?', 'Adda kadi bayadan iti ospital ti pamilia?')}
               description={local('Gamitin ang 5-layer aid stacking para suriin ang PhilHealth, Malasakit Center, at PCSO MAP.', 'Use the five-layer aid sequence to review PhilHealth, Malasakit Center, and PCSO MAP options.', 'Gamita ang 5-layer aid stacking aron masusi ang PhilHealth, Malasakit Center, ug PCSO MAP.', 'Usaren ti 5-layer aid stacking a mangkita iti PhilHealth, Malasakit Center, ken PCSO MAP.')}

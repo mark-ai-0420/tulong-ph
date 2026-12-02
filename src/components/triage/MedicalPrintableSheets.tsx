@@ -1,19 +1,43 @@
 import { civicPaper } from '@/components/shared/civicStyles';
 import { GenericPrescriptionChecklistPrintView } from '@/components/triage/GenericPrescriptionGuideCard';
+import type { MedicalPrintableForm } from '@/components/PrintFormsView';
+import type { getBurialAidSheetContent } from '@/lib/medicalEmergencyGuides';
 import type { MedicalCase, PatientProfile, StoredDocument } from '@/types/assistance';
 import type { Language } from '@/lib/i18n';
 
 interface MedicalPrintableSheetsProps {
-  selectedForm: 'complete_packet' | 'malasakit' | 'dswd' | 'checklist' | 'prescription_checklist';
+  selectedForm: MedicalPrintableForm;
   patient: PatientProfile;
   medicalCase: MedicalCase;
   documents: StoredDocument[];
   fullName: string;
   applicantName: string;
   language: Language;
+  burialSheet: ReturnType<typeof getBurialAidSheetContent> | null;
 }
 
-export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, documents, fullName, applicantName, language }: MedicalPrintableSheetsProps) {
+export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, documents, fullName, applicantName, language, burialSheet }: MedicalPrintableSheetsProps) {
+  if (burialSheet) {
+    return (
+      <article className={`${civicPaper} space-y-4 break-words text-sm text-slate-900`}>
+        <header className="space-y-1 border-b border-slate-500 pb-3">
+          <p className="text-xs font-semibold">TulongPH</p>
+          <h2 className="text-lg font-bold">{burialSheet.title}</h2>
+          <p className="text-xs">{burialSheet.disclaimer}</p>
+        </header>
+        <dl className="space-y-2 whitespace-pre-wrap break-words">
+          {burialSheet.fields.map(({ label, value }) => (
+            <div key={label} className="border-b border-slate-300 pb-1">
+              <dt className="font-semibold">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <ul className="space-y-2">{burialSheet.checklist.map((item) => <li key={item}>{item}</li>)}</ul>
+        <p>{burialSheet.disclosure}</p>
+      </article>
+    );
+  }
   const isPrescriptionChecklist = selectedForm === 'prescription_checklist';
   return (
         <div className={`${civicPaper} w-full text-slate-900 font-sans transition-all ${isPrescriptionChecklist ? 'overflow-visible' : 'overflow-x-auto'} text-xs`}>

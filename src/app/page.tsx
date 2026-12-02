@@ -11,7 +11,7 @@ import { CivicStatusBanner } from '@/components/shared/CivicStatusBanner';
 import { CivicHeroBanner } from '@/components/shared/CivicHeroBanner';
 import { Navbar } from '@/components/Navbar';
 import { TriageWizard } from '@/components/TriageWizard';
-import { PrintFormsView } from '@/components/PrintFormsView';
+import { PrintFormsView, type MedicalPrintableForm } from '@/components/PrintFormsView';
 import { DirectoryView } from '@/components/DirectoryView';
 import {
   PatientProfile,
@@ -58,6 +58,7 @@ import { StackingInfographic } from '@/components/StackingInfographic';
 export default function Home() {
   const [language, setLanguage] = useState<Language>('taglish');
   const [currentTab, setCurrentTab] = useState<string>('triage');
+  const [initialPrintForm, setInitialPrintForm] = useState<MedicalPrintableForm>();
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [isInfographicModalOpen, setIsInfographicModalOpen] = useState(false);
   const { privacyToast, setPrivacyToast } = useCivicRouteSync(setLanguage, language);
@@ -91,8 +92,15 @@ export default function Home() {
       setCurrentTab('triage');
       writesDisabled.current = true;
     };
+    const clearPrintHandoff = () => setInitialPrintForm(undefined);
     window.addEventListener('tulongph-data-cleared', handleCleared);
-    return () => window.removeEventListener('tulongph-data-cleared', handleCleared);
+    window.addEventListener('tulongph-data-cleared', clearPrintHandoff);
+    window.addEventListener('tulongph-wipe-state-changed', clearPrintHandoff);
+    return () => {
+      window.removeEventListener('tulongph-data-cleared', handleCleared);
+      window.removeEventListener('tulongph-data-cleared', clearPrintHandoff);
+      window.removeEventListener('tulongph-wipe-state-changed', clearPrintHandoff);
+    };
   }, []);
 
   useEffect(() => {
@@ -172,8 +180,9 @@ export default function Home() {
     return () => { active = false; };
   }, []);
 
-  const handleTabChange = (nextTab: string) => {
+  const handleTabChange = (nextTab: string, initialForm?: MedicalPrintableForm) => {
     const validTab: PillarRouteTab = nextTab === 'print_forms' || nextTab === 'directory' ? nextTab : 'triage';
+    setInitialPrintForm(validTab === 'print_forms' ? initialForm : undefined);
     setCurrentTab(validTab);
     if (!writesDisabled.current && !backupRestorePending && !isWipingInProgress() && !isWipeFailedFrozen()) {
       saveRouteTab('medical', validTab);
@@ -398,6 +407,7 @@ export default function Home() {
               stepOverride={activeBridgeOverride ? 1 : undefined}
               onClearBridgeOverride={() => setActiveBridgeOverride(false)}
               writesBlocked={writesFrozen || backupRestorePending}
+              onOpenPrintForm={(form) => handleTabChange('print_forms', form)}
               language={language}
             />
           )}
@@ -413,6 +423,8 @@ export default function Home() {
               onUpdateDocuments={handleUpdateDocuments}
               applications={applications}
               onSaveApplications={handleSaveApplications}
+              initialForm={initialPrintForm}
+              focusOnMount={initialPrintForm !== undefined}
               language={language}
             />
           )}

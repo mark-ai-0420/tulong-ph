@@ -3,7 +3,7 @@
 import { CivicViewHeader } from '@/components/shared/CivicViewHeader';
 import { civicPaperMat } from '@/components/shared/civicStyles';
 
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import {
   PatientProfile,
   RepresentativeProfile,
@@ -12,15 +12,19 @@ import {
   ApplicationRecord,
 } from '@/types/assistance';
 import { Language } from '@/lib/i18n';
+import { buildBurialShareText, getBurialAidSheetContent } from '@/lib/medicalEmergencyGuides';
+import { canUseWorksheet, copyShareText, sharePdfOrText, useWorksheetPrivacy, worksheetPrivacyNotice } from '@/components/shared/useWorksheetPrivacy';
 import { GLCooldownTrackerCard } from '@/components/triage/GLCooldownTrackerCard';
 import { TreatmentQuotaTrackerCard } from '@/components/triage/TreatmentQuotaTrackerCard';
 import { MedicalPrintableSheets } from '@/components/triage/MedicalPrintableSheets';
 import {
+  generateBurialAidSheetPdf,
   generateMalasakitFormPdf,
   generateDSWDIntakePdf,
   generateChecklistCoverSheetPdf,
   generateCompleteHospitalPacketPdf,
   printPdfDocument,
+  savePdfDocument,
 } from '@/lib/pdfGenerator';
 import {
   Printer,
@@ -46,7 +50,7 @@ import {
   formatBytes,
   getStandardizedDocFileName,
 } from '@/lib/compressor';
-import { getWipeGeneration, isWipingInProgress, saveDocuments } from '@/lib/storage';
+import { getWipeGeneration, saveDocuments } from '@/lib/storage';
 import { DocumentType } from '@/types/assistance';
 
 interface PrintFormsViewProps {
@@ -60,6 +64,8 @@ interface PrintFormsViewProps {
   applications?: ApplicationRecord[];
   onSaveApplications?: (apps: ApplicationRecord[]) => void;
   language: Language;
+  initialForm?: MedicalPrintableForm;
+  focusOnMount?: boolean;
 }
 
 interface PrepRequirement {
@@ -101,7 +107,62 @@ const PREP_REQUIREMENTS: PrepRequirement[] = [
   },
 ];
 
-type SelectedForm = 'complete_packet' | 'malasakit' | 'dswd' | 'checklist' | 'prescription_checklist';
+export type MedicalPrintableForm = 'complete_packet' | 'malasakit' | 'dswd' | 'checklist' | 'prescription_checklist' | 'burial_aid';
+
+const burialPrintCopy = {
+  taglish: {
+    selector: 'Checklist para sa Tulong sa Libing',
+    badge: 'Worksheet sa paghahanda',
+    preview: 'Preview ng worksheet',
+    print: 'I-print',
+    download: 'I-download ang PDF',
+    share: 'Ibahagi ang PDF',
+    downloaded: 'Na-download ang worksheet.',
+    printing: 'Binubuksan ang print dialog...',
+    shared: 'Naibahagi ang worksheet.',
+    copied: 'Nakopya ang checklist.',
+    unavailable: 'Gamitin ang Download PDF kung hindi maibahagi rito.',
+  },
+  cebuano: {
+    selector: 'Checklist sa Tabang sa Lubong',
+    badge: 'Worksheet sa pagpangandam',
+    preview: 'Tan-awa ang worksheet',
+    print: 'I-print',
+    download: 'I-download ang PDF',
+    share: 'Ipaambit ang PDF',
+    downloaded: 'Na-download ang worksheet.',
+    printing: 'Giablihan ang print dialog...',
+    shared: 'Napaambit ang worksheet.',
+    copied: 'Nakopya ang checklist.',
+    unavailable: 'Gamita ang Download PDF kung dili kini mapaambit dinhi.',
+  },
+  ilocano: {
+    selector: 'Checklist ti Tulong iti Tanem',
+    badge: 'Worksheet a pagisagana',
+    preview: 'Kitaen ti worksheet',
+    print: 'I-print',
+    download: 'I-download ti PDF',
+    share: 'Ibingay ti PDF',
+    downloaded: 'Na-download ti worksheet.',
+    printing: 'Luktan ti print dialog...',
+    shared: 'Naibingay ti worksheet.',
+    copied: 'Nakopia ti checklist.',
+    unavailable: 'Usaren ti Download PDF no saan a maibingay ditoy.',
+  },
+  en: {
+    selector: 'Burial Aid Checklist',
+    badge: 'Preparation worksheet',
+    preview: 'Worksheet preview',
+    print: 'Print',
+    download: 'Download PDF',
+    share: 'Share PDF',
+    downloaded: 'Worksheet downloaded.',
+    printing: 'Opening the print dialog...',
+    shared: 'Worksheet shared.',
+    copied: 'Checklist copied.',
+    unavailable: 'Use Download PDF if sharing is unavailable here.',
+  },
+};
 
 export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
   patient,
@@ -114,13 +175,25 @@ export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
   applications = [],
   onSaveApplications,
   language,
+  initialForm = 'complete_packet',
+  focusOnMount = false,
 }) => {
-  const [selectedForm, setSelectedForm] = useState<SelectedForm>('complete_packet');
+  const [selectedForm, setSelectedForm] = useState<MedicalPrintableForm>(initialForm);
+  const isBurialAid = selectedForm === 'burial_aid';
+  const burialCopy = burialPrintCopy[language];
+  const burialSheet = isBurialAid ? getBurialAidSheetContent(patient, representative, medicalCase, documents, language) : null;
   const isPrescriptionChecklist = selectedForm === 'prescription_checklist';
   const [includeVaultAttachments, setIncludeVaultAttachments] = useState(true);
   const [showQuickEdit, setShowQuickEdit] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
+  const clearToast = useCallback(() => setSuccessToast(null), []);
+  const { suppressed: wipeSuppressed, previewRef } = useWorksheetPrivacy({ onSuppress: clearToast });
+  const headingContainerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusOnMount) headingContainerRef.current?.focus();
+  }, [focusOnMount]);
+  const exportDisabled = isGenerating || (isBurialAid && wipeSuppressed);
 
   const triggerToast = useCallback((msg: string) => {
     setSuccessToast(msg);
@@ -210,102 +283,50 @@ export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
 
   const availableVaultDocs = documents.filter((document) => document.isCompliantUnder2MB && document.attachmentDataUrl);
 
-  const handleDownload = async () => {
-    if (isPrescriptionChecklist) {
-      if (isWipingInProgress()) return;
-      window.print();
-      return;
-    }
-
-    setIsGenerating(true);
-    try {
-      const cleanPatientName = (patient.lastName || 'Applicant').replace(/[^a-zA-Z0-9]/g, '');
-
-      if (selectedForm === 'complete_packet') {
-        const doc = await generateCompleteHospitalPacketPdf(
-          patient,
-          representative,
-          medicalCase,
-          documents,
-          includeVaultAttachments
-        );
-        doc.save(`TulongPH_HospitalDeskPacket_${cleanPatientName}.pdf`);
-        triggerToast('Na-download na ang Kumpletong Hospital Packet PDF!');
-      } else if (selectedForm === 'malasakit') {
-        const doc = await generateMalasakitFormPdf(patient, representative, medicalCase);
-        doc.save(`Malasakit_Unified_Form_${cleanPatientName}.pdf`);
-        triggerToast('Na-download na ang Malasakit Unified Intake Form!');
-      } else if (selectedForm === 'dswd') {
-        const doc = await generateDSWDIntakePdf(patient, representative, medicalCase);
-        doc.save(`DSWD_AICS_GeneralIntake_${cleanPatientName}.pdf`);
-        triggerToast('Na-download na ang DSWD AICS General Intake Sheet!');
-      } else {
-        const doc = await generateChecklistCoverSheetPdf(patient, representative, medicalCase, documents);
-        doc.save(`Hospital_Desk_Checklist_${cleanPatientName}.pdf`);
-        triggerToast('Na-download na ang Hospital Checklist Cover Sheet!');
-      }
-    } catch (err) {
-      if (process.env.NODE_ENV !== 'production') {
-        console.error('PDF Generation Error:', err);
-      }
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  const handleDirectPrint = async () => {
-    if (isWipingInProgress()) return;
-    if (isPrescriptionChecklist) {
-      window.print();
-      return;
-    }
-
-    const gen = getWipeGeneration();
-    setIsGenerating(true);
-    try {
-      let started = false;
-      if (selectedForm === 'complete_packet') {
-        const doc = await generateCompleteHospitalPacketPdf(
-          patient,
-          representative,
-          medicalCase,
-          documents,
-          includeVaultAttachments
-        );
-        started = printPdfDocument(doc, gen);
-      } else if (selectedForm === 'malasakit') {
-        const doc = await generateMalasakitFormPdf(patient, representative, medicalCase);
-        started = printPdfDocument(doc, gen);
-      } else if (selectedForm === 'dswd') {
-        const doc = await generateDSWDIntakePdf(patient, representative, medicalCase);
-        started = printPdfDocument(doc, gen);
-      } else {
-        const doc = await generateChecklistCoverSheetPdf(patient, representative, medicalCase, documents);
-        started = printPdfDocument(doc, gen);
-      }
-      if (started) {
-        triggerToast('Binubuksan ang print dialog...');
-      }
-    } catch (err) {
-      if (process.env.NODE_ENV !== 'production') {
-        console.error('Direct Print Error:', err);
-      }
-    } finally {
-      setIsGenerating(false);
-    }
-  };
-
-  const handleShareToRelatives = async () => {
-    if (isPrescriptionChecklist) return;
-
-    setIsGenerating(true);
+  function resolveFormExport() {
+    if (selectedForm === 'prescription_checklist') return { kind: 'html' } as const;
     const cleanPatientName = (patient.lastName || 'Applicant').replace(/[^a-zA-Z0-9]/g, '');
+    if (selectedForm === 'burial_aid') {
+      return {
+        kind: 'pdf',
+        generate: () => generateBurialAidSheetPdf(patient, representative, medicalCase, documents, language),
+        downloadName: `Burial_Aid_Request_Checklist_${cleanPatientName || 'Applicant'}.pdf`,
+        // The PDF itself contains worksheet fields. Share metadata and text contain no identifiers.
+        fileName: 'TulongPH-Burial-Aid-Checklist.pdf',
+        title: 'TulongPH Burial Assistance Request & Checklist',
+        text: buildBurialShareText(language),
+        downloaded: burialCopy.downloaded,
+      } as const;
+    }
+
     const patientDisplay = fullName || 'Pasyente';
     const hospitalDisplay = medicalCase.hospitalName || 'Pampublikong Ospital';
     const diagnosisDisplay = medicalCase.diagnosis || 'Medikal na Kasong Pang-ayuda';
     const balanceDisplay = `₱${medicalCase.netRemainingBalance.toLocaleString()}`;
-
-    const shareTitle = `TulongPH Form & Checklist - ${patientDisplay}`;
+    const forms = {
+      complete_packet: {
+        generate: () => generateCompleteHospitalPacketPdf(patient, representative, medicalCase, documents, includeVaultAttachments),
+        name: 'TulongPH_HospitalDeskPacket',
+        downloaded: 'Na-download na ang Kumpletong Hospital Packet PDF!',
+      },
+      malasakit: {
+        generate: () => generateMalasakitFormPdf(patient, representative, medicalCase),
+        name: 'Malasakit_Unified_Form',
+        downloaded: 'Na-download na ang Malasakit Unified Intake Form!',
+      },
+      dswd: {
+        generate: () => generateDSWDIntakePdf(patient, representative, medicalCase),
+        name: 'DSWD_AICS_GeneralIntake',
+        downloaded: 'Na-download na ang DSWD AICS General Intake Sheet!',
+      },
+      checklist: {
+        generate: () => generateChecklistCoverSheetPdf(patient, representative, medicalCase, documents),
+        name: 'Hospital_Desk_Checklist',
+        downloaded: 'Na-download na ang Hospital Checklist Cover Sheet!',
+      },
+    };
+    const form = forms[selectedForm];
+    const fileName = `${form.name}_${cleanPatientName}.pdf`;
     const shareMessage = `📋 TULONGPH CHECKLIST AT GABAY SA PAG-FILE NG TULONG MEDIKAL
 Para kay: ${patientDisplay}
 Ospital: ${hospitalDisplay}
@@ -319,147 +340,92 @@ Mga Kailangang Dalhin sa Malasakit / DSWD Desk:
 4. 🪪 Valid ID ng Pasyente at Kinatawan (May 3 pirma sa photocopy)
 
 Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang kailangang bayaran sa fixer.`;
+    return {
+      kind: 'pdf',
+      generate: form.generate,
+      downloadName: fileName,
+      fileName,
+      title: `TulongPH Form & Checklist - ${patientDisplay}`,
+      text: shareMessage,
+      url: window.location.href,
+      downloaded: form.downloaded,
+    } as const;
+  }
 
+  async function handleExport(action: 'download' | 'print' | 'share') {
+    const generation = getWipeGeneration();
+    const isCurrent = () => !exportDisabled && canUseWorksheet(generation);
+    if (!isCurrent()) return;
+    const form = resolveFormExport();
+    if (form.kind === 'html') {
+      if (action !== 'share' && isCurrent()) window.print();
+      return;
+    }
+
+    setIsGenerating(true);
     try {
-      // 1. Generate active PDF document
-      let doc;
-      let fileName = '';
-
-      if (selectedForm === 'complete_packet') {
-        doc = await generateCompleteHospitalPacketPdf(
-          patient,
-          representative,
-          medicalCase,
-          documents,
-          includeVaultAttachments
-        );
-        fileName = `TulongPH_HospitalDeskPacket_${cleanPatientName}.pdf`;
-      } else if (selectedForm === 'malasakit') {
-        doc = await generateMalasakitFormPdf(patient, representative, medicalCase);
-        fileName = `Malasakit_Unified_Form_${cleanPatientName}.pdf`;
-      } else if (selectedForm === 'dswd') {
-        doc = await generateDSWDIntakePdf(patient, representative, medicalCase);
-        fileName = `DSWD_AICS_GeneralIntake_${cleanPatientName}.pdf`;
-      } else {
-        doc = await generateChecklistCoverSheetPdf(patient, representative, medicalCase, documents);
-        fileName = `Hospital_Desk_Checklist_${cleanPatientName}.pdf`;
-      }
-
-      // 2. Native Web Share check
-      if (typeof navigator !== 'undefined' && navigator.share) {
-        let sharedFile = false;
-        try {
-          const pdfBlob = doc.output('blob');
-          const pdfFile = new File([pdfBlob], fileName, { type: 'application/pdf' });
-
-          if (navigator.canShare && navigator.canShare({ files: [pdfFile] })) {
-            await navigator.share({
-              files: [pdfFile],
-              title: shareTitle,
-              text: shareMessage,
-            });
-            sharedFile = true;
-            triggerToast(
-              language === 'taglish'
-                ? 'Na-share ang PDF at checklist sa inyong kamag-anak!'
-                : 'Shared PDF & checklist with family members!'
-            );
-            return;
-          }
-        } catch (shareFileErr: unknown) {
-          if (shareFileErr instanceof Error && shareFileErr.name === 'AbortError') {
-            return;
-          }
-          if (process.env.NODE_ENV !== 'production') {
-            console.warn('File share attempt skipped or failed, falling back to text share/clipboard:', shareFileErr);
-          }
+      const doc = await form.generate();
+      if (!isCurrent()) return;
+      if (action === 'download') {
+        if (savePdfDocument(doc, form.downloadName, generation) && isCurrent()) triggerToast(form.downloaded);
+      } else if (action === 'print') {
+        if (printPdfDocument(doc, generation) && isCurrent()) {
+          triggerToast(isBurialAid ? burialCopy.printing : 'Binubuksan ang print dialog...');
         }
-
-        if (!sharedFile) {
-          try {
-            await navigator.share({
-              title: shareTitle,
-              text: shareMessage,
-              url: typeof window !== 'undefined' ? window.location.href : undefined,
-            });
-            triggerToast(
-              language === 'taglish'
-                ? 'Na-share ang buod at checklist sa inyong kamag-anak!'
-                : 'Shared summary & checklist with family members!'
-            );
-            return;
-          } catch (textShareErr: unknown) {
-            if (textShareErr instanceof Error && textShareErr.name === 'AbortError') {
-              return;
-            }
-            if (process.env.NODE_ENV !== 'production') {
-              console.warn('Text share failed, falling back to clipboard:', textShareErr);
-            }
-          }
-        }
-      }
-
-      // 3. Fallback for non-share browsers / desktop: copy checklist to clipboard
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        await navigator.clipboard.writeText(shareMessage);
-        triggerToast(
-          language === 'taglish'
-            ? 'Nakopya sa clipboard ang requirements! Handa nang i-paste sa Viber o Messenger.'
-            : 'Checklist copied to clipboard! Ready to paste into Viber or Messenger.'
-        );
       } else {
-        triggerToast(
-          language === 'taglish'
-            ? 'Na-generate na ang form para sa pag-share.'
-            : 'Form generated successfully.'
-        );
+        const outcome = await sharePdfOrText(doc, form, generation);
+        if (!isCurrent() || outcome === 'interrupted') return;
+        const messages = {
+          file: language === 'taglish' ? 'Na-share ang PDF at checklist sa inyong kamag-anak!' : 'Shared PDF & checklist with family members!',
+          text: language === 'taglish' ? 'Na-share ang buod at checklist sa inyong kamag-anak!' : 'Shared summary & checklist with family members!',
+          clipboard: language === 'taglish' ? 'Nakopya sa clipboard ang requirements! Handa nang i-paste sa Viber o Messenger.' : 'Checklist copied to clipboard! Ready to paste into Viber or Messenger.',
+          unavailable: language === 'taglish' ? 'Na-generate na ang form para sa pag-share.' : 'Form generated successfully.',
+        };
+        triggerToast(isBurialAid
+          ? outcome === 'clipboard' ? burialCopy.copied : outcome === 'unavailable' ? burialCopy.unavailable : burialCopy.shared
+          : messages[outcome]);
       }
-    } catch (err) {
-      if (process.env.NODE_ENV !== 'production') {
-        console.error('Share Error:', err);
-      }
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
-        try {
-          await navigator.clipboard.writeText(shareMessage);
-          triggerToast(
-            language === 'taglish'
-              ? 'Nakopya sa clipboard ang buod ng requirements!'
-              : 'Requirements summary copied to clipboard!'
-          );
-        } catch {
-          // ignore
+    } catch (error) {
+      if (!isCurrent()) return;
+      if (process.env.NODE_ENV !== 'production') console.error('PDF Export Error:', error);
+      if (action === 'share') {
+        const outcome = await copyShareText(form.text, generation);
+        if (isCurrent() && outcome === 'clipboard') {
+          triggerToast(isBurialAid ? burialCopy.copied : language === 'taglish'
+            ? 'Nakopya sa clipboard ang buod ng requirements!'
+            : 'Requirements summary copied to clipboard!');
         }
       }
     } finally {
       setIsGenerating(false);
     }
-  };
+  }
 
   return (
     <div className="space-y-6">
-      <div className="print:hidden">
+      <div ref={headingContainerRef} tabIndex={-1} className="print:hidden scroll-mt-28 focus-ring">
       <CivicViewHeader
         icon={Printer}
-        badge={isPrescriptionChecklist
+        badge={isBurialAid ? burialCopy.badge : isPrescriptionChecklist
           ? language === 'taglish' ? 'Matipid sa tinta na checklist' : language === 'cebuano' ? 'Checklist nga gamay og tinta' : language === 'ilocano' ? 'Checklist a makurtian iti tinta' : 'Low-ink checklist'
           : language === 'taglish' ? 'Print-Ready para sa Pisonet & Computer Shop' : 'Print-Ready for Computer Shops'}
-        title={isPrescriptionChecklist
+        title={burialSheet ? burialSheet.title : isPrescriptionChecklist
           ? language === 'taglish' ? 'Checklist ng Reseta' : language === 'cebuano' ? 'Checklist sa Reseta' : language === 'ilocano' ? 'Checklist ti Reseta' : 'Prescription Checklist'
           : language === 'taglish' ? 'I-print ang mga Opisyal na Form' : 'Printable Hospital Packets & Forms'}
-        description={isPrescriptionChecklist
+        description={burialSheet ? burialSheet.disclaimer : isPrescriptionChecklist
           ? language === 'taglish' ? 'Isang malinis at low-ink na checklist na puwedeng i-print at dalhin sa doktor o parmasyutiko.' : language === 'cebuano' ? 'Usa ka limpyo ug tipid-og-tinta nga checklist nga maimprinta ug madala sa doktor o pharmacist.' : language === 'ilocano' ? 'Nalinis ken makurtian iti tinta a checklist a mabalin nga i-print ken iyeg iti doktor wenno parmasista.' : 'A clean, low-ink checklist to print and bring to a doctor or pharmacist.'
           : language === 'taglish' ? 'Pre-filled na Malasakit Unified Intake Sheet (RA 11463), DSWD AICS Form, at Checklist Cover Sheet na handang dalhin sa Social Worker Desk ng ospital.' : 'Pre-filled official Malasakit Center Intake Sheet (RA 11463), DSWD AICS Form, and Hospital Checklist ready for submission at hospital social service desks.'}
         actions={
 <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             <button
               type="button"
-              onClick={handleDirectPrint}
-              disabled={isGenerating}
+              onClick={() => handleExport('print')}
+              disabled={exportDisabled}
               className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm transition-all shadow-xs active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
             >
               <Printer className="w-4 h-4 text-white" aria-hidden="true" />
               <span>
-                {isPrescriptionChecklist
+                {isBurialAid ? burialCopy.print : isPrescriptionChecklist
                   ? language === 'taglish'
                     ? 'I-print ang Checklist'
                     : language === 'cebuano'
@@ -474,33 +440,33 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
               <>
                 <button
                   type="button"
-                  onClick={handleDownload}
-                  disabled={isGenerating}
+                  onClick={() => handleExport('download')}
+                  disabled={exportDisabled}
                   className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-4 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
                 >
                   <Download className="w-4 h-4 text-slate-600" aria-hidden="true" />
-                  <span>{isGenerating ? (language === 'taglish' ? 'Ginagawa...' : 'Generating...') : (language === 'taglish' ? 'I-download ang PDF' : 'Download PDF')}</span>
+                  <span>{isGenerating ? (language === 'taglish' ? 'Ginagawa...' : 'Generating...') : (isBurialAid ? burialCopy.download : language === 'taglish' ? 'I-download ang PDF' : 'Download PDF')}</span>
                 </button>
                 <button
                   type="button"
-                  onClick={handleShareToRelatives}
-                  disabled={isGenerating}
+                  onClick={() => handleExport('share')}
+                  disabled={exportDisabled}
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
-                  title={language === 'taglish' ? 'I-share sa Kamag-anak (Viber / Messenger)' : 'Share to Relatives (Viber / Messenger)'}
+                  title={isBurialAid ? burialCopy.share : language === 'taglish' ? 'I-share sa Kamag-anak (Viber / Messenger)' : 'Share to Relatives (Viber / Messenger)'}
                 >
                   <Share2 className="w-4 h-4 text-white" aria-hidden="true" />
-                  <span>{language === 'taglish' ? 'I-share (Viber/Messenger)' : 'Share (Viber/Messenger)'}</span>
+                  <span>{isBurialAid ? burialCopy.share : language === 'taglish' ? 'I-share (Viber/Messenger)' : 'Share (Viber/Messenger)'}</span>
                 </button>
               </>
             )}
           </div>
       }>
-        <GLCooldownTrackerCard
+        {!isBurialAid && <GLCooldownTrackerCard
           medicalCase={medicalCase}
           applications={applications}
           onSaveApplications={onSaveApplications}
           language={language}
-        />
+        />}
 
         {/* Printer Optimization & Public PC Advice */}
         <div className="mt-4 p-4 rounded-xl bg-amber-50/80 border border-amber-200/80 flex items-start gap-3 text-xs text-amber-950 leading-relaxed">
@@ -520,7 +486,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
         </div>
       </CivicViewHeader>
 
-      {!isPrescriptionChecklist && <TreatmentQuotaTrackerCard medicalCase={medicalCase} language={language} readOnly />}
+      {!isPrescriptionChecklist && !isBurialAid && <TreatmentQuotaTrackerCard medicalCase={medicalCase} language={language} readOnly />}
 
       {/* Success Notification */}
       {successToast && (
@@ -532,7 +498,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
 
       {/* Form Navigation Tabs */}
       <div className="bg-white p-2 rounded-2xl border border-[#E2DFD6] shadow-xs">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <button
             type="button"
             aria-pressed={selectedForm === 'complete_packet'}
@@ -603,9 +569,19 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
               {language === 'taglish' ? 'Checklist ng Reseta' : language === 'cebuano' ? 'Checklist sa Reseta' : language === 'ilocano' ? 'Checklist ti Reseta' : 'Prescription Checklist'}
             </span>
           </button>
+          <button
+            type="button"
+            aria-pressed={isBurialAid}
+            onClick={() => setSelectedForm('burial_aid')}
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] rounded-xl px-2 py-1.5 text-xs font-bold focus-ring ${isBurialAid ? 'bg-blue-900 text-white' : 'bg-stone-50 text-slate-700 hover:bg-stone-100'}`}
+          >
+            <FileCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
+            {burialCopy.selector}
+          </button>
         </div>
       </div>
 
+      {!isBurialAid && <>
       {/* Integrated Document Requirement Preparation & Quick Upload Drawer */}
       <div className="bg-white rounded-2xl border border-[#E2DFD6] p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -942,6 +918,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
           </form>
         )}
       </div>
+      </>}
       </div>
 
       {/* LIVE PAPER PREVIEW CONTAINER */}
@@ -950,7 +927,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
           <div className="flex items-center gap-1.5">
             <FileText className="w-4 h-4 text-blue-600" aria-hidden="true" />
             <span>
-              {isPrescriptionChecklist
+              {isBurialAid ? burialCopy.preview : isPrescriptionChecklist
                 ? language === 'taglish' ? 'Preview: Checklist ng Reseta' : language === 'cebuano' ? 'Preview: Checklist sa Reseta' : language === 'ilocano' ? 'Preview: Checklist ti Reseta' : 'Preview: Prescription Checklist'
                 : selectedForm === 'complete_packet'
                 ? 'Preview: Hospital Desk Submission Packet'
@@ -966,19 +943,26 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
           </span>
         </div>
 
-        <MedicalPrintableSheets
-          selectedForm={selectedForm}
-          patient={patient}
-          medicalCase={medicalCase}
-          documents={documents}
-          fullName={fullName}
-          applicantName={applicantName}
-          language={language}
-        />
+        {isBurialAid && wipeSuppressed ? (
+          <p role="status" className="w-full p-4 text-sm text-slate-700">{worksheetPrivacyNotice[language]}</p>
+        ) : (
+          <section ref={isBurialAid ? previewRef : undefined} className="w-full">
+            <MedicalPrintableSheets
+              selectedForm={selectedForm}
+              patient={patient}
+              medicalCase={medicalCase}
+              documents={documents}
+              fullName={fullName}
+              applicantName={applicantName}
+              language={language}
+              burialSheet={burialSheet}
+            />
+          </section>
+        )}
       </div>
 
       {/* Prominent Bottom Action Bar */}
-      {!isPrescriptionChecklist && <div className="print:hidden flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-[#E2DFD6] shadow-xs">
+      {!isPrescriptionChecklist && !isBurialAid && <div className="print:hidden flex flex-col sm:flex-row items-center justify-between gap-4 p-5 rounded-2xl bg-white border border-[#E2DFD6] shadow-xs">
         <div className="text-xs text-slate-700 font-medium">
           <strong className="text-slate-900 block font-bold text-sm">
             {language === 'taglish' ? 'Handa na bang mag-print ng dokumento?' : 'Ready to Print & Submit?'}
@@ -992,8 +976,8 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
         <div className="flex flex-wrap items-center gap-3 w-full sm:w-auto">
           <button
             type="button"
-            onClick={handleDirectPrint}
-            disabled={isGenerating}
+            onClick={() => handleExport('print')}
+            disabled={exportDisabled}
             className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm transition-all shadow-md active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
           >
             <Printer className="w-4 h-4 text-white" aria-hidden="true" />
@@ -1001,8 +985,8 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
           </button>
           <button
             type="button"
-            onClick={handleDownload}
-            disabled={isGenerating}
+            onClick={() => handleExport('download')}
+            disabled={exportDisabled}
             className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-4 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm transition-all shadow-2xs active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
           >
             <Download className="w-4 h-4 text-slate-600" aria-hidden="true" />
@@ -1010,8 +994,8 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
           </button>
           <button
             type="button"
-            onClick={handleShareToRelatives}
-            disabled={isGenerating}
+            onClick={() => handleExport('share')}
+            disabled={exportDisabled}
             className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 min-h-[44px] h-11 px-5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm transition-all shadow-xs active:scale-95 disabled:opacity-50 cursor-pointer focus-ring"
             title={
               language === 'taglish'

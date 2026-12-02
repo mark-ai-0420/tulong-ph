@@ -2,6 +2,8 @@ import type { jsPDF } from 'jspdf';
 import type { StoredDocument } from '../../types/assistance.ts';
 import type { EducationProgram, StudentEducationProfile } from '../../types/education.ts';
 import { evaluateEducationAssistance } from '../educationEngine.ts';
+import { getFirstTimeJobseekerWorksheetContent } from '../educationJobseekerGuide.ts';
+import type { Language } from '../i18n.ts';
 import {
   MARGIN_LEFT,
   USABLE_WIDTH,
@@ -15,8 +17,28 @@ import {
   drawPacketReferenceCards,
   drawPacketFooter,
   packetAscii,
+  packetFieldValue,
   packetMoney
 } from './pdfPrimitives.ts';
+
+export type EducationWorksheetSelection = 'scholarship_packet' | 'first_time_jobseeker';
+
+function buildFirstTimeJobseekerPages(doc: jsPDF, profile: StudentEducationProfile, language: Language) {
+  const sheet = getFirstTimeJobseekerWorksheetContent(profile, language);
+  let y = drawPacketHeader(doc, 'TulongPH', sheet.title, sheet.citations);
+  y = drawPacketParagraph(doc, 'RA 11261 Section 5 / IRR', sheet.overview, y, false);
+  y = drawPacketParagraph(doc, 'Annex A', sheet.certification, y, false);
+  y = drawPacketParagraph(doc, 'IRR Section 8(c)', sheet.original, y, false);
+  for (const { label, value } of sheet.fields) {
+    y = drawPacketParagraph(doc, label, packetFieldValue(value), y);
+  }
+  y = drawPacketParagraph(doc, 'Annex B / DOLE Form 2', sheet.oath, y, false);
+  y = drawPacketChecklist(doc, sheet.declarations.map((item) => item.replace(/^\[ \] /, '')), y);
+  y = drawPacketSection(doc, sheet.coveredHeading, y);
+  y = drawPacketChecklist(doc, sheet.checklist, y);
+  drawPacketParagraph(doc, 'RA 11261, Sec. 8 / 10', `${sheet.excluded} ${sheet.disclaimer}`, y, false);
+  drawPacketFooter(doc, 'TulongPH');
+}
 
 function educationReferences(profile: StudentEducationProfile): { programs: EducationProgram[]; result: ReturnType<typeof evaluateEducationAssistance> } {
   const result = evaluateEducationAssistance(profile);
@@ -32,8 +54,14 @@ export function buildEducationPacketPages(
   doc: jsPDF,
   profile: StudentEducationProfile,
   recipient: string,
-  documents: StoredDocument[]
+  documents: StoredDocument[],
+  selection: EducationWorksheetSelection = 'scholarship_packet',
+  language: Language = 'en',
 ): void {
+  if (selection === 'first_time_jobseeker') {
+    buildFirstTimeJobseekerPages(doc, profile, language);
+    return;
+  }
   const located = profile as StudentEducationProfile & { province?: string; barangay?: string };
   const { programs, result } = educationReferences(profile);
 

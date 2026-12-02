@@ -16,6 +16,7 @@ import { TriageStep1Patient, RELATIONSHIP_OPTIONS } from './triage/TriageStep1Pa
 import { TriageStep2Hospital } from './triage/TriageStep2Hospital';
 import { TriageStep3Roadmap } from './triage/TriageStep3Roadmap';
 import { TriageAssistantModals } from './triage/TriageAssistantModals';
+import type { MedicalPrintableForm } from './PrintFormsView';
 
 interface TriageWizardProps {
   patient: PatientProfile;
@@ -28,6 +29,7 @@ interface TriageWizardProps {
   onUpdateRepresentative: (r: RepresentativeProfile) => void;
   onUpdateMedicalCase: (c: MedicalCase) => void;
   onNavigateToTab: (tab: string) => void;
+  onOpenPrintForm?: (form?: MedicalPrintableForm) => void;
   hydrated?: boolean;
   stepOverride?: PillarWizardStep;
   onClearBridgeOverride?: () => void;
@@ -49,6 +51,7 @@ function isStep1SilentlyValid(patient: PatientProfile, representative: Represent
 }
 
 function isStep2SilentlyValid(medicalCase: MedicalCase): boolean {
+  if (medicalCase.category === 'burial_funeral') return true;
   return Boolean(
     medicalCase.diagnosis?.trim()
     && medicalCase.hospitalName?.trim()
@@ -67,6 +70,7 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
   onUpdateRepresentative,
   onUpdateMedicalCase,
   onNavigateToTab,
+  onOpenPrintForm,
   hydrated = true,
   stepOverride,
   onClearBridgeOverride,
@@ -363,6 +367,11 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
 
   // Step 2 Validation Gate
   const validateStep2 = (): boolean => {
+    if (medicalCase.category === 'burial_funeral') {
+      setErrors({});
+      setBannerError(null);
+      return true;
+    }
     const newErrors: Record<string, string> = {};
 
     if (!medicalCase.diagnosis || !medicalCase.diagnosis.trim()) {
@@ -519,6 +528,8 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
           documents={documents}
           language={language}
           onNavigateToTab={onNavigateToTab}
+          onOpenPrintForm={onOpenPrintForm}
+          writesBlocked={writesBlocked}
           stepMotionClass={stepMotionClass}
           navigateToStep={navigateToStep}
           triageResult={triageResult}

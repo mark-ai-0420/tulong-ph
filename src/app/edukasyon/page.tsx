@@ -12,6 +12,7 @@ import { CivicHeroBanner } from '@/components/shared/CivicHeroBanner';
 import { Navbar } from '@/components/Navbar';
 import { EducationWizard } from '@/components/education/EducationWizard';
 import { EducationPrintView } from '@/components/education/EducationPrintView';
+import type { EducationWorksheetSelection } from '@/lib/pdfGenerator';
 import { EducationDirectoryView } from '@/components/education/EducationDirectoryView';
 import { defaultEducationProfile, normalizeEducationProfile } from '@/lib/educationEngine';
 import {
@@ -55,6 +56,7 @@ export default function EducationPage() {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [currentTab, setCurrentTab] = useState('triage');
+  const [initialWorksheet, setInitialWorksheet] = useState<EducationWorksheetSelection>();
   const [language, setLanguage] = useState<Language>('taglish');
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [wiping, setWiping] = useState(false);
@@ -134,8 +136,16 @@ export default function EducationPage() {
         setLanguage('taglish');
       }
     };
+    const clearPrintHandoff = () => setInitialWorksheet(undefined);
     window.addEventListener('tulongph-data-cleared', freeze);
-    return () => { active = false; window.removeEventListener('tulongph-data-cleared', freeze); };
+    window.addEventListener('tulongph-data-cleared', clearPrintHandoff);
+    window.addEventListener('tulongph-wipe-state-changed', clearPrintHandoff);
+    return () => {
+      active = false;
+      window.removeEventListener('tulongph-data-cleared', freeze);
+      window.removeEventListener('tulongph-data-cleared', clearPrintHandoff);
+      window.removeEventListener('tulongph-wipe-state-changed', clearPrintHandoff);
+    };
   }, []);
 
   useEffect(() => {
@@ -152,8 +162,9 @@ export default function EducationPage() {
     };
   }, []);
 
-  function handleTabChange(nextTab: string) {
+  function handleTabChange(nextTab: string, worksheet?: EducationWorksheetSelection) {
     const validTab: PillarRouteTab = nextTab === 'print_forms' || nextTab === 'directory' ? nextTab : 'triage';
+    setInitialWorksheet(validTab === 'print_forms' ? worksheet : undefined);
     setCurrentTab(validTab);
     if (!writesDisabled && !manualWipe.current && !isWipingInProgress() && !isWipeFailedFrozen()) {
       saveRouteTab('education', validTab);
@@ -232,13 +243,13 @@ export default function EducationPage() {
     {error && <p role="alert" className="print:hidden rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</p>}
     {!loaded ? <p role="status" className="text-sm">{language === 'taglish' ? 'Binabasa ang local session...' : 'Loading local session...'}</p>
       : writesDisabled ? <p role="status" className="text-sm">{language === 'taglish' ? 'Nakahinto muna ang pag-save habang ina-update ang saved data.' : 'Saving is paused while saved data is being updated.'}</p>
-      : currentTab === 'print_forms' ? <EducationPrintView profile={profile} onChange={update} language={language} documents={documents} onUpdateDocuments={updateDocuments} />
+      : currentTab === 'print_forms' ? <EducationPrintView profile={profile} onChange={update} language={language} documents={documents} onUpdateDocuments={updateDocuments} initialWorksheet={initialWorksheet} focusOnMount={initialWorksheet !== undefined} />
       : currentTab === 'directory' ? <EducationDirectoryView language={language} />
       : <><CivicHeroBanner language={language} badge={language === 'taglish' ? 'Gabay sa Edukasyon at Scholarship' : 'Education and Scholarship Guide'}
         title={language === 'taglish' ? 'Gabay sa' : 'Your guide to'} accent={language === 'taglish' ? 'Edukasyon at Scholarship' : 'Education and Scholarships'}
         subtitle={language === 'taglish' ? 'Alamin ang posibleng tuition relief, scholarship at dagdag na tulong. Ahensya at paaralan ang magkukumpirma ng eligibility at pondo.' : 'Explore possible tuition relief, scholarships and additional support. Agencies and schools confirm eligibility and funding.'}
         onStart={() => { const target = document.getElementById('education-wizard'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}
         onPrint={() => handleTabChange('print_forms')} onDirectory={() => handleTabChange('directory')} />
-        <div id="education-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><EducationWizard profile={profile} onChange={update} onPrint={() => handleTabChange('print_forms')} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} language={language} /></div></>}
+        <div id="education-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><EducationWizard profile={profile} onChange={update} onPrint={() => handleTabChange('print_forms')} onOpenPrintWorksheet={(worksheet) => handleTabChange('print_forms', worksheet)} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} language={language} /></div></>}
   </CivicPageShell>;
 }
