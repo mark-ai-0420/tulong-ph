@@ -2,7 +2,11 @@ import { PrintablePacketCallout } from '@/components/shared/CivicStepCards';
 import { PlainLanguageGlossaryCard, QuickStartActionCard } from '@/components/shared/PlainLanguageGuide';
 import React, { useState, useEffect } from 'react';
 
-import { ArrowRight, ArrowLeft, AlertCircle, Building, Building2, Clock, ShieldCheck, ChevronRight, Printer, Copy, Check, ExternalLink, HeartHandshake, Ambulance, FileText, Phone, MapPin, Share2, Layers, Landmark, Search } from 'lucide-react';
+import { ArrowRight, ArrowLeft, AlertCircle, Building, Building2, Clock, ShieldCheck, ChevronRight, Printer, Copy, Check, ExternalLink, HeartHandshake, Ambulance, FileText, Phone, MapPin, Layers, Landmark, Search } from 'lucide-react';
+import { ShareChecklistCard } from '@/components/shared/ShareChecklistCard';
+import { buildMedicalShareText, projectMedicalShareInput } from '@/lib/shareChecklist';
+import { buildBurialShareText, shouldShowBurialGuide } from '@/lib/medicalEmergencyGuides';
+import type { MedicalPrintableForm } from '@/components/PrintFormsView';
 import { PatientProfile, RepresentativeProfile, MedicalCase, EmergencyCategory, StoredDocument, ApplicationRecord } from '@/types/assistance';
 import { TriageResult } from '@/lib/triageEngine';
 import { Language, translations } from '@/lib/i18n';
@@ -10,6 +14,7 @@ import { Language, translations } from '@/lib/i18n';
 import { GLCooldownTrackerCard } from './GLCooldownTrackerCard';
 import { TreatmentQuotaTrackerCard } from './TreatmentQuotaTrackerCard';
 import { GenericPrescriptionGuideCard } from './GenericPrescriptionGuideCard';
+import { MedicalEmergencyGuidesCard } from './MedicalEmergencyGuidesCard';
 import { CrossPillarBridgeCard } from '../shared/CrossPillarBridgeCard';
 
 import { MALASAKIT_CENTERS_DIRECTORY } from '@/lib/data/malasakitCenters';
@@ -27,6 +32,8 @@ interface TriageStep3RoadmapProps {
   documents: StoredDocument[];
   language: Language;
   onNavigateToTab: (tab: string) => void;
+  onOpenPrintForm?: (form?: MedicalPrintableForm) => void;
+  writesBlocked?: boolean;
   stepMotionClass: string;
   navigateToStep: (step: number) => void;
   triageResult: TriageResult;
@@ -156,6 +163,8 @@ export function TriageStep3Roadmap({
   documents,
   language,
   onNavigateToTab,
+  onOpenPrintForm,
+  writesBlocked = false,
   stepMotionClass,
   navigateToStep,
   triageResult,
@@ -166,6 +175,9 @@ export function TriageStep3Roadmap({
   handleSaveApplications,
 }: TriageStep3RoadmapProps) {
   const t = translations[language];
+  const isFuneralOnlyCase = medicalCase.category === 'burial_funeral'
+    && !medicalCase.hospitalName.trim()
+    && medicalCase.totalHospitalBill <= 0;
   // Justification Letter Copy State in Step 3
   const [copiedJustification, setCopiedJustification] = useState<boolean>(false);
 
@@ -174,6 +186,7 @@ export function TriageStep3Roadmap({
   const [isMorningQueueWindow, setIsMorningQueueWindow] = useState<boolean>(false);
 
   useEffect(() => {
+    if (isFuneralOnlyCase) return;
     const updateTime = () => {
       const now = new Date();
       const options: Intl.DateTimeFormatOptions = {
@@ -203,7 +216,7 @@ export function TriageStep3Roadmap({
     updateTime();
     const interval = setInterval(updateTime, 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [isFuneralOnlyCase]);
 
   // Step 3 In-Situ Hospital Desk Matching
   const matchedMalasakitCenter = React.useMemo(() => {
@@ -241,7 +254,6 @@ export function TriageStep3Roadmap({
 
   // Step 3 Feedback & Actions State
   const [copiedCenterPhone, setCopiedCenterPhone] = useState<boolean>(false);
-  const [copiedChecklist, setCopiedChecklist] = useState<boolean>(false);
 
   const handleCopyCenterPhone = (phone: string) => {
     navigator.clipboard.writeText(phone);
@@ -249,52 +261,7 @@ export function TriageStep3Roadmap({
     setTimeout(() => setCopiedCenterPhone(false), 2000);
   };
 
-  const handleShareChecklist = async () => {
-    if (!triageResult) return;
-
-    const patientName = `${patient.firstName} ${patient.lastName}`.trim() || (language === 'taglish' ? 'Pasyente' : 'Patient');
-    const hospital = medicalCase.hospitalName || (language === 'taglish' ? 'Ospital' : 'Hospital');
-    const netBal = medicalCase.netRemainingBalance.toLocaleString();
-
-    const docListFormatted = triageResult.allRequiredDocuments
-      .map((docType, idx) => {
-        const slot = DOCUMENT_SLOTS.find((s) => s.type === docType);
-        const label = language === 'taglish' ? slot?.labelTl || docType : slot?.labelEn || docType;
-        const isReady = documents.some((d) => d.docType === docType);
-        return `${idx + 1}. [${isReady ? '✓ Handa na' : 'Kailangan'}] ${label}`;
-      })
-      .join('\n');
-
-    const shareText = language === 'taglish'
-      ? `📋 TulongPH Medical Checklist\nPara kay: ${patientName}\nOspital: ${hospital}\nBalanse sa Bill: ₱${netBal}\n\nMga Kailangang Dokumento:\n${docListFormatted}\n\n💡 Paalala: Siguraduhing malinaw ang bawat kopya at hindi lalampas sa 2MB ang bawat PDF file para sa PCSO at Senado.\nMag-organisa sa: https://tulongph.vercel.app`
-      : `📋 TulongPH Medical Checklist\nPatient: ${patientName}\nHospital: ${hospital}\nRemaining Bill: ₱${netBal}\n\nRequired Documents:\n${docListFormatted}\n\n💡 Reminder: Ensure all scans/photos are clear and under 2MB PDF per file for PCSO & Senate.\nOrganize at: https://tulongph.vercel.app`;
-
-    const shareData = {
-      title: 'TulongPH Medical Checklist',
-      text: shareText,
-    };
-
-    if (typeof navigator !== 'undefined' && navigator.share && navigator.canShare && navigator.canShare(shareData)) {
-      try {
-        await navigator.share(shareData);
-        return;
-      } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') {
-          return;
-        }
-      }
-    }
-
-    try {
-      await navigator.clipboard.writeText(shareText);
-      setCopiedChecklist(true);
-      setTimeout(() => setCopiedChecklist(false), 2500);
-    } catch (e) {
-      if (process.env.NODE_ENV !== 'production') {
-        console.error('Failed to copy checklist to clipboard', e);
-      }
-    }
-  };
+  const medicalShareText = buildMedicalShareText(projectMedicalShareInput(patient, medicalCase), language);
 
   // Pre-formatted Senate justification generator
   const patientFullName = `${patient.firstName} ${patient.middleName} ${patient.lastName}`.trim();
@@ -355,11 +322,78 @@ export function TriageStep3Roadmap({
   const isMedicalSicknessCase = ['hospitalization', 'surgery_implants', 'dialysis', 'chemotherapy'].includes(medicalCase.category);
   const showEducationBridge = medicalCase.category === 'burial_funeral' || patient.is4PsBeneficiary || patient.isSoloParent || patient.socioeconomicClass === 'indigent';
 
+  const emergencyGuides = (
+    <MedicalEmergencyGuidesCard
+      patient={patient}
+      representative={representative}
+      medicalCase={medicalCase}
+      documents={documents}
+      language={language}
+      onOpenPrintForm={onOpenPrintForm}
+      writesBlocked={writesBlocked}
+    />
+  );
+  const bridgeCards = (
+    <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+      {shouldShowBurialGuide(medicalCase) && <CrossPillarBridgeCard pillar="worker"
+        title={language === 'taglish' ? 'Tulong sa Libing (SSS / GSIS / ECC Funeral Aid)' : 'Funeral assistance (SSS / GSIS / ECC)'}
+        description={language === 'taglish' ? 'Suriin ang posibleng funeral claim ng miyembro o pensioner. Ang ECC benefit ay para lamang sa compensable na work-related death; ahensya ang magpapatunay ng claim.' : 'Review possible funeral claims for a member or pensioner. ECC funeral assistance requires a compensable work-related death; agencies confirm each claim.'}
+        benefit={language === 'taglish' ? 'SSS: ₱20k-₱60k kung may 36+ hulog; hiwalay na EC: ₱30k kung compensable' : 'SSS: ₱20k-₱60k with 36+ contributions; separate EC: ₱30k if compensable'}
+        href="/manggagawa?scenario=funeral&bridge=1" context={sharedFamilyContext} language={language} />}
+      {isMedicalSicknessCase && <CrossPillarBridgeCard pillar="worker"
+        title={language === 'taglish' ? 'SSS Sickness Benefit at ECC Medical Reimbursement' : 'SSS sickness benefit and EC medical reimbursement'}
+        description={language === 'taglish' ? 'Kung hindi makapagtrabaho dahil sa pagkakasakit o injury, maaaring magtanong tungkol sa SSS sickness claim. Ang EC reimbursement ay para sa kwalipikadong work-related na kaso at aprubadong gastos.' : 'If illness or injury prevents work, ask about an SSS sickness claim. EC medical reimbursement applies to qualifying work-related cases and approved expenses.'}
+        benefit={language === 'taglish' ? 'Hanggang 120 araw sa isang taon sa SSS; may qualifying rules' : 'Up to 120 days per calendar year under SSS rules'}
+        href="/manggagawa?scenario=sickness&bridge=1" context={sharedFamilyContext} language={language} />}
+      {patient.isOFWOrDependent && <CrossPillarBridgeCard pillar="worker"
+        title={language === 'taglish' ? 'OWWA Welfare Assistance Program (WAP)' : 'OWWA Welfare Assistance Program (WAP)'}
+        description={language === 'taglish' ? 'Magtanong sa OWWA Regional Welfare Office tungkol sa kasalukuyang tulong para sa kwalipikadong OFW member o dependent.' : 'Ask the OWWA Regional Welfare Office about current support for a qualified OFW member or dependent.'}
+        benefit={language === 'taglish' ? 'Assessment, membership, at kasalukuyang patakaran ng OWWA ang susundin' : 'OWWA assessment, membership, and current rules apply'}
+        href="/manggagawa?scenario=sickness&bridge=1" context={sharedFamilyContext} language={language} />}
+      {showEducationBridge && <CrossPillarBridgeCard pillar="education"
+        title={medicalCase.category === 'burial_funeral'
+          ? (language === 'taglish' ? 'Tulong sa Pag-aaral para sa mga Anak ng Pamilyang Nagluluksa' : 'Education support for children in a bereaved family')
+          : (language === 'taglish' ? 'Scholarship at Tuition Support para sa Pamilya' : 'Scholarships and tuition support for your family')}
+        description={medicalCase.category === 'burial_funeral'
+          ? (language === 'taglish' ? 'Kung aktibong OWWA member ang pumanaw, itanong ang ELAP para sa kwalipikadong dependent. Maaari ring magtanong sa DSWD tungkol sa educational assistance.' : 'If the deceased was an active OWWA member, ask about ELAP for qualified dependents. DSWD educational assistance may also be worth asking about.')
+          : (language === 'taglish' ? 'Suriin ang CHED TES, TDP, at Free Higher Education. May eligibility, school, funding, at slot requirements.' : 'Review CHED TES, TDP, and Free Higher Education. Eligibility, school, funding, and slot rules apply.')}
+        benefit={medicalCase.category === 'burial_funeral'
+          ? (language === 'taglish' ? 'OWWA ELAP: hanggang ₱10k bawat school year para sa qualified college dependent' : 'OWWA ELAP: up to ₱10k per school year for a qualified college dependent')
+          : (language === 'taglish' ? 'Posibleng tuition support o scholarship; ahensya at paaralan ang magkukumpirma' : 'Possible tuition support or scholarship; agencies and schools confirm eligibility')}
+        href="/edukasyon?bridge=1" context={sharedFamilyContext} language={language} />}
+    </div>
+  );
+  const editDetailsButton = (
+    <button
+      type="button"
+      onClick={() => {
+        navigateToStep(2);
+        setBannerError(null);
+      }}
+      className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring press-feedback w-full sm:w-auto"
+    >
+      <ArrowLeft className="w-4 h-4" />
+      <span>{language === 'taglish' ? 'Baguhin ang Datos' : 'Edit Details'}</span>
+    </button>
+  );
+
+  if (isFuneralOnlyCase) {
+    return (
+      <div className={`space-y-6 ${stepMotionClass}`}>
+        {emergencyGuides}
+        <ShareChecklistCard text={buildBurialShareText(language)} language={language} idPrefix="medical-share" />
+        {bridgeCards}
+        {editDetailsButton}
+      </div>
+    );
+  }
+
   return (
         <div className={`space-y-6 ${stepMotionClass}`}>
           <QuickStartActionCard pillar="medical" language={language} scenario={medicalCase.category}
             organizationName={medicalCase.hospitalName} isPrivateHospital={medicalCase.hospitalType === 'private'}
             hasMalasakitCenter={medicalCase.hasMalasakitCenter} />
+          {emergencyGuides}
           <PlainLanguageGlossaryCard pillar="medical" language={language} />
 
           {/* Summary Box */}
@@ -1300,30 +1334,9 @@ export function TriageStep3Roadmap({
                       : 'Prepare and scan these documents to expedite Guarantee Letter processing across all assigned agencies.'}
                   </p>
                 </div>
-
-                {/* 1-Tap Web Share Button */}
-                <button
-                  type="button"
-                  onClick={handleShareChecklist}
-                  className="min-h-[44px] h-11 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring shrink-0"
-                >
-                  {copiedChecklist ? (
-                    <>
-                      <Check className="w-4 h-4 text-white" />
-                      <span>{language === 'taglish' ? 'Na-kopya ang Checklist!' : 'Checklist Copied!'}</span>
-                    </>
-                  ) : (
-                    <>
-                      <Share2 className="w-4 h-4" />
-                      <span>
-                        {language === 'taglish'
-                          ? 'I-share ang Checklist sa Messenger / Viber'
-                          : 'Share Checklist to Messenger / Viber'}
-                      </span>
-                    </>
-                  )}
-                </button>
               </div>
+
+              <ShareChecklistCard text={medicalShareText} language={language} idPrefix="medical-share" />
 
               {/* Checklist Items Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
@@ -1383,17 +1396,7 @@ export function TriageStep3Roadmap({
 
           {/* Quick Action Navigation Bar */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50/80 p-5 rounded-2xl border border-slate-200">
-            <button
-              type="button"
-              onClick={() => {
-                navigateToStep(2);
-                setBannerError(null);
-              }}
-              className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring press-feedback w-full sm:w-auto"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span>{language === 'taglish' ? 'Baguhin ang Datos' : 'Edit Details'}</span>
-            </button>
+            {editDetailsButton}
 
             <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
               <button
@@ -1415,34 +1418,7 @@ export function TriageStep3Roadmap({
               </button>
             </div>
           </div>
-          <div className="grid min-w-0 gap-4 lg:grid-cols-2">
-            {medicalCase.category === 'burial_funeral' && <CrossPillarBridgeCard pillar="worker"
-              title={language === 'taglish' ? 'Tulong sa Libing (SSS / GSIS / ECC Funeral Aid)' : 'Funeral assistance (SSS / GSIS / ECC)'}
-              description={language === 'taglish' ? 'Suriin ang posibleng funeral claim ng miyembro o pensioner. Ang ECC benefit ay para lamang sa compensable na work-related death; ahensya ang magpapatunay ng claim.' : 'Review possible funeral claims for a member or pensioner. ECC funeral assistance requires a compensable work-related death; agencies confirm each claim.'}
-              benefit={language === 'taglish' ? 'SSS: ₱20k-₱60k kung may 36+ hulog; hiwalay na EC: ₱30k kung compensable' : 'SSS: ₱20k-₱60k with 36+ contributions; separate EC: ₱30k if compensable'}
-              href="/manggagawa?scenario=funeral&bridge=1" context={sharedFamilyContext} language={language} />}
-            {isMedicalSicknessCase && <CrossPillarBridgeCard pillar="worker"
-              title={language === 'taglish' ? 'SSS Sickness Benefit at ECC Medical Reimbursement' : 'SSS sickness benefit and EC medical reimbursement'}
-              description={language === 'taglish' ? 'Kung hindi makapagtrabaho dahil sa pagkakasakit o injury, maaaring magtanong tungkol sa SSS sickness claim. Ang EC reimbursement ay para sa kwalipikadong work-related na kaso at aprubadong gastos.' : 'If illness or injury prevents work, ask about an SSS sickness claim. EC medical reimbursement applies to qualifying work-related cases and approved expenses.'}
-              benefit={language === 'taglish' ? 'Hanggang 120 araw sa isang taon sa SSS; may qualifying rules' : 'Up to 120 days per calendar year under SSS rules'}
-              href="/manggagawa?scenario=sickness&bridge=1" context={sharedFamilyContext} language={language} />}
-            {patient.isOFWOrDependent && <CrossPillarBridgeCard pillar="worker"
-              title={language === 'taglish' ? 'OWWA Welfare Assistance Program (WAP)' : 'OWWA Welfare Assistance Program (WAP)'}
-              description={language === 'taglish' ? 'Magtanong sa OWWA Regional Welfare Office tungkol sa kasalukuyang tulong para sa kwalipikadong OFW member o dependent.' : 'Ask the OWWA Regional Welfare Office about current support for a qualified OFW member or dependent.'}
-              benefit={language === 'taglish' ? 'Assessment, membership, at kasalukuyang patakaran ng OWWA ang susundin' : 'OWWA assessment, membership, and current rules apply'}
-              href="/manggagawa?scenario=sickness&bridge=1" context={sharedFamilyContext} language={language} />}
-            {showEducationBridge && <CrossPillarBridgeCard pillar="education"
-              title={medicalCase.category === 'burial_funeral'
-                ? (language === 'taglish' ? 'Tulong sa Pag-aaral para sa mga Anak ng Pamilyang Nagluluksa' : 'Education support for children in a bereaved family')
-                : (language === 'taglish' ? 'Scholarship at Tuition Support para sa Pamilya' : 'Scholarships and tuition support for your family')}
-              description={medicalCase.category === 'burial_funeral'
-                ? (language === 'taglish' ? 'Kung aktibong OWWA member ang pumanaw, itanong ang ELAP para sa kwalipikadong dependent. Maaari ring magtanong sa DSWD tungkol sa educational assistance.' : 'If the deceased was an active OWWA member, ask about ELAP for qualified dependents. DSWD educational assistance may also be worth asking about.')
-                : (language === 'taglish' ? 'Suriin ang CHED TES, TDP, at Free Higher Education. May eligibility, school, funding, at slot requirements.' : 'Review CHED TES, TDP, and Free Higher Education. Eligibility, school, funding, and slot rules apply.')}
-              benefit={medicalCase.category === 'burial_funeral'
-                ? (language === 'taglish' ? 'OWWA ELAP: hanggang ₱10k bawat school year para sa qualified college dependent' : 'OWWA ELAP: up to ₱10k per school year for a qualified college dependent')
-                : (language === 'taglish' ? 'Posibleng tuition support o scholarship; ahensya at paaralan ang magkukumpirma' : 'Possible tuition support or scholarship; agencies and schools confirm eligibility')}
-              href="/edukasyon?bridge=1" context={sharedFamilyContext} language={language} />}
-          </div>
+          {bridgeCards}
           <details className="rounded-2xl border border-[#E2DFD6] bg-white">
             <summary className="min-h-[44px] cursor-pointer p-4 font-semibold text-slate-900 focus-ring">{t.medicalToolsOptional}</summary>
             <div className="space-y-4 border-t border-[#E2DFD6] p-4">

@@ -4,18 +4,20 @@ import { Printer, Download, Share2, CheckCircle2 } from 'lucide-react';
 import { CivicViewHeader } from '@/components/shared/CivicViewHeader';
 import { civicCard, civicLabel, civicInput, civicPrimary, civicSecondary, civicPaperMat, civicPaper } from '@/components/shared/civicStyles';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { canUseWorksheet, sharePdfOrText, useWorksheetPrivacy, worksheetPrivacyNotice } from '@/components/shared/useWorksheetPrivacy';
 import { LocationHierarchyFields } from '@/components/shared/LocationHierarchyFields';
 import { EducationSchoolAutocomplete } from './EducationSchoolAutocomplete';
 import type { StudentEducationProfile } from '@/types/education';
 import type { Language } from '@/lib/i18n';
 import type { StoredDocument } from '@/types/assistance';
 import { evaluateEducationAssistance } from '@/lib/educationEngine';
-import { generateEducationPacketPdf } from '@/lib/pdfGenerator';
+import { generateEducationPacketPdf, savePdfDocument, type EducationWorksheetSelection } from '@/lib/pdfGenerator';
+import { getFirstTimeJobseekerWorksheetContent } from '@/lib/educationJobseekerGuide';
 import { DocumentVault } from '@/components/DocumentVault';
 import { getAttachableDocuments, getChecklistDocumentStatus } from '@/lib/documentVault';
 import { calculateStipendSummary, evaluateRetentionStatus, formatGradeDisplay, type AcademicTermRecord } from '@/lib/gwaTracker';
-import { isWipingInProgress, loadGWATracker } from '@/lib/storage';
+import { getWipeGeneration, loadGWATracker } from '@/lib/storage';
 
 type LocatedEducationProfile = StudentEducationProfile & { province?: string; barangay?: string };
 interface Props {
@@ -24,6 +26,8 @@ interface Props {
   language?: Language;
   documents: StoredDocument[];
   onUpdateDocuments: (documents: StoredDocument[]) => void;
+  initialWorksheet?: EducationWorksheetSelection;
+  focusOnMount?: boolean;
 }
 const control = civicInput;
 const money = (amount: number) => `PHP ${amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -36,12 +40,97 @@ const recipientPresets = [
   'Tanggapan ng Kinatawan / District Representative',
 ];
 
-export function EducationPrintView({ profile, onChange, language = 'taglish', documents, onUpdateDocuments }: Props) {
+const jobseekerPrintCopy = {
+  taglish: {
+    scholarship: 'Scholarship Packet',
+    jobseeker: 'RA 11261 Worksheet para sa Unang Trabaho',
+    print: 'I-print ang worksheet',
+    download: 'I-download ang PDF',
+    busy: 'Ginagawa ang PDF...',
+    share: 'Ibahagi ang PDF',
+    preview: 'Preview: A4 worksheet, matipid sa tinta',
+    summary: 'Worksheet sa paghahanda ng Barangay Certification at Oath of Undertaking sa ilalim ng RA 11261. Kumpirmahin ang requirements sa barangay o ahensya.',
+    downloaded: 'Na-download ang RA 11261 worksheet.',
+    shared: 'Naibahagi ang worksheet.',
+    copied: 'Nakopya ang buod para maibahagi.',
+    unavailable: 'Gamitin ang Download PDF kung hindi maibahagi rito.',
+    failed: 'Hindi nagawa ang PDF. Maaari pa ring i-print ang worksheet.',
+  },
+  cebuano: {
+    scholarship: 'Pakete sa Scholarship',
+    jobseeker: 'RA 11261 Worksheet para sa Unang Trabaho',
+    print: 'I-print ang worksheet',
+    download: 'I-download ang PDF',
+    busy: 'Gihimo ang PDF...',
+    share: 'Ipaambit ang PDF',
+    preview: 'Preview: A4 worksheet nga tipid sa tinta',
+    summary: 'Worksheet sa pagpangandam sa Barangay Certification ug Oath of Undertaking ubos sa RA 11261. Kumpirmaha ang mga kinahanglanon sa barangay o ahensya.',
+    downloaded: 'Na-download ang RA 11261 worksheet.',
+    shared: 'Napaambit ang worksheet.',
+    copied: 'Nakopya ang summary aron mapaambit.',
+    unavailable: 'Gamita ang Download PDF kung dili kini mapaambit dinhi.',
+    failed: 'Wala mahimo ang PDF. Mahimo gihapon i-print ang worksheet.',
+  },
+  ilocano: {
+    scholarship: 'Pakete ti Scholarship',
+    jobseeker: 'RA 11261 Worksheet para iti Umuna a Trabaho',
+    print: 'I-print ti worksheet',
+    download: 'I-download ti PDF',
+    busy: 'Maar-aramid ti PDF...',
+    share: 'Ibingay ti PDF',
+    preview: 'Preview: A4 worksheet a makurtian iti tinta',
+    summary: 'Worksheet a pagisagana iti Barangay Certification ken Oath of Undertaking iti babaen ti RA 11261. Pasingkedan dagiti kasapulan iti barangay wenno ahensia.',
+    downloaded: 'Na-download ti RA 11261 worksheet.',
+    shared: 'Naibingay ti worksheet.',
+    copied: 'Nakopia ti pakabuklan para iti panangibingay.',
+    unavailable: 'Usaren ti Download PDF no saan a maibingay ditoy.',
+    failed: 'Saan a naaramid ti PDF. Mabalin pay laeng nga i-print ti worksheet.',
+  },
+  en: {
+    scholarship: 'Scholarship Packet',
+    jobseeker: 'RA 11261 First-Time Jobseeker Worksheet',
+    print: 'Print worksheet',
+    download: 'Download PDF',
+    busy: 'Generating PDF...',
+    share: 'Share PDF',
+    preview: 'Preview: A4 worksheet, low-ink print',
+    summary: 'Preparation worksheet for the RA 11261 Barangay Certification and Oath of Undertaking. Confirm requirements with the barangay or agency.',
+    downloaded: 'RA 11261 worksheet downloaded.',
+    shared: 'Worksheet shared.',
+    copied: 'Summary copied for sharing.',
+    unavailable: 'Use Download PDF if sharing is unavailable here.',
+    failed: 'PDF generation failed. You can still print the worksheet.',
+  },
+};
+
+export function EducationPrintView({
+  profile,
+  onChange,
+  language = 'taglish',
+  documents,
+  onUpdateDocuments,
+  initialWorksheet = 'scholarship_packet',
+  focusOnMount = false,
+}: Props) {
+  const [selection, setSelection] = useState<EducationWorksheetSelection>(initialWorksheet);
+  const isJobseeker = selection === 'first_time_jobseeker';
+  const jobseekerCopy = jobseekerPrintCopy[language];
+  const worksheet = isJobseeker ? getFirstTimeJobseekerWorksheetContent(profile, language) : null;
   const [recipient, setRecipient] = useState('CHED / UniFAST Scholarship Coordinator');
   const [busy, setBusy] = useState(false);
   const [includeVaultAttachments, setIncludeVaultAttachments] = useState(false);
   const [error, setError] = useState('');
   const [successToast, setSuccessToast] = useState('');
+  const clearFeedback = useCallback(() => {
+    setSuccessToast('');
+    setError('');
+  }, []);
+  const { suppressed: wipeSuppressed, previewRef } = useWorksheetPrivacy({ onSuppress: clearFeedback });
+  const headingContainerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focusOnMount) headingContainerRef.current?.focus();
+  }, [focusOnMount]);
+  const exportDisabled = busy || (isJobseeker && wipeSuppressed);
   const [gwaRecords, setGwaRecords] = useState<AcademicTermRecord[]>([]);
   const result = evaluateEducationAssistance(profile);
   const tl = language === 'taglish';
@@ -81,63 +170,91 @@ export function EducationPrintView({ profile, onChange, language = 'taglish', do
     window.setTimeout(() => setSuccessToast(''), 4000);
   }
 
-  const shareSummary = tl
+  const scholarshipSummary = tl
     ? 'Educational assistance preparation packet: tuition summary, documentary checklist, at mga program reference. Kumpirmahin ang requirements sa paaralan o ahensya.'
     : 'Education assistance preparation packet with a tuition summary, documentary checklist, and program references. Confirm requirements with the school or agency.';
 
-  async function downloadPdf() {
-    if (busy) return;
-    setBusy(true); setError(''); setSuccessToast('');
-    try {
-      const pdf = await generateEducationPacketPdf(profile, recipient, documents, includeVaultAttachments);
-      pdf.save('TulongPH-Education-Packet.pdf');
-      showToast(tl ? 'Na-download ang education packet PDF.' : 'Education packet PDF downloaded.');
-    } catch { setError(tl ? 'Hindi nagawa ang PDF. Maaari pa ring gamitin ang I-print.' : 'PDF generation failed. You can still use Print.'); }
-    finally { setBusy(false); }
+  function printWorksheet() {
+    const generation = getWipeGeneration();
+    if ((isJobseeker && exportDisabled) || !canUseWorksheet(generation)) return;
+    window.print();
   }
 
-  async function handleShare() {
-    if (busy) return;
-    setBusy(true); setError(''); setSuccessToast('');
+  async function exportPdf(action: 'download' | 'share') {
+    const generation = getWipeGeneration();
+    const isCurrent = () => !exportDisabled && canUseWorksheet(generation);
+    if (!isCurrent()) return;
+    // The shared PDF body contains worksheet fields. The filename, title and text are generic.
+    const share = isJobseeker
+      ? { fileName: 'TulongPH-FirstTimeJobseeker-RA11261.pdf', title: 'TulongPH RA 11261 First-Time Jobseeker Worksheet', text: jobseekerCopy.summary }
+      : { fileName: 'TulongPH-Education-Packet.pdf', title: 'TulongPH Education Assistance Packet', text: scholarshipSummary };
+    setBusy(true);
+    clearFeedback();
     try {
-      const pdf = await generateEducationPacketPdf(profile, recipient, documents, includeVaultAttachments);
-      const pdfBlob = pdf.output('blob');
-      const file = typeof File === 'undefined' ? null : new File([pdfBlob], 'TulongPH-Education-Packet.pdf', { type: 'application/pdf' });
-      if (navigator.share) {
-        let canShareFile = false;
-        try { canShareFile = Boolean(file && navigator.canShare?.({ files: [file] })); } catch { canShareFile = false; }
-        if (file && canShareFile) {
-          try {
-            await navigator.share({ files: [file], title: 'TulongPH Education Assistance Packet', text: shareSummary });
-            showToast(tl ? 'Naibahagi ang education packet.' : 'Education packet shared.');
-            return;
-          } catch (error) {
-            if (error instanceof Error && error.name === 'AbortError') return;
-            /* Try text sharing or clipboard next. */
-          }
+      const pdf = await generateEducationPacketPdf(profile, recipient, documents, !isJobseeker && includeVaultAttachments, selection, language);
+      if (!isCurrent()) return;
+      if (action === 'download') {
+        if (savePdfDocument(pdf, share.fileName, generation) && isCurrent()) {
+          showToast(isJobseeker ? jobseekerCopy.downloaded : tl ? 'Na-download ang education packet PDF.' : 'Education packet PDF downloaded.');
         }
-        try {
-          await navigator.share({ title: 'TulongPH Education Assistance Packet', text: shareSummary });
-          showToast(tl ? 'Naibahagi ang buod.' : 'Summary shared.');
-          return;
-        } catch (error) {
-          if (error instanceof Error && error.name === 'AbortError') return;
-          /* Try the clipboard next. */
-        }
+        return;
       }
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareSummary);
-        showToast(tl ? 'Nakopya ang buod para maibahagi.' : 'Summary copied for sharing.');
+      const outcome = await sharePdfOrText(pdf, share, generation);
+      if (!isCurrent() || outcome === 'interrupted') return;
+      if (outcome === 'unavailable') {
+        setError(isJobseeker ? jobseekerCopy.unavailable : tl
+          ? 'Hindi available ang pagbabahagi o pagkopya. Gamitin ang Download PDF.'
+          : 'Sharing and clipboard are unavailable. Use Download PDF.');
+      } else if (isJobseeker) {
+        showToast(outcome === 'clipboard' ? jobseekerCopy.copied : jobseekerCopy.shared);
       } else {
-        setError(tl ? 'Hindi available ang pagbabahagi o pagkopya. Gamitin ang Download PDF.' : 'Sharing and clipboard are unavailable. Use Download PDF.');
+        const messages = {
+          file: tl ? 'Naibahagi ang education packet.' : 'Education packet shared.',
+          text: tl ? 'Naibahagi ang buod.' : 'Summary shared.',
+          clipboard: tl ? 'Nakopya ang buod para maibahagi.' : 'Summary copied for sharing.',
+        };
+        showToast(messages[outcome]);
       }
     } catch {
-      setError(tl ? 'Hindi naibahagi ang packet. Maaari mo itong i-download.' : 'Could not share the packet. You can download it instead.');
-    } finally { setBusy(false); }
+      if (!isCurrent()) return;
+      setError(isJobseeker ? jobseekerCopy.failed : action === 'download'
+        ? tl ? 'Hindi nagawa ang PDF. Maaari pa ring gamitin ang I-print.' : 'PDF generation failed. You can still use Print.'
+        : tl ? 'Hindi naibahagi ang packet. Maaari mo itong i-download.' : 'Could not share the packet. You can download it instead.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <section className="space-y-6">
-    <div className="education-print-tools space-y-4"><CivicViewHeader icon={Printer} badge={tl ? 'Print-ready na preparation worksheet' : 'Print-ready preparation worksheet'} title="Printable scholarship packet" description={tl ? 'Draft na liham at checklist, hindi official application. Optional ang pangalan; maaari mo ring sulatan ang papel pagkatapos mag-print.' : 'Draft letter and checklist, not an official application. Your name is optional; you can complete the paper after printing.'} actions={<><button type="button" onClick={() => { if (isWipingInProgress()) return; window.print(); }} className={civicPrimary}><Printer aria-hidden="true" className="h-4 w-4" />{tl ? 'I-print ang packet' : 'Print packet'}</button><button type="button" onClick={downloadPdf} disabled={busy} className={civicSecondary}><Download aria-hidden="true" className="h-4 w-4" />{busy ? (tl ? 'Ginagawa ang PDF...' : 'Generating PDF...') : (tl ? 'I-download ang PDF (English)' : 'Download PDF (English)')}</button><button type="button" onClick={handleShare} disabled={busy} className={civicSecondary}><Share2 aria-hidden="true" className="h-4 w-4" />{tl ? 'Ibahagi' : 'Share'}</button></>} />
+    <div className="education-print-tools space-y-4">
+      <div ref={headingContainerRef} tabIndex={-1} className="scroll-mt-28 focus-ring">
+        <CivicViewHeader
+          icon={Printer}
+          badge={tl ? 'Print-ready na preparation worksheet' : 'Print-ready preparation worksheet'}
+          title={worksheet?.title ?? 'Printable scholarship packet'}
+          description={worksheet?.disclaimer ?? (tl ? 'Draft na liham at checklist, hindi official application. Optional ang pangalan; maaari mo ring sulatan ang papel pagkatapos mag-print.' : 'Draft letter and checklist, not an official application. Your name is optional; you can complete the paper after printing.')}
+          actions={<>
+            <button type="button" onClick={printWorksheet} disabled={isJobseeker && exportDisabled} className={civicPrimary}><Printer aria-hidden="true" className="h-4 w-4" />{isJobseeker ? jobseekerCopy.print : tl ? 'I-print ang packet' : 'Print packet'}</button>
+            <button type="button" onClick={() => exportPdf('download')} disabled={exportDisabled} className={civicSecondary}><Download aria-hidden="true" className="h-4 w-4" />{isJobseeker ? busy ? jobseekerCopy.busy : jobseekerCopy.download : busy ? (tl ? 'Ginagawa ang PDF...' : 'Generating PDF...') : (tl ? 'I-download ang PDF (English)' : 'Download PDF (English)')}</button>
+            <button type="button" onClick={() => exportPdf('share')} disabled={exportDisabled} className={civicSecondary}><Share2 aria-hidden="true" className="h-4 w-4" />{isJobseeker ? jobseekerCopy.share : tl ? 'Ibahagi' : 'Share'}</button>
+          </>}
+        />
+      </div>
+      <div className="flex flex-wrap gap-2 print:hidden">
+        {(['scholarship_packet', 'first_time_jobseeker'] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={selection === option}
+            disabled={busy}
+            onClick={() => { setSelection(option); clearFeedback(); }}
+            className={`min-h-[44px] rounded-xl px-4 py-2 text-sm font-semibold focus-ring ${selection === option ? 'bg-blue-900 text-white' : 'border border-slate-200 bg-white text-slate-800'}`}
+          >
+            {option === 'first_time_jobseeker' ? jobseekerCopy.jobseeker : jobseekerCopy.scholarship}
+          </button>
+        ))}
+      </div>
+      {!isJobseeker && <>
       <form autoComplete="off" onSubmit={(event) => event.preventDefault()} className={`${civicCard} grid gap-4 sm:grid-cols-2`}>
         <div><label htmlFor="edu-print-name" className={civicLabel}>{tl ? 'Pangalan ng estudyante (optional)' : 'Student name (optional)'}</label><input autoComplete="off" id="edu-print-name" maxLength={150} className={control} value={profile.fullName} onChange={(event) => onChange({ ...profile, fullName: event.target.value })} /></div>
         <EducationSchoolAutocomplete id="edu-print-school" profile={profile} onChange={onChange} language={language} />
@@ -157,9 +274,41 @@ export function EducationPrintView({ profile, onChange, language = 'taglish', do
           onChange={(event) => setIncludeVaultAttachments(event.target.checked)} className="mt-1 h-5 w-5 shrink-0 accent-blue-900" />
         <span>{tl ? `Isama ang ${attachableDocumentCount} compliant na vault image sa PDF packet` : `Append ${attachableDocumentCount} compliant vault image(s) to the PDF packet`}</span>
       </label>
-      <p className="text-xs text-slate-600">{tl ? 'Native print: buong Filipino at mga pangalan. PDF: English, PHP currency at transliterated names para sa built-in font.' : 'Native print preserves full Filipino text and names. PDF uses English, PHP currency and transliterated names for its built-in font.'}</p>{successToast && <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900"><CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />{successToast}</p>}{error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+      <p className="text-xs text-slate-600">{tl ? 'Native print: buong Filipino at mga pangalan. PDF: English, PHP currency at transliterated names para sa built-in font.' : 'Native print preserves full Filipino text and names. PDF uses English, PHP currency and transliterated names for its built-in font.'}</p>
+      </>}
+      {successToast && <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900"><CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />{successToast}</p>}{error && <p role="alert" className="text-sm text-red-800">{error}</p>}
     </div>
-    <div className={civicPaperMat}><p className="mb-4 text-xs font-semibold text-slate-600 print:hidden">{tl ? 'Preview: A4 worksheet, matipid sa tinta' : 'Preview: A4 worksheet, low-ink print'}</p><div className={`education-print-packet ${civicPaper} space-y-8`}>
+    <div className={civicPaperMat}>
+    <p className="mb-4 text-xs font-semibold text-slate-600 print:hidden">{isJobseeker ? jobseekerCopy.preview : tl ? 'Preview: A4 worksheet, matipid sa tinta' : 'Preview: A4 worksheet, low-ink print'}</p>
+    {worksheet ? wipeSuppressed ? (
+      <p role="status" className="p-4 text-sm text-slate-700">{worksheetPrivacyNotice[language]}</p>
+    ) : (
+      <article ref={previewRef} className={`education-print-packet ${civicPaper} space-y-4 break-words text-sm leading-relaxed text-slate-900`}>
+        <header className="space-y-1 border-b border-slate-500 pb-3">
+          <p className="text-xs font-semibold">TulongPH</p>
+          <h2 className="text-lg font-bold">{worksheet.title}</h2>
+          <p className="text-xs">{worksheet.citations}</p>
+        </header>
+        <p>{worksheet.overview}</p>
+        <p>{worksheet.certification}</p>
+        <p>{worksheet.original}</p>
+        <dl className="space-y-2 whitespace-pre-wrap break-words">
+          {worksheet.fields.map(({ label, value }) => (
+            <div key={label} className="border-b border-slate-300 pb-1">
+              <dt className="font-semibold">{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p>{worksheet.oath}</p>
+        <ul className="space-y-2">{worksheet.declarations.map((item) => <li key={item}>{item}</li>)}</ul>
+        <h3 className="font-bold">{worksheet.coveredHeading}</h3>
+        <ul className="space-y-2">{worksheet.checklist.map((item) => <li key={item}>[ ] {item}</li>)}</ul>
+        <p>{worksheet.excluded}</p>
+        <p className="text-xs">{worksheet.disclaimer}</p>
+      </article>
+    ) : (
+    <div className={`education-print-packet ${civicPaper} space-y-8`}>
       <article className="space-y-4 text-sm leading-relaxed text-slate-900"><header className="space-y-1 border-b border-slate-400 pb-3 text-center"><p className="text-xs font-semibold uppercase">Republika ng Pilipinas</p><p className="text-sm font-bold uppercase">Komisyon sa Lalong Mataas na Edukasyon / DSWD</p><h2 className="text-lg font-bold">Unified Educational Assistance &amp; Scholarship Worksheet</h2><p className="text-xs">Under RA 10931 &amp; CHED/DSWD Guidelines</p></header><p>Petsa: ____________________ <span className="float-right">Control No.: EDU-________________</span></p><h3 className="text-base font-bold">Formal Request Letter</h3><p>Para sa: {recipient}</p><p>Magandang araw po,</p><p>Ako po si <strong>{profile.fullName || '____________________'}</strong>, nag-aaral sa <strong>{profile.schoolName || '____________________'}</strong> at kumukuha ng <strong>{profile.degreeProgram || '____________________'}</strong> sa {[profile.barangay, profile.cityMunicipality, profile.province].filter(Boolean).join(', ') || '____________________'}. Magalang po akong humihiling ng assessment para sa educational assistance o scholarship. Pakigabayan po ako tungkol sa kasalukuyang application call, kwalipikasyon, pondo at mga dokumento.</p>
         <h3 className="text-base font-bold">Part I: Student and School Information</h3><dl className="grid grid-cols-1 gap-2 sm:grid-cols-2"><div><dt className="font-semibold">Degree program</dt><dd>{profile.degreeProgram || '____________________'}</dd></div><div><dt className="font-semibold">School type</dt><dd>{profile.schoolType === 'suc_luc' ? 'SUC / LUC' : profile.schoolType}</dd></div><div><dt className="font-semibold">Location tier</dt><dd>{profile.location}</dd></div><div><dt className="font-semibold">Province</dt><dd>{profile.province || '____________________'}</dd></div><div><dt className="font-semibold">City / municipality</dt><dd>{profile.cityMunicipality || '____________________'}</dd></div><div><dt className="font-semibold">Barangay</dt><dd>{profile.barangay || '____________________'}</dd></div></dl>
         <h3 className="text-base font-bold">Part II: Tuition and Financial Summary</h3><dl aria-live="polite" className="space-y-2 tabular-nums"><div className="flex flex-wrap justify-between gap-2 border-b border-slate-300 py-1"><dt>Covered annual tuition and fees</dt><dd>{money(profile.annualTuitionAndFees)}</dd></div><div className="flex flex-wrap justify-between gap-2 border-b border-slate-300 py-1"><dt>Possible direct fee relief</dt><dd>{money(result.directTuitionRelief)}</dd></div><div className="flex flex-wrap justify-between gap-2 border-b border-slate-300 py-1"><dt>Remaining covered tuition balance</dt><dd>{money(result.netRemainingTuitionBalance)}</dd></div></dl>
@@ -200,6 +349,7 @@ export function EducationPrintView({ profile, onChange, language = 'taglish', do
       })}</ul>{result.documentaryChecklist.length === 0 && <p>Piliin muna ang iyong pathway sa gabay; dalhin ang school registration at valid ID para sa initial inquiry.</p>}<p>Kung kailangan ng Barangay Certificate of Indigency o social case study, magtanong sa barangay o CSWDO/MSWDO. Ang desk ang magpapasya kung kailangan ito.</p></article>
       <article className="education-print-section space-y-4 text-sm"><h2 className="text-xl font-bold">Statutory quick reference</h2>{programs.map((program) => <div key={program.id} className="break-inside-avoid space-y-1 border-t border-slate-300 pt-3"><h3 className="font-bold">{program.name}</h3><p>{program.statutoryBasis}</p><p className="tabular-nums">{program.benefits}</p><p>{program.stackingRule}</p><p className="break-all text-xs">{program.sourceUrl}</p>{program.additionalSources?.map((source) => <p key={source.url} className="break-all text-xs">{source.title}: {source.url}</p>)}</div>)}<p>Huwag magbayad sa fixer. Pagkatapos gamitin ang shared computer, pindutin ang Burahin ang Data.</p></article>
     </div>
+    )}
     </div>
     <style>{`@media print { @page { size: A4; margin: 15mm; } .education-page > header, .education-print-tools, .education-page footer { display: none !important; } .education-page > main { padding: 0 !important; max-width: none !important; } .education-print-packet { border: 0 !important; border-radius: 0 !important; padding: 0 !important; background: white !important; box-shadow: none !important; } .education-print-packet > article + article { break-before: page; } .education-print-section { break-inside: avoid; } .education-print-packet * { color: #111 !important; } }`}</style>
   </section>;

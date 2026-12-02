@@ -213,6 +213,12 @@ export function packetAscii(value: unknown): string {
     .replace(/[^\x20-\x7E]/g, '');
 }
 
+export function packetFieldValue(raw: unknown): string {
+  const blank = '________________________';
+  if (!String(raw ?? '').trim()) return blank;
+  return packetAscii(raw).trim() || `${blank} (see printed Unicode / handwritten name)`;
+}
+
 export function packetMoney(value: number): string {
   const amount = Number.isFinite(value) ? Math.max(0, value) : 0;
   return `PHP ${amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

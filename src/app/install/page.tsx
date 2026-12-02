@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
   Download,
+  FileDown,
   Languages,
+  QrCode,
   Share2,
   ShieldCheck,
   Smartphone,
@@ -16,8 +18,58 @@ import { subscribeToInstallPrompt, takeInstallPrompt } from '@/components/shared
 import type { BeforeInstallPromptEvent } from '@/components/shared/ServiceWorkerRegistration';
 import { getNextLanguage, isLanguage, supportedLanguages } from '@/lib/i18n';
 import type { Language } from '@/lib/i18n';
+import { encodeQrVersion3M } from '@/lib/qrCode';
+import { downloadQrPosterPdf, QR_POSTER_URL } from '@/lib/pdf/qrPosterPdfBuilder';
+import { isWipeFailedFrozen, isWipingInProgress } from '@/lib/storage';
 
-const INSTALL_URL = 'https://tulongph.vercel.app';
+const INSTALL_URL = QR_POSTER_URL;
+
+const posterUiCopy: Record<Language, {
+  title: string;
+  body: string;
+  svgAriaLabel: string;
+  downloadLabel: string;
+  wipeError: string;
+  genericError: string;
+  footerNote: string;
+}> = {
+  taglish: {
+    title: 'I-download ang A4 QR Poster (Para sa Barangay, Ospital, o Pisonet)',
+    body: 'Isang pahinang low-ink black-and-white A4 PDF poster na puwedeng i-print offline at idikit sa pisonet, barangay hall, SK desk, o malapit sa hospital billing window.',
+    svgAriaLabel: `QR code papunta sa ${QR_POSTER_URL}`,
+    downloadLabel: 'I-download ang A4 QR Poster (PDF)',
+    wipeError: 'Nakahinto ang pag-download habang may nagaganap o hindi kumpletong privacy wipe.',
+    genericError: 'Hindi nabuo ang A4 QR Poster PDF. Subukan muli.',
+    footerNote: 'Libre. Walang Login. Gumagana Offline. Walang Fixer.',
+  },
+  cebuano: {
+    title: 'I-download ang A4 QR Poster (Para sa Barangay, Ospital, o Pisonet)',
+    body: 'Usa ka panid nga low-ink black-and-white A4 PDF poster nga mahimong i-print offline ug ipapilit sa pisonet, barangay hall, SK desk, o duol sa hospital billing window.',
+    svgAriaLabel: `QR code padulong sa ${QR_POSTER_URL}`,
+    downloadLabel: 'I-download ang A4 QR Poster (PDF)',
+    wipeError: 'Gipugngan ang pag-download samtang naay nagpadayon o wala mahuman nga privacy wipe.',
+    genericError: 'Wala mahimo ang A4 QR Poster PDF. Sulayi pag-usab.',
+    footerNote: 'Libre. Walay Login. Mogana Offline. Walay Fixer.',
+  },
+  ilocano: {
+    title: 'I-download ti A4 QR Poster (Para iti Barangay, Ospital, wenno Pisonet)',
+    body: 'Maysa a panid a low-ink black-and-white A4 PDF poster a mabalin nga i-print offline ken ipigket iti pisonet, barangay hall, SK desk, wenno asideg iti hospital billing window.',
+    svgAriaLabel: `QR code a mapan iti ${QR_POSTER_URL}`,
+    downloadLabel: 'I-download ti A4 QR Poster (PDF)',
+    wipeError: 'Naisardeng ti panag-download bayat nga adda agdama wenno saan a nalpas a privacy wipe.',
+    genericError: 'Saan a nabukel ti A4 QR Poster PDF. Padasem manen.',
+    footerNote: 'Libre. Awan Login. Agandar Offline. Awan Fixer.',
+  },
+  en: {
+    title: 'Download Printable A4 QR Poster (Barangay, Hospital, or Pisonet)',
+    body: 'Single-page, low-ink monochrome A4 PDF poster generated completely offline for posting at pisonets, barangay halls, SK desks, and public hospital corridors.',
+    svgAriaLabel: `QR code linking to ${QR_POSTER_URL}`,
+    downloadLabel: 'Download A4 QR Poster (PDF)',
+    wipeError: 'Poster download is disabled while a privacy wipe is active or incomplete.',
+    genericError: 'Could not generate the A4 QR Poster PDF. Please try again.',
+    footerNote: 'Free. No Login. Works Offline. No Fixers.',
+  },
+};
 
 type InstallPlatform = 'all' | 'android' | 'ios';
 
@@ -300,6 +352,22 @@ export default function InstallPage() {
   const languageInfo = supportedLanguages.find(({ id }) => id === language) ?? supportedLanguages[0];
   const nextLanguageInfo = supportedLanguages.find(({ id }) => id === getNextLanguage(language)) ?? supportedLanguages[0];
   const text = copy[language];
+  const posterCopy = posterUiCopy[language] ?? posterUiCopy.taglish;
+  const [posterError, setPosterError] = useState('');
+  const qrMatrix = useMemo(() => encodeQrVersion3M(INSTALL_URL), []);
+
+  function handleDownloadPoster() {
+    setPosterError('');
+    if (isWipingInProgress() || isWipeFailedFrozen()) {
+      setPosterError(posterCopy.wipeError);
+      return;
+    }
+    try {
+      downloadQrPosterPdf(language);
+    } catch {
+      setPosterError(posterCopy.genericError);
+    }
+  }
 
   const changeLanguage = () => {
     const nextLanguage = getNextLanguage(language);
@@ -489,6 +557,50 @@ export default function InstallPage() {
               </ol>
             </section>
           )}
+        </div>
+      </section>
+
+      <section aria-labelledby="qr-poster-kit-title" className="rounded-2xl border border-[#E2DFD6] bg-white p-5 shadow-xs sm:p-6">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+          <div className="shrink-0 self-center sm:self-start rounded-xl border border-[#E2DFD6] bg-white p-2 shadow-2xs">
+            <svg
+              role="img"
+              aria-label={posterCopy.svgAriaLabel}
+              viewBox="0 0 37 37"
+              className="h-36 w-36 sm:h-40 sm:w-40"
+              shapeRendering="crispEdges"
+            >
+              <rect x="0" y="0" width="37" height="37" fill="#FFFFFF" />
+              {qrMatrix.modules.map((row, rIdx) =>
+                row.map((dark, cIdx) =>
+                  dark ? <rect key={`${rIdx}-${cIdx}`} x={cIdx + 4} y={rIdx + 4} width="1" height="1" fill="#0F172A" /> : null
+                )
+              )}
+            </svg>
+          </div>
+          <div className="min-w-0 flex-1 space-y-3">
+            <h2 id="qr-poster-kit-title" className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-blue-900 shrink-0" aria-hidden="true" />
+              <span>{posterCopy.title}</span>
+            </h2>
+            <p className="text-sm leading-relaxed text-slate-700">{posterCopy.body}</p>
+            <p className="text-xs font-semibold text-slate-600">{posterCopy.footerNote} · {INSTALL_URL}</p>
+            <div>
+              <button
+                type="button"
+                onClick={handleDownloadPoster}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-900 px-5 py-2.5 text-sm font-bold text-white shadow-xs transition-colors hover:bg-blue-800 focus-ring cursor-pointer"
+              >
+                <FileDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>{posterCopy.downloadLabel}</span>
+              </button>
+            </div>
+            {posterError && (
+              <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
+                {posterError}
+              </p>
+            )}
+          </div>
         </div>
       </section>
 

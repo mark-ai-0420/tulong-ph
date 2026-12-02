@@ -8,6 +8,7 @@ import { calculateAidStacking, TriageResult } from '@/lib/triageEngine';
 import { Language, translations } from '@/lib/i18n';
 
 import { saveApplications, loadApplications } from '@/lib/storage';
+import { loadRouteStep, saveRouteStep, type PillarWizardStep } from '@/lib/routeMemory';
 
 import { DetailedBillBreakdown } from '@/lib/billingCalculator';
 
@@ -15,6 +16,7 @@ import { TriageStep1Patient, RELATIONSHIP_OPTIONS } from './triage/TriageStep1Pa
 import { TriageStep2Hospital } from './triage/TriageStep2Hospital';
 import { TriageStep3Roadmap } from './triage/TriageStep3Roadmap';
 import { TriageAssistantModals } from './triage/TriageAssistantModals';
+import type { MedicalPrintableForm } from './PrintFormsView';
 
 interface TriageWizardProps {
   patient: PatientProfile;
@@ -27,7 +29,34 @@ interface TriageWizardProps {
   onUpdateRepresentative: (r: RepresentativeProfile) => void;
   onUpdateMedicalCase: (c: MedicalCase) => void;
   onNavigateToTab: (tab: string) => void;
+  onOpenPrintForm?: (form?: MedicalPrintableForm) => void;
+  hydrated?: boolean;
+  stepOverride?: PillarWizardStep;
+  onClearBridgeOverride?: () => void;
+  writesBlocked?: boolean;
   language: Language;
+}
+
+function isStep1SilentlyValid(patient: PatientProfile, representative: RepresentativeProfile): boolean {
+  if (!patient.firstName?.trim() || !patient.lastName?.trim()) return false;
+  const digitsOnly = (patient.contactNumber || '').replace(/\D/g, '');
+  if (!patient.contactNumber?.trim() || digitsOnly.length !== 11 || !digitsOnly.startsWith('09')) return false;
+  const philhealthDigits = (patient.philhealthNumber || '').replace(/\D/g, '');
+  if (patient.philhealthNumber?.trim() && philhealthDigits.length !== 12) return false;
+  if (!representative.isPatientHimself) {
+    if (!representative.fullName?.trim()) return false;
+    if (!representative.relationshipToPatient?.trim() || representative.relationshipToPatient === 'Iba pa / Other') return false;
+  }
+  return true;
+}
+
+function isStep2SilentlyValid(medicalCase: MedicalCase): boolean {
+  if (medicalCase.category === 'burial_funeral') return true;
+  return Boolean(
+    medicalCase.diagnosis?.trim()
+    && medicalCase.hospitalName?.trim()
+    && medicalCase.totalHospitalBill > 0
+  );
 }
 
 export const TriageWizard: React.FC<TriageWizardProps> = ({
@@ -41,18 +70,69 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
   onUpdateRepresentative,
   onUpdateMedicalCase,
   onNavigateToTab,
+  onOpenPrintForm,
+  hydrated = true,
+  stepOverride,
+  onClearBridgeOverride,
+  writesBlocked = false,
   language,
 }) => {
   const t = translations[language];
-  const [currentStep, setCurrentStep] = useState<number>(1);
+  const [rawStep, setCurrentStep] = useState<number>(stepOverride ?? 1);
+  const currentStep = stepOverride ?? rawStep;
   const [stepDirection, setStepDirection] = useState<'forward' | 'backward' | null>(null);
-  const navigateToStep = (step: number) => {
+  const restoredStepOnceRef = React.useRef(false);
+  const navigateToStep = (step: number, persist = true) => {
     if (step === currentStep) return;
+    restoredStepOnceRef.current = true;
     setStepDirection(step > currentStep ? 'forward' : 'backward');
     setCurrentStep(step);
+    if (persist) {
+      if (stepOverride !== undefined) onClearBridgeOverride?.();
+      if (!writesBlocked) {
+        const clamped: PillarWizardStep = step === 2 ? 2 : step === 3 ? 3 : 1;
+        saveRouteStep('medical', clamped);
+      }
+    }
   };
   const stepMotionClass = stepDirection ? `step-enter-${stepDirection} motion-reduce:animate-none` : '';
   const [triageResult, setTriageResult] = useState<TriageResult | null>(null);
+
+  useEffect(() => {
+    if (stepOverride !== undefined || !hydrated || restoredStepOnceRef.current) return;
+    const savedStep = loadRouteStep('medical');
+    if (savedStep === 1) {
+      restoredStepOnceRef.current = true;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      restoredStepOnceRef.current = true;
+      if (!isStep1SilentlyValid(patient, representative)) {
+        setCurrentStep(1);
+        return;
+      }
+      if (savedStep === 2) {
+        setCurrentStep(2);
+        return;
+      }
+      if (!isStep2SilentlyValid(medicalCase)) {
+        setCurrentStep(2);
+        return;
+      }
+      setTriageResult(calculateAidStacking(patient, medicalCase));
+      setCurrentStep(3);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [hydrated, medicalCase, patient, representative, stepOverride]);
+
+  useEffect(() => {
+    const resetStep = () => {
+      setCurrentStep(1);
+      setTriageResult(null);
+    };
+    window.addEventListener('tulongph-data-cleared', resetStep);
+    return () => window.removeEventListener('tulongph-data-cleared', resetStep);
+  }, []);
 
   // Validation State
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -287,6 +367,11 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
 
   // Step 2 Validation Gate
   const validateStep2 = (): boolean => {
+    if (medicalCase.category === 'burial_funeral') {
+      setErrors({});
+      setBannerError(null);
+      return true;
+    }
     const newErrors: Record<string, string> = {};
 
     if (!medicalCase.diagnosis || !medicalCase.diagnosis.trim()) {
@@ -443,6 +528,8 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
           documents={documents}
           language={language}
           onNavigateToTab={onNavigateToTab}
+          onOpenPrintForm={onOpenPrintForm}
+          writesBlocked={writesBlocked}
           stepMotionClass={stepMotionClass}
           navigateToStep={navigateToStep}
           triageResult={triageResult}

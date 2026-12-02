@@ -12,6 +12,13 @@ import { MALASAKIT_CENTERS_DIRECTORY, MalasakitCenterLocation } from '@/lib/data
 import { computeStatutoryDeductions, DetailedBillBreakdown } from '@/lib/billingCalculator';
 import { matchPhilHealthCaseRate } from '@/lib/data/philhealthRates';
 
+const optionalLabel: Record<Language, string> = {
+  taglish: '(opsyonal)',
+  cebuano: '(opsyonal)',
+  ilocano: '(opsional)',
+  en: '(optional)',
+};
+
 interface TriageStep2HospitalProps {
   calculatedAge: number | undefined;
   getPatientAge: () => number | undefined;
@@ -56,6 +63,8 @@ export function TriageStep2Hospital({
   setAutoCalculationState,
 }: TriageStep2HospitalProps) {
   const t = translations[language];
+  const requiresHospitalDetails = medicalCase.category !== 'burial_funeral';
+  const hospitalFieldMarker = requiresHospitalDetails ? '*' : optionalLabel[language];
   // Step 2 Hospital Autocomplete State & Ref
   const [isHospitalDropdownOpen, setIsHospitalDropdownOpen] = useState<boolean>(false);
   const [activeHospitalIndex, setActiveHospitalIndex] = useState<number>(-1);
@@ -265,12 +274,15 @@ export function TriageStep2Hospital({
                 id="case-category"
                 name="category"
                 value={medicalCase.category}
-                onChange={(e) =>
-                  onUpdateMedicalCase({
-                    ...medicalCase,
-                    category: e.target.value as EmergencyCategory,
-                  })
-                }
+                onChange={(e) => {
+                  const category = e.target.value as EmergencyCategory;
+                  onUpdateMedicalCase({ ...medicalCase, category });
+                  if (category === 'burial_funeral') {
+                    clearFieldError('diagnosis');
+                    clearFieldError('hospitalName');
+                    clearFieldError('totalHospitalBill');
+                  }
+                }}
                 className="w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border border-slate-300 text-base sm:text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
               >
                 <option value="hospitalization">Hospital Confinement / Inpatient Care</option>
@@ -386,15 +398,15 @@ export function TriageStep2Hospital({
                 htmlFor="case-diagnosis"
                 className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1.5"
               >
-                {t.diagnosis} *
+                {t.diagnosis} {hospitalFieldMarker}
               </label>
               <input
                 id="case-diagnosis"
                 name="diagnosis"
                 type="text"
                 autoComplete="off"
-                required
-                aria-required="true"
+                required={requiresHospitalDetails}
+                aria-required={requiresHospitalDetails}
                 aria-invalid={isFieldInvalid('diagnosis')}
                 aria-describedby={isFieldInvalid('diagnosis') ? 'case-diagnosis-error' : undefined}
                 value={medicalCase.diagnosis}
@@ -795,7 +807,7 @@ export function TriageStep2Hospital({
                 htmlFor="hospital-name"
                 className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1.5"
               >
-                {t.hospitalName} *
+                {t.hospitalName} {hospitalFieldMarker}
               </label>
               <div className="relative">
                 <input
@@ -804,8 +816,8 @@ export function TriageStep2Hospital({
                   type="text"
                   role="combobox"
                   autoComplete="off"
-                  required
-                  aria-required="true"
+                  required={requiresHospitalDetails}
+                  aria-required={requiresHospitalDetails}
                   aria-autocomplete="list"
                   aria-controls="hospital-suggestions-list"
                   aria-expanded={isHospitalDropdownOpen && hospitalSuggestions.length > 0}
@@ -944,7 +956,7 @@ export function TriageStep2Hospital({
                     htmlFor="total-bill"
                     className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1.5"
                   >
-                    {t.totalBill} *
+                    {t.totalBill} {hospitalFieldMarker}
                   </label>
                   <input
                     id="total-bill"
@@ -953,6 +965,7 @@ export function TriageStep2Hospital({
                     autoComplete="off"
                     inputMode="numeric"
                     min="0"
+                    aria-required={requiresHospitalDetails}
                     aria-invalid={isFieldInvalid('totalHospitalBill')}
                     aria-describedby={isFieldInvalid('totalHospitalBill') ? 'total-bill-error' : undefined}
                     value={medicalCase.totalHospitalBill || ''}

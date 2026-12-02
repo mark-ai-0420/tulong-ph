@@ -563,10 +563,10 @@ test('storage restore capability blocks ordinary, foreign and stale writes and s
     [value => storage.savePatientProfile(value), (value, token) => storage.savePatientProfile(value, token), () => records.get('tulong_patient_profile'), patient],
     [value => storage.saveRepresentativeProfile(value), (value, token) => storage.saveRepresentativeProfile(value, token), () => records.get('tulong_representative_profile'), representative],
     [value => storage.saveMedicalCase(value), (value, token) => storage.saveMedicalCase(value, token), () => records.get('tulong_medical_case'), medicalCase],
-    [value => storage.saveDocuments(value), (value, token) => storage.saveDocuments(value, undefined, token), () => records.get('tulong_documents'), documents],
+    [value => storage.saveDocuments(value), (value, token) => storage.saveDocuments(value, undefined, token), () => records.get('tulong_documents'), documents, true],
     [value => storage.saveApplications(value), (value, token) => storage.saveApplications(value, token), () => records.get('tulong_applications'), []],
     [value => storage.saveEducationSession(value), (value, token) => storage.saveEducationSession(value, token), () => JSON.parse(local.get('tulongph_education_session')), educationSession],
-    [value => storage.saveWorkerSession(value), (value, token) => storage.saveWorkerSession(value, token), () => records.get('tulongph_worker_session'), workerSession],
+    [value => storage.saveWorkerSession(value), (value, token) => storage.saveWorkerSession(value, token), () => records.get('tulongph_worker_session'), workerSession, true],
     [value => storage.saveSharedFamilyContext(value), (value, token) => storage.saveSharedFamilyContext(value, token), () => JSON.parse(local.get('tulongph_shared_family_context')), sharedFamilyContext],
   ];
   const token = storage.beginBackupRestore();
@@ -577,9 +577,11 @@ test('storage restore capability blocks ordinary, foreign and stale writes and s
   assert.equal(typeof startMessage.startedAt, 'number');
   assert.match(startMessage.sessionId, /^[0-9a-f-]{36}$/);
   channels.get('tulongph-backup').onmessage({ data: startMessage });
-  for (const [ordinary, authorized, , value] of writers) {
+  for (const [ordinary, authorized, , value, rejectsForeign] of writers) {
     await ordinary(value);
-    await authorized(value, Symbol('foreign'));
+    const foreignWrite = authorized(value, Symbol('foreign'));
+    if (rejectsForeign) await assert.rejects(foreignWrite, { message: 'RESTORE_SESSION_LOST' });
+    else await foreignWrite;
     assert.equal(records.size + [...local.keys()].filter(key => !key.startsWith('tulongph_restore_')).length, 0);
   }
   storage.finishBackupRestore(Symbol('foreign'), true);
@@ -592,9 +594,14 @@ test('storage restore capability blocks ordinary, foreign and stale writes and s
   storage.finishBackupRestore(token, true);
   await storage.saveApplications([{ id: 'after-restore' }]);
   assert.equal(records.get('tulong_applications')[0].id, 'after-restore');
+  const savedWorker = clone(records.get('tulongph_worker_session'));
   const nextToken = storage.beginBackupRestore();
   await storage.saveApplications([{ id: 'stale-token' }], token);
+  await assert.rejects(storage.saveDocuments([], undefined, token), { message: 'RESTORE_SESSION_LOST' });
+  await assert.rejects(storage.saveWorkerSession({ ...workerSession, worksheetName: 'Stale worker' }, token), { message: 'RESTORE_SESSION_LOST' });
   assert.equal(records.get('tulong_applications')[0].id, 'after-restore');
+  assert.deepEqual(records.get('tulong_documents'), documents);
+  assert.deepEqual(clone(records.get('tulongph_worker_session')), savedWorker);
   storage.finishBackupRestore(token, true);
   await storage.saveApplications([{ id: 'still-locked' }]);
   assert.equal(records.get('tulong_applications')[0].id, 'after-restore');
@@ -1305,6 +1312,18 @@ test('delayed loser journal write after winner cleanup cannot undo the committed
   assert.equal(local.has('tulongph_restore_journal_session'), false);
   const reloaded = await loadStorage({ local, records, startedAt: 30100 });
   assert.deepEqual(await reloaded.storage.loadPatientProfile(), committedPatient);
+});
+
+test('document save rejects a stale explicit generation with a valid restore token', async () => {
+  const { storage, records } = await loadStorage();
+  records.set('tulong_documents', clone(documents));
+  const staleGeneration = storage.getWipeGeneration();
+  const token = storage.beginBackupRestore();
+  assert.equal(typeof token, 'symbol');
+
+  await assert.rejects(storage.saveDocuments([], staleGeneration, token), { message: 'RESTORE_SESSION_LOST' });
+  assert.deepEqual(records.get('tulong_documents'), documents);
+  storage.finishBackupRestore(token, false);
 });
 
 for (const explicitGeneration of [false, true]) {

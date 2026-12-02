@@ -581,6 +581,9 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.fill('#edu-directory-search', 'not-a-real-desk');
   assert.ok(await page.getByText('Walang tumugma.', { exact: false }).isVisible());
   await page.reload();
+  await page.waitForSelector('#edu-directory-search');
+  await page.locator('header button:visible').filter({ hasText: /Gabay/ }).first().click();
+  await page.getByRole('button', { name: /1\. Paaralan at Tuition/ }).click();
   await page.waitForSelector('#edu-tuition');
   assert.equal(await page.inputValue('#edu-tuition'), '30000', 'Education session survives reload');
   assert.equal(await page.inputValue('#edu-province'), 'Cavite');
@@ -637,7 +640,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   assert.equal(await page.inputValue('#worker-pagibigTAV'), '14400', 'Changing Pag-IBIG months updates the savings estimate');
   await page.fill('#worker-pagibigTAV', '0');
   await page.fill('#worker-pagibigContributionMonths', '72');
-  assert.equal(await page.inputValue('#worker-pagibigTAV'), '0', 'Manual Pag-IBIG total is kept when contribution months change');
+  assert.equal(await page.inputValue('#worker-pagibigTAV'), '', 'Manual Pag-IBIG total is kept when contribution months change');
   await page.getByRole('button', { name: 'Tantiyahin mula sa buwan ng hulog (× ₱400/buwan)', exact: true }).click();
   assert.equal(await page.inputValue('#worker-pagibigTAV'), '28800', 'Estimate button resets manual Pag-IBIG total');
   await page.fill('#worker-monthlySalary', '15000');
@@ -787,6 +790,9 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.fill('#worker-directory-search', 'not-a-real-desk');
   assert.ok(await page.getByText('Walang tugma.', { exact: false }).isVisible());
   await page.reload();
+  await page.waitForSelector('#worker-directory-search');
+  await page.locator('header button:visible').filter({ hasText: /Gabay/ }).first().click();
+  await page.getByRole('button', { name: /1\. Sektor at Kontribusyon/ }).click();
   await page.waitForSelector('#worker-monthlySalary');
   assert.equal(await page.inputValue('#worker-monthlySalary'), '30000', 'Worker session survives reload');
   assert.ok(await page.evaluate(() => localStorage.getItem('tulongph_education_session')));
@@ -858,7 +864,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.getByRole('button', { name: 'Burahin ang Aking Datos (Pisonet / Shop Mode)', exact: true }).click();
   await page.getByRole('button', { name: 'Oo, Burahin Lahat', exact: true }).click();
   await page.waitForSelector('#worker-monthlySalary');
-  await page.waitForFunction(() => document.querySelector('#worker-monthlySalary')?.value === '0');
+  await page.waitForFunction(() => document.querySelector('#worker-monthlySalary')?.value === '');
   assert.deepEqual(await page.evaluate(() => [
     sessionStorage.getItem('tulongph_worker_average_salary_credit_manual'),
     sessionStorage.getItem('tulongph_worker_highest_six_salary_credit_manual'),
@@ -874,15 +880,15 @@ async function runCivicPillarTests(browser, baseUrl) {
   });
   assert.equal(idbCount, 0, 'Medical profiles and document records wiped from IndexedDB');
   assert.equal(await readWorkerSessionCount(page), 0, 'Worker profile and worksheet records wiped from the workerSession object store');
-  await secondTab.waitForFunction(() => document.querySelector('#edu-tuition')?.value === '0');
+  await secondTab.waitForFunction(() => document.querySelector('#edu-tuition')?.value === '');
   assert.equal(await secondTab.evaluate(() => sessionStorage.length), 0, 'Other pillar tab session and React state wiped');
   await secondTab.close();
   await page.goto(`${baseUrl}/edukasyon`); await page.waitForSelector('#edu-tuition');
-  assert.equal(await page.inputValue('#edu-tuition'), '0', 'Education state cannot recover erased record');
+  assert.equal(await page.inputValue('#edu-tuition'), '', 'Education state cannot recover erased record');
   await page.clock.install();
   await page.fill('#edu-tuition', '4321');
   await page.clock.fastForward(15 * 60 * 1000 + 1000);
-  await page.waitForFunction(() => document.querySelector('#edu-tuition')?.value === '0');
+  await page.waitForFunction(() => document.querySelector('#edu-tuition')?.value === '');
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => !['tulongph-last-activity', 'tulong_lang'].includes(key))), [], '15-minute inactivity wipes all user data; reload may record fresh nonpersonal activity');
   assert.equal(await page.evaluate(() => localStorage.getItem('tulong_lang')), 'taglish');
   assert.deepEqual(errors, [], 'Civic pages have no browser runtime errors');
@@ -925,8 +931,8 @@ async function runCrossTabIdleTests(browser, baseUrl) {
       await active.close();
       await idle.clock.fastForward(2 * 60 * 1000);
       await waitForWorkerSession(idle, saved => saved === null);
-      await waitForPageConditionWithNodePolling(idle, () => document.querySelector('#edu-tuition')?.value === '0');
-      assert.equal(await idle.inputValue('#edu-tuition'), '0', 'Global wipe resumes once every tab is inactive');
+      await waitForPageConditionWithNodePolling(idle, () => document.querySelector('#edu-tuition')?.value === '');
+      assert.equal(await idle.inputValue('#edu-tuition'), '', 'Global wipe resumes once every tab is inactive');
     } finally { await context.close(); }
   }
   console.log('  PASS: new-tab mount and active tab prevent idle-tab wipe, with BroadcastChannel and storage-only fallback');
@@ -960,7 +966,7 @@ async function runPrivacyRecoveryTest(browser, baseUrl) {
     await waitForWorkerSession(page, saved => saved?.ofwSeaBased === true);
     await assertPrivacyControls(page);
     await page.reload();
-    await page.waitForSelector('#worker-monthlySalary');
+    await page.waitForSelector('#worker-ofwSeaBased');
     const saved = await readWorkerSession(page);
     assert.equal(saved.sssOutstandingLoan, 1000);
     assert.equal(saved.sssCalamityOutstandingLoan, 2500);
@@ -991,7 +997,8 @@ async function runPrivacyRecoveryTest(browser, baseUrl) {
     assert.equal(await page.inputValue('#patient-first-name'), 'Fresh synthetic', 'Patient saves work after privacy-page wipe');
     await page.getByRole('link', { name: 'Manggagawa at Benepisyo', exact: true }).click();
     await page.waitForSelector('#worker-monthlySalary');
-    assert.equal(await page.inputValue('#worker-monthlySalary'), '0');
+    assert.equal(await page.inputValue('#worker-monthlySalary'), '');
+    assert.equal(await page.getAttribute('#worker-monthlySalary', 'placeholder'), '0');
     await page.fill('#worker-monthlySalary', '6789');
     await page.reload();
     await page.waitForSelector('#worker-monthlySalary');
@@ -1455,7 +1462,7 @@ async function runUniformDesignTests(browser, baseUrl) {
         await page.keyboard.press('Escape'); assert.ok(await dialog.isVisible(), 'Busy wipe cannot be hidden');
         await page.evaluate(() => window.releaseWipeForTest());
         await page.waitForSelector(route.ready);
-        await page.waitForFunction(({ selector, empty }) => document.querySelector(selector)?.value === empty, { selector: route.ready, empty: route.path === '/' ? '' : '0' });
+        await page.waitForFunction(({ selector, empty }) => document.querySelector(selector)?.value === empty, { selector: route.ready, empty: '' });
         const toast = page.getByRole('status').filter({ hasText: 'Nabura na ang lahat ng datos' });
         await toast.waitFor();
         assert.equal(await page.evaluate(() => location.hash), '', 'One-shot fragment consumed after full reload');
