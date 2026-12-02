@@ -200,7 +200,7 @@ export default function WorkerPage() {
   }
 
   function update(next: LocatedWorkerProfile) {
-    if (!loaded || writesDisabled || manualWipe.current) return;
+    if (!loaded || writesDisabled || manualWipe.current || isWipingInProgress() || isWipeFailedFrozen()) return;
     const prev = profile;
     const updated = { ...profile, ...next };
     setProfile(updated);
@@ -215,9 +215,6 @@ export default function WorkerPage() {
       const nextRegion = updated.region?.trim() || getProvince(updated.province ?? '')?.region || '';
       if (nextRegion !== prevRegion) patch.region = nextRegion;
       if (updated.regionalDailyWage !== prev.regionalDailyWage) patch.regionalDailyWage = updated.regionalDailyWage;
-      if (Boolean(updated.hasDisabilityOrDependent) !== Boolean(prev.hasDisabilityOrDependent)) {
-        patch.isPWD = Boolean(updated.hasDisabilityOrDependent);
-      }
       if ((updated.sector === 'ofw') !== (prev.sector === 'ofw')) {
         patch.isOFW = updated.sector === 'ofw';
       }
@@ -244,7 +241,7 @@ export default function WorkerPage() {
     void saveWorkerSession({ ...profile, ...safe }).catch(() => setError('Hindi na-save sa device. I-print ang worksheet bago umalis.'));
   }
   function updateDocuments(next: StoredDocument[]) {
-    if (!loaded || writesDisabled || manualWipe.current) return;
+    if (!loaded || writesDisabled || manualWipe.current || isWipingInProgress() || isWipeFailedFrozen()) return;
     setDocuments(next);
     void saveDocuments(next).catch(() => setError('Hindi na-save sa device ang mga dokumento. Panatilihing bukas ang page o i-download ang mga file.'));
   }

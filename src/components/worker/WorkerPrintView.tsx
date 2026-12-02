@@ -3,15 +3,16 @@
 import { Printer, Download, Share2, CheckCircle2 } from 'lucide-react';
 import { CivicViewHeader } from '@/components/shared/CivicViewHeader';
 import { civicCard, civicLabel, civicTextarea, civicPrimary, civicSecondary, civicPill, civicSelectedPill, civicPaperMat, civicPaper } from '@/components/shared/civicStyles';
+import { useWorksheetPrivacy, worksheetPrivacyNotice } from '@/components/shared/useWorksheetPrivacy';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Language } from '@/lib/i18n';
 import type { WorkerProfileInput } from '@/types/worker';
 import type { StoredDocument } from '@/types/assistance';
 import { getWipeGeneration, isWipeFailedFrozen, isWipingInProgress, loadOFWCaseTracker, WORKER_WORKSHEET_LIMITS, type WorkerWorksheetFields } from '@/lib/storage';
 import { buildHrDemandLetter, getWorkerJobLossCopy } from '@/lib/workerJobLossGuide';
 import { calculateWorkerBenefitsAndLoans } from '@/lib/workerBenefitsCalculator';
-import { generateWorkerWorksheetPdf, type WorkerWorksheetSelection } from '@/lib/pdfGenerator';
+import { generateWorkerWorksheetPdf, savePdfDocument, type WorkerWorksheetSelection } from '@/lib/pdfGenerator';
 import { DocumentVault } from '@/components/DocumentVault';
 import { getAttachableDocuments, getChecklistDocumentStatus } from '@/lib/documentVault';
 import { OFWCaseTrackerCard } from '@/components/worker/OFWCaseTrackerCard';
@@ -42,6 +43,8 @@ export function WorkerPrintView({ profile, language = 'taglish', initialWorkshee
     launchedWorksheet.current?.focus();
   }, []);
   const [successToast, setSuccessToast] = useState('');
+  const clearToast = useCallback(() => setSuccessToast(''), []);
+  const { suppressed: wipeSuppressed, previewRef } = useWorksheetPrivacy({ onSuppress: clearToast });
   const result = calculateWorkerBenefitsAndLoans(profile);
   const jobLossCopy = getWorkerJobLossCopy(language);
   const attachableDocumentCount = getAttachableDocuments(documents).length;
@@ -121,7 +124,7 @@ export function WorkerPrintView({ profile, language = 'taglish', initialWorkshee
   const shareSummary = `${selectedLabel}: preparation worksheet with details and requirements. Confirm current eligibility and documents with the relevant agency.`;
 
   function exportBlocked(generation = getWipeGeneration()) {
-    if (!isWipingInProgress() && !isWipeFailedFrozen() && generation === getWipeGeneration()) return false;
+    if (!wipeSuppressed && !isWipingInProgress() && !isWipeFailedFrozen() && generation === getWipeGeneration()) return false;
     setError(jobLossCopy.wipeBlocked);
     return true;
   }
@@ -135,7 +138,10 @@ export function WorkerPrintView({ profile, language = 'taglish', initialWorkshee
       setError('');
       const doc = await generateWorkerWorksheetPdf(profile, fields, selectedWorksheet, documents, includeVaultAttachments, language);
       if (exportBlocked(generation)) return;
-      doc.save(`TulongPH-Worker-${selectedWorksheet}.pdf`);
+      if (!savePdfDocument(doc, `TulongPH-Worker-${selectedWorksheet}.pdf`, generation)) {
+        setError(jobLossCopy.wipeBlocked);
+        return;
+      }
       showToast(english ? 'Worksheet PDF downloaded.' : 'Na-download ang worksheet PDF.');
     } catch { setError(english ? 'PDF download failed. Try Print / Save as PDF.' : 'Hindi na-download ang PDF. Subukan ang Print / Save as PDF.'); }
     finally { setBusy(false); }
@@ -216,7 +222,7 @@ export function WorkerPrintView({ profile, language = 'taglish', initialWorkshee
     {successToast && <p role="status" aria-live="polite" className="print:hidden flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900"><CheckCircle2 aria-hidden="true" className="h-4 w-4 shrink-0" />{successToast}</p>}
     {error && <p role="alert" className="print:hidden text-sm text-red-800">{error}</p>}
     {ofwCaseUnavailable && <p role="alert" className="print:hidden text-sm text-amber-900">{english ? 'Saved OFW case details could not be loaded.' : 'Hindi na-load ang naka-save na OFW case.'}</p>}
-    <div className={civicPaperMat}><p className="mb-4 text-xs font-semibold text-slate-600 print:hidden">{english ? `Preview: ${selectedLabel}, low-ink A4 print` : `Preview: ${selectedLabel}, matipid sa tinta`}</p><div className={`worker-packet ${civicPaper} min-w-0 space-y-8 tabular-nums`}>
+    {wipeSuppressed ? <p role="status" className="text-sm text-slate-800">{worksheetPrivacyNotice[language]}</p> : <div className={civicPaperMat}><p className="mb-4 text-xs font-semibold text-slate-600 print:hidden">{english ? `Preview: ${selectedLabel}, low-ink A4 print` : `Preview: ${selectedLabel}, matipid sa tinta`}</p><div ref={node => { previewRef.current = node; }} className={`worker-packet ${civicPaper} min-w-0 space-y-8 tabular-nums`}>
       {selectedWorksheet !== 'demand_letter' && ofwCase && <OFWCaseTrackerCard record={ofwCase} onChange={() => undefined} language={language} readOnly />}
       {visibleSections.map(section => <article key={section.key} lang={section.key === 'demand_letter' ? jobLossCopy.locale : undefined} className="min-w-0 space-y-3 border-b border-[#E2DFD6] pb-6 last:border-0">
       <h2 className="text-lg font-bold mb-3">{section.title}</h2>{section.lines.map((line, i) => <p key={i} className="text-sm mb-2 whitespace-pre-wrap break-words">{line}</p>)}
@@ -229,6 +235,6 @@ export function WorkerPrintView({ profile, language = 'taglish', initialWorkshee
               : status ? 'Not in vault' : '';
         return <p key={item} className="flex flex-wrap justify-between gap-2 text-sm"><span>{marker} {item}</span>{statusLabel && <span className="text-xs font-semibold text-slate-700">{statusLabel}</span>}</p>;
       })}
-    </article>)}</div></div>
+    </article>)}</div></div>}
   </div></section>;
 }

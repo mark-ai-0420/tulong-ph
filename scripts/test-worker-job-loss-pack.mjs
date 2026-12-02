@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { jsPDF } from 'jspdf';
 import { buildWorkerWorksheetPages } from '../src/lib/pdf/workerPdfBuilder.ts';
-import { generateWorkerWorksheetPdf } from '../src/lib/pdfGenerator.ts';
-import { defaultWorkerWorksheetFields, WORKER_WORKSHEET_LIMITS } from '../src/lib/storage.ts';
+import { generateWorkerWorksheetPdf, savePdfDocument } from '../src/lib/pdfGenerator.ts';
+import { defaultWorkerWorksheetFields, getWipeGeneration, incrementWipeGeneration, WORKER_WORKSHEET_LIMITS } from '../src/lib/storage.ts';
 import { calculateWorkerBenefitsAndLoans, defaultWorkerProfile } from '../src/lib/workerBenefitsCalculator.ts';
 import {
   buildHrDemandLetter,
@@ -190,6 +191,66 @@ test('demand-letter PDF paginates dense worksheet notes and the all packet inclu
   buildWorkerWorksheetPages(packet, profile, defaultWorkerWorksheetFields, 'all', []);
   assert.ok(packet.getNumberOfPages() >= 7);
   assert.match(packet.internal.pages.slice(1).flat().join('\n'), /WRK-DEMAND/u);
+});
+
+test('Worker worksheet privacy hooks are wired to the previews and the manual-copy textarea', () => {
+  const playbook = readFileSync(new URL('../src/components/worker/WorkerJobLossPlaybookCard.tsx', import.meta.url), 'utf8');
+  const printView = readFileSync(new URL('../src/components/worker/WorkerPrintView.tsx', import.meta.url), 'utf8');
+  assert.match(playbook, /useWorksheetCopy\(\{/u);
+  assert.match(playbook, /suppressed \? .*worksheetPrivacyNotice\[language\].*previewRef\.current/u);
+  assert.match(playbook, /<textarea[^>]+ref=\{fallbackRef\}[^>]+value=\{fallback\}/u);
+  assert.match(printView, /useWorksheetPrivacy\(\{/u);
+  assert.match(printView, /wipeSuppressed \? .*worksheetPrivacyNotice\[language\].*previewRef\.current.*worker-packet/u);
+});
+
+test('Worker PDF download reports wipe cancellation without clicking the anchor or showing success', async t => {
+  const source = readFileSync(new URL('../src/components/worker/WorkerPrintView.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /\bdoc\.save\(/u);
+  assert.match(source, /savePdfDocument\(doc, `TulongPH-Worker-\$\{selectedWorksheet\}\.pdf`, generation\)/u);
+  const download = source.match(/async function download\(\) \{[\s\S]+?\n  \}/u)?.[0];
+  assert.ok(download);
+
+  const click = t.mock.fn();
+  const remove = t.mock.fn();
+  const anchor = { click, remove };
+  const existingDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+    createElement: () => anchor,
+    body: { appendChild: () => incrementWipeGeneration() },
+  } });
+  t.after(() => {
+    if (existingDocument) Object.defineProperty(globalThis, 'document', existingDocument);
+    else delete globalThis.document;
+  });
+
+  const jobLossCopy = getWorkerJobLossCopy('en');
+  const setError = t.mock.fn();
+  const showToast = t.mock.fn();
+  await runInNewContext(`${download}\ndownload()`, {
+    busy: false,
+    exportBlocked: () => false,
+    getWipeGeneration,
+    setBusy() {},
+    setSuccessToast() {},
+    setError,
+    profile,
+    fields,
+    selectedWorksheet: 'demand_letter',
+    documents: [],
+    includeVaultAttachments: false,
+    language: 'en',
+    english: true,
+    generateWorkerWorksheetPdf: async () => ({ output: () => new Blob() }),
+    savePdfDocument,
+    jobLossCopy,
+    showToast,
+  });
+
+  assert.equal(anchor.download, 'TulongPH-Worker-demand_letter.pdf');
+  assert.equal(click.mock.callCount(), 0);
+  assert.equal(remove.mock.callCount(), 1);
+  assert.deepEqual(setError.mock.calls.map(call => call.arguments[0]), ['', jobLossCopy.wipeBlocked]);
+  assert.equal(showToast.mock.callCount(), 0);
 });
 
 test('new feature source and handoff contain no em dashes', () => {

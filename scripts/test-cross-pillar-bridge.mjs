@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { runInNewContext } from 'node:vm';
 import {
   clearAllUserData,
   clearSharedFamilyContext,
@@ -11,6 +13,7 @@ import {
   mergeWorkerSharedContext,
   saveSharedFamilyContext,
 } from '../src/lib/storage.ts';
+import { defaultEducationProfile, normalizeEducationProfile } from '../src/lib/educationEngine.ts';
 
 function memoryStorage() {
   const values = new Map();
@@ -161,9 +164,60 @@ test('worker bridge query maps only supported funeral and sickness scenarios', (
   assert.equal(getWorkerBridgeScenario(''), null);
 });
 
+test('Worker autosave and both bridge cards leave individual PWD status to Medical and Education', async () => {
+  const [page, steps] = await Promise.all([
+    readFile(new URL('../src/app/manggagawa/page.tsx', import.meta.url), 'utf8'),
+    readFile(new URL('../src/components/worker/WorkerWizardSteps.tsx', import.meta.url), 'utf8'),
+  ]);
+  const autosave = page.match(/function update\(next: LocatedWorkerProfile\) \{[\s\S]+?\n  \}/u)?.[0];
+  assert.ok(autosave);
+  assert.match(autosave, /saveSharedFamilyContext\(\s*patch/u);
+  assert.doesNotMatch(autosave, /\bisPWD\b/u);
+  const payload = steps.match(/const sharedContext = \{[\s\S]+?\n  \};/u)?.[0];
+  assert.ok(payload);
+  assert.doesNotMatch(payload, /\b(?:isPWD|hasDisabilityOrDependent)\b/u);
+  for (const pillar of ['medical', 'education']) {
+    assert.match(steps, new RegExp(`<CrossPillarBridgeCard pillar="${pillar}"[\\s\\S]*?context=\\{sharedContext\\}[^>]*?/>`, 'u'));
+  }
+
+  installBrowserStorage();
+  for (const sourcePillar of ['medical', 'education']) {
+    await saveSharedFamilyContext({ isPWD: true, sourcePillar });
+    await saveSharedFamilyContext({ isOFW: true, sourcePillar: 'worker' });
+    const context = await loadSharedFamilyContext();
+    assert.equal(context.isPWD, true);
+    assert.equal(applySharedFamilyContextToPatient(defaultPatientProfile, context).isPWD, true);
+    assert.equal(mergeEducationSharedContext({ isPWD: false }, context).isPWD, true);
+    assert.equal(mergeWorkerSharedContext({ hasDisabilityOrDependent: false }, context).hasDisabilityOrDependent, true);
+    await clearSharedFamilyContext();
+  }
+});
+
+test('Education hydration prefills income only when the saved session lacks a valid income', async () => {
+  const page = await readFile(new URL('../src/app/edukasyon/page.tsx', import.meta.url), 'utf8');
+  const incomeCheck = page.match(/const hasSavedIncome = [\s\S]+?;/u)?.[0];
+  assert.ok(incomeCheck);
+  assert.match(page, /mergeEducationSharedContext\(beforeMerge, shared, \{ hasSavedIncome \}\)/u);
+  const context = { monthlyIncome: 12345.67 };
+  for (const [saved, expected] of [
+    [null, 148148], [{}, 148148], [{ annualHouseholdIncome: -10 }, 148148],
+    [{ annualHouseholdIncome: NaN }, 148148], [{ annualHouseholdIncome: Infinity }, 148148],
+    [{ annualHouseholdIncome: 0 }, 0], [{ annualHouseholdIncome: 240000 }, 240000],
+  ]) {
+    const hasSavedIncome = runInNewContext(`${incomeCheck}\nhasSavedIncome`, { saved });
+    const profile = normalizeEducationProfile(saved);
+    assert.equal(mergeEducationSharedContext(profile, context, { hasSavedIncome }).annualHouseholdIncome, expected);
+  }
+  assert.equal(defaultEducationProfile.annualHouseholdIncome, 120000);
+  for (const monthlyIncome of [Number.MAX_VALUE, Infinity, NaN, -10, 0, 0.01]) {
+    assert.equal(mergeEducationSharedContext(defaultEducationProfile, { monthlyIncome }, { hasSavedIncome: false }).annualHouseholdIncome, 120000);
+  }
+  assert.equal(mergeEducationSharedContext({}, context).annualHouseholdIncome, 148148);
+  assert.equal(mergeEducationSharedContext({ annualHouseholdIncome: 0 }, context).annualHouseholdIncome, 148148);
+  assert.equal(mergeEducationSharedContext(defaultEducationProfile, context).annualHouseholdIncome, 120000);
+});
+
 test('privacy wipe removes shared family context from local storage', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const { runInNewContext } = await import('node:vm');
   const { default: ts } = await import('typescript');
   const records = new Map();
   const workerRecords = new Map();

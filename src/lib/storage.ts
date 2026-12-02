@@ -1,4 +1,4 @@
-import { clear, createStore, del, get, set } from 'idb-keyval';
+import { clear, createStore, del, get, set, update } from 'idb-keyval';
 import type { PatientProfile, RepresentativeProfile, MedicalCase, StoredDocument, ApplicationRecord } from '@/types/assistance';
 
 import type { StudentEducationProfile } from '@/types/education';
@@ -19,11 +19,18 @@ let activeSessionStartedAt = 0;
 let lastCompletedAt = 0;
 const RESTORE_LOCK_KEY = 'tulongph_restore_lock_session';
 const RESTORE_COMPLETED_KEY = 'tulongph_restore_completed_at';
+let loadedDocumentsRestoreMarker: string | null | undefined;
 const RESTORE_LOCK_TTL_MS = 15000;
 const RESTORE_JOURNAL_KEY = 'tulongph_restore_journal';
 const RESTORE_JOURNAL_SESSION_KEY = 'tulongph_restore_journal_session';
 let initialRecoveryRan = false;
 let storageReadiness: Promise<void> | null = null;
+let readinessRecovery: {
+  entryGeneration: number;
+  entryRestoreMarker: string | null;
+  generation: number;
+  restoreMarker: string;
+} | null = null;
 
 interface PersistentRestoreLock {
   sessionId: string;
@@ -98,7 +105,14 @@ export async function ensureReadyForStorage(): Promise<void> {
         continue;
       }
       if (initialRecoveryRan) return;
-      await recoverAbandonedRestore();
+      const entryGeneration = getWipeGeneration();
+      const entryRestoreMarker = localStorage.getItem(RESTORE_COMPLETED_KEY);
+      const recovered = await recoverAbandonedRestore();
+      // A successful local recovery advances the generation once on begin and once on finish.
+      const generation = getWipeGeneration();
+      if (recovered && generation === entryGeneration + 2) {
+        readinessRecovery = { entryGeneration, entryRestoreMarker, generation, restoreMarker: String(lastCompletedAt) };
+      }
       reconcileRestoreLockState();
       const currentLock = getActivePersistentLock();
       if (currentLock !== null && currentLock.sessionId !== restoreSessionId) continue;
@@ -118,6 +132,7 @@ export const WIPE_HEARTBEAT_INTERVAL_MS = 15_000;
 let wiping = false;
 let wipeFailedFrozen = false;
 let wipeGeneration = 0;
+let wipeActivityGeneration = 0;
 const activeWipeIds = new Set<string>();
 
 export const ROUTE_MEMORY_ROUTES = ['medical', 'education', 'worker'] as const;
@@ -271,6 +286,11 @@ export function incrementWipeGeneration(): number {
   return wipeGeneration;
 }
 
+function recordWipeActivity(): void {
+  wipeActivityGeneration++;
+  incrementWipeGeneration();
+}
+
 function notifyWipeStateChanged() {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event('tulongph-wipe-state-changed'));
 }
@@ -283,27 +303,21 @@ if (privacyChannel) {
     const message = parsePrivacyMessage(event.data);
     if (!message) return;
     if (message.type === 'wipe-start') {
-      wipeGeneration++;
+      recordWipeActivity();
       activeWipeIds.add(message.wipeId);
       notifyWipeStateChanged();
       purgePrintArtifacts();
     }
     if (message.type === 'wipe-complete') {
-      wipeGeneration++;
+      recordWipeActivity();
       activeWipeIds.delete(message.wipeId);
       wiping = true;
       purgePrintArtifacts();
-      try {
-        if (typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
-          localStorage.removeItem(KEYS.SHARED_CONTEXT);
-        }
-      } catch {
-        /* Ignore storage error during peer wipe cleanup. */
-      }
       try { sessionStorage.clear(); } catch { window.alert('Burahin ang session data sa browser bago umalis.'); }
       window.dispatchEvent(new Event('tulongph-data-cleared'));
     }
     if (message.type === 'wipe-failed') {
+      recordWipeActivity();
       wipeFailedFrozen = true;
       activeWipeIds.delete(message.wipeId);
       if (activeWipeIds.size === 0 && !hasActiveWipeMarker()) {
@@ -375,7 +389,7 @@ if (backupChannel) {
 
 export function beginBackupRestore(): RestoreSessionToken | null {
   reconcileRestoreLockState();
-  if (restoreLockActive || isWipingInProgress() || getActivePersistentLock() !== null) return null;
+  if (restoreLockActive || isWipingInProgress() || isWipeFailedFrozen() || getActivePersistentLock() !== null) return null;
   lastCompletedAt = Math.max(lastCompletedAt, Number(localStorage.getItem(RESTORE_COMPLETED_KEY)) || 0);
   const startedAt = Math.max(Date.now(), lastCompletedAt + 1);
   const sessionId = crypto.randomUUID();
@@ -443,7 +457,7 @@ if (typeof window !== 'undefined') {
       if (event.newValue) {
         const lease = parseWipeLease(event.newValue);
         if (lease && Date.now() - lease.heartbeatAt < WIPE_LEASE_TTL_MS) {
-          wipeGeneration++;
+          recordWipeActivity();
           activeWipeIds.add(id);
           notifyWipeStateChanged();
           purgePrintArtifacts();
@@ -460,19 +474,13 @@ if (typeof window !== 'undefined') {
           activeWipeIds.delete(outcome.wipeId);
         }
         if (outcome.status === 'complete') {
-          wipeGeneration++;
+          recordWipeActivity();
           wiping = true;
           purgePrintArtifacts();
-          try {
-            if (typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
-              localStorage.removeItem(KEYS.SHARED_CONTEXT);
-            }
-          } catch {
-            /* Ignore storage error during peer wipe cleanup. */
-          }
           try { sessionStorage.clear(); } catch { window.alert('Burahin ang session data sa browser bago umalis.'); }
           window.dispatchEvent(new Event('tulongph-data-cleared'));
         } else if (outcome.status === 'failed') {
+          recordWipeActivity();
           wipeFailedFrozen = true;
           if (activeWipeIds.size === 0 && !hasActiveWipeMarker()) {
             wiping = false;
@@ -485,7 +493,7 @@ if (typeof window !== 'undefined') {
       return;
     }
     if (event.key === null && !privacyChannel && !hasActiveWipeMarker()) {
-      wipeGeneration++;
+      recordWipeActivity();
       wiping = true;
       purgePrintArtifacts();
       try { sessionStorage.clear(); } catch { window.alert('Burahin ang session data sa browser bago umalis.'); }
@@ -739,7 +747,11 @@ export function applySharedFamilyContextToPatient(patient: PatientProfile, conte
   return next;
 }
 
-export function mergeEducationSharedContext<T extends object>(profile: T, context: SharedFamilyContext): T {
+export function mergeEducationSharedContext<T extends object>(
+  profile: T,
+  context: SharedFamilyContext,
+  options?: { hasSavedIncome?: boolean },
+): T {
   const current = profile as Record<string, unknown>;
   const { address, matchesContext } = mergeSharedAddress(current, context);
   const merged = { ...current, ...address };
@@ -752,13 +764,13 @@ export function mergeEducationSharedContext<T extends object>(profile: T, contex
   if (context.isPWD && current.isPWD !== true) merged.isPWD = true;
   if (context.isOFW && current.isOWWADependent !== true) merged.isOWWADependent = true;
   if (context.isSoloParent && current.isSoloParentDependent !== true) merged.isSoloParentDependent = true;
-  if (
-    context.monthlyIncome !== undefined
+  const annualized = context.monthlyIncome !== undefined
     && Number.isFinite(context.monthlyIncome)
     && context.monthlyIncome > 0
-    && (current.annualHouseholdIncome === 0 || current.annualHouseholdIncome === undefined)
-  ) {
-    merged.annualHouseholdIncome = Math.round(context.monthlyIncome * 12);
+    ? Math.round(context.monthlyIncome * 12) : NaN;
+  const hasSavedIncome = options?.hasSavedIncome ?? (current.annualHouseholdIncome !== 0 && current.annualHouseholdIncome !== undefined);
+  if (!hasSavedIncome && Number.isFinite(annualized) && annualized > 0) {
+    merged.annualHouseholdIncome = annualized;
   }
   return merged as T;
 }
@@ -1002,19 +1014,88 @@ export async function loadMedicalCase(): Promise<MedicalCase> {
   return loadSimpleRecord<MedicalCase>(KEYS.CASE, defaultMedicalCase);
 }
 
+const IDB_WRITE_CANCELLED = new Error('IDB_WRITE_CANCELLED');
+
+async function guardedIdbUpdate(
+  key: string,
+  canCommit: () => boolean,
+  updater: (current: unknown) => unknown,
+  store?: ReturnType<typeof createStore>,
+): Promise<boolean> {
+  const guardedUpdater = (current: unknown) => {
+    if (!canCommit()) throw IDB_WRITE_CANCELLED;
+    return updater(current);
+  };
+  try {
+    // Minimal storage mocks may only provide set().
+    if (typeof update === 'function') await update(key, guardedUpdater, store);
+    else await set(key, guardedUpdater(undefined), store);
+    return true;
+  } catch (error) {
+    if (error === IDB_WRITE_CANCELLED) return false;
+    throw error;
+  }
+}
+
+async function saveGuardedRecord(
+  key: string,
+  value: unknown,
+  expectedGeneration: number | undefined,
+  token?: RestoreSessionToken,
+  store?: ReturnType<typeof createStore>,
+): Promise<boolean> {
+  if (token !== undefined) {
+    const entryGeneration = expectedGeneration ?? getWipeGeneration();
+    assertRestoreWriteCurrent(token, entryGeneration);
+    return guardedIdbUpdate(key, () => {
+      assertRestoreWriteCurrent(token, entryGeneration);
+      return true;
+    }, () => value, store);
+  }
+
+  if (typeof window === 'undefined') return false;
+  // Checking the restore lock can advance the generation after an unseen peer restore.
+  const entryGeneration = expectedGeneration ?? getWipeGeneration();
+  let restoreMarker = localStorage.getItem(RESTORE_COMPLETED_KEY);
+  const hydratedRestoreMarker = key === KEYS.DOCUMENTS ? loadedDocumentsRestoreMarker : undefined;
+  const wipeActivityAtEntry = wipeActivityGeneration;
+  const canWrite = () => !isWipingInProgress() && !isWipeFailedFrozen() && canWriteDuringRestore(undefined);
+  if (!canWrite() || entryGeneration !== getWipeGeneration()) return false;
+
+  let generation = entryGeneration;
+  const canCommit = () => canWrite() && wipeActivityAtEntry === wipeActivityGeneration
+    && generation === getWipeGeneration() && restoreMarker === localStorage.getItem(RESTORE_COMPLETED_KEY);
+  await ensureReadyForStorage();
+  const recovery = readinessRecovery;
+  if (expectedGeneration === undefined && recovery?.entryGeneration === generation && recovery.entryRestoreMarker === restoreMarker) {
+    generation = recovery.generation;
+    restoreMarker = recovery.restoreMarker;
+  }
+  // Reconciliation can advance the generation without refreshing the caller's documents.
+  if (hydratedRestoreMarker !== undefined && hydratedRestoreMarker !== restoreMarker
+    && !(expectedGeneration === undefined && recovery?.entryRestoreMarker === hydratedRestoreMarker
+      && recovery.generation === generation && recovery.restoreMarker === restoreMarker)) return false;
+  if (!canCommit()) return false;
+  return guardedIdbUpdate(key, canCommit, () => value, store);
+}
+
+function assertRestoreWriteCurrent(token: RestoreSessionToken, generation: number): void {
+  if (typeof window === 'undefined' || !canWriteDuringRestore(token) || isWipingInProgress()
+    || isWipeFailedFrozen() || generation !== getWipeGeneration()) {
+    throw new Error('RESTORE_SESSION_LOST');
+  }
+}
+
 export async function saveDocuments(docs: StoredDocument[], expectedGeneration?: number, token?: RestoreSessionToken): Promise<void> {
-  if (token === undefined) await ensureReadyForStorage();
-  if (typeof window === 'undefined' || isWipingInProgress()) return;
-  if (!canWriteDuringRestore(token)) return;
-  const generationToCheck = expectedGeneration ?? wipeGeneration;
-  if (generationToCheck !== wipeGeneration) return;
-  await set(KEYS.DOCUMENTS, docs);
+  await saveGuardedRecord(KEYS.DOCUMENTS, docs, expectedGeneration, token);
 }
 
 export async function loadDocuments(): Promise<StoredDocument[]> {
   await ensureReadyForStorage();
   if (typeof window === 'undefined') return [];
+  const restoreMarker = localStorage.getItem(RESTORE_COMPLETED_KEY);
   const docs = await get<StoredDocument[]>(KEYS.DOCUMENTS);
+  loadedDocumentsRestoreMarker = restoreMarker;
   return docs || [];
 }
 
@@ -1159,7 +1240,7 @@ export async function clearAllUserData(): Promise<void> {
   const markerKey = `${WIPE_ACTIVE_PREFIX}${wipeId}`;
   const startedAt = Date.now();
 
-  wipeGeneration++;
+  recordWipeActivity();
   activeWipeIds.add(wipeId);
   notifyWipeStateChanged();
   purgePrintArtifacts();
@@ -1609,10 +1690,12 @@ export async function clearSharedFamilyContext(): Promise<void> {
 }
 
 export async function saveWorkerSession(data: WorkerSessionData, token?: RestoreSessionToken): Promise<void> {
-  if (token === undefined) await ensureReadyForStorage();
-  if (typeof window === 'undefined' || isWipingInProgress()) return;
-  if (!canWriteDuringRestore(token)) return;
-  await set(KEYS.WORKER, normalizeWorkerSession(data), workerSessionStore);
+  const generation = getWipeGeneration();
+  const committed = await saveGuardedRecord(KEYS.WORKER, normalizeWorkerSession(data), generation, token, workerSessionStore);
+  if (committed && token !== undefined) {
+    assertRestoreWriteCurrent(token, generation);
+    localStorage.removeItem(KEYS.WORKER);
+  }
 }
 
 export async function clearWorkerSession(): Promise<void> {
@@ -1629,12 +1712,16 @@ export async function clearWorkerSession(): Promise<void> {
 export async function loadWorkerSession(): Promise<WorkerSessionData | null> {
   await ensureReadyForStorage();
   if (typeof window === 'undefined') return null;
-  const generation = wipeGeneration;
+  const generation = getWipeGeneration();
+  const entryRestoreCompletedAt = localStorage.getItem(RESTORE_COMPLETED_KEY);
+  const migrationStillCurrent = () => localStorage.getItem(RESTORE_COMPLETED_KEY) === entryRestoreCompletedAt
+    && !isWipingInProgress() && !isWipeFailedFrozen() && generation === getWipeGeneration();
   let saved: WorkerSessionData | undefined;
   try { saved = await get<WorkerSessionData>(KEYS.WORKER, workerSessionStore); } catch {
     // Continue to the legacy localStorage draft when IndexedDB is unavailable.
   }
-  if (isWipingInProgress() || generation !== wipeGeneration) return null;
+  const canMigrate = canWriteDuringRestore(undefined);
+  if (!migrationStillCurrent()) return null;
   const normalized = normalizeWorkerSession(saved);
   if (normalized) return normalized;
 
@@ -1643,15 +1730,35 @@ export async function loadWorkerSession(): Promise<WorkerSessionData | null> {
   if (!legacy) return null;
   let data: WorkerSessionData | null;
   try { data = normalizeWorkerSession(JSON.parse(legacy)); } catch { return null; }
-  if (!data) return null;
+  if (!data || !canMigrate) return data;
+  let existing: WorkerSessionData | null = null;
+  let committed = false;
+  let legacyInvalidated = false;
   try {
-    if (isWipingInProgress() || generation !== wipeGeneration) return null;
-    await set(KEYS.WORKER, data, workerSessionStore);
-    localStorage.removeItem(KEYS.WORKER);
+    committed = await guardedIdbUpdate(KEYS.WORKER, () => canWriteDuringRestore(undefined) && migrationStillCurrent(), current => {
+      existing = normalizeWorkerSession(current);
+      if (existing) return current;
+      if (localStorage.getItem(KEYS.WORKER) !== legacy) {
+        legacyInvalidated = true;
+        throw IDB_WRITE_CANCELLED;
+      }
+      return data;
+    }, workerSessionStore);
   } catch {
     // Keep the legacy record until IndexedDB becomes available, and allow the caller to restore it.
   }
-  return data;
+  const canWrite = canWriteDuringRestore(undefined);
+  if (!migrationStillCurrent()) return null;
+  if (legacyInvalidated || localStorage.getItem(KEYS.WORKER) !== legacy) {
+    let verified: unknown;
+    try { verified = await get(KEYS.WORKER, workerSessionStore); } catch { /* No draft can be verified. */ }
+    canWriteDuringRestore(undefined);
+    return migrationStillCurrent() ? normalizeWorkerSession(verified) : null;
+  }
+  if (committed && canWrite) {
+    try { localStorage.removeItem(KEYS.WORKER); } catch { /* The committed draft is still available. */ }
+  }
+  return existing ?? data;
 }
 
 async function requestServiceWorkerCacheClear(): Promise<boolean> {

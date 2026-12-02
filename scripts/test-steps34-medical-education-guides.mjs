@@ -950,10 +950,12 @@ test('a failed-wipe freeze alone blocks the 500ms iframe print callback with the
   tab.iframe.onload();
   const peer = [...bus.channels].find(channel => channel.name === 'tulongph-privacy');
   peer.onmessage({ data: { type: 'wipe-failed', wipeId: 'peer-failed-test' } });
-  assert.equal(tab.storage.getWipeGeneration(), generation);
+  assert.equal(tab.storage.getWipeGeneration(), generation + 1);
   assert.equal(tab.storage.isWipingInProgress(), false);
   assert.equal(tab.storage.isWipeFailedFrozen(), true);
   assert.equal(tab.iframe.isConnected, true);
+  // Hold the print guard's generation constant to exercise the freeze on its own.
+  tab.storage.getWipeGeneration = () => generation;
   tab.runTimers(500);
   assert.equal(tab.iframe.printed, 0);
   assert.equal(printPdfDocument(pdf, generation), false);

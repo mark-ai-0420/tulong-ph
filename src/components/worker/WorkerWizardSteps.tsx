@@ -78,7 +78,6 @@ export function WorkerWizardSteps({
     cityMunicipality: profile.cityMunicipality,
     barangay: profile.barangay,
     regionalDailyWage: profile.regionalDailyWage,
-    isPWD: profile.hasDisabilityOrDependent,
     ...(profile.sector === 'ofw' ? { isOFW: true } : {}),
     sourcePillar: 'worker' as const,
   };

@@ -105,7 +105,9 @@ export default function EducationPage() {
         const beforeMerge = normalizeLocatedProfile(saved);
         let next = beforeMerge;
         if (shared) {
-          next = mergeEducationSharedContext(beforeMerge, shared) as LocatedEducationProfile;
+          const hasSavedIncome = Boolean(saved && typeof saved.annualHouseholdIncome === 'number'
+            && Number.isFinite(saved.annualHouseholdIncome) && saved.annualHouseholdIncome >= 0);
+          next = mergeEducationSharedContext(beforeMerge, shared, { hasSavedIncome });
           const fromOther = Boolean(shared.sourcePillar && shared.sourcePillar !== 'education');
           const changed = JSON.stringify(next) !== JSON.stringify(beforeMerge);
           if (fromOther && changed) {

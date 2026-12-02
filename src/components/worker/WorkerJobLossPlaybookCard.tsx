@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useId } from 'react';
 import { civicCard, civicLabel, civicSecondary, civicTextarea } from '@/components/shared/civicStyles';
+import { useWorksheetCopy, worksheetPrivacyNotice } from '@/components/shared/useWorksheetPrivacy';
 import type { Language } from '@/lib/i18n';
-import { getWipeGeneration, isWipeFailedFrozen, isWipingInProgress, type WorkerWorksheetFields } from '@/lib/storage';
+import type { WorkerWorksheetFields } from '@/lib/storage';
 import {
   buildHrDemandLetter,
   getJobLoss72HourSteps,
@@ -24,60 +25,17 @@ interface Props {
 
 const summaryStyle = 'min-h-[44px] cursor-pointer rounded-lg py-3 text-sm font-bold text-slate-900 focus-ring';
 
-function tryLegacyCopy(letter: string, button: HTMLButtonElement) {
-  if (typeof document.execCommand !== 'function') return false;
-  const textarea = document.createElement('textarea');
-  textarea.value = letter;
-  textarea.readOnly = true;
-  textarea.style.position = 'fixed';
-  textarea.style.insetInlineStart = '-9999px';
-  document.body.appendChild(textarea);
-  try {
-    textarea.focus({ preventScroll: true });
-    textarea.select();
-    return document.execCommand('copy') === true;
-  } catch {
-    return false;
-  } finally {
-    textarea.remove();
-    if (button.isConnected) button.focus({ preventScroll: true });
-  }
-}
-
 export function WorkerJobLossPlaybookCard({ profile, worksheet, result, language, onOpenDemandLetter }: Props) {
   const id = useId();
-  const manualTextarea = useRef<HTMLTextAreaElement>(null);
-  const copyAttempt = useRef(0);
-  const [copyStatus, setCopyStatus] = useState<{ outcome: 'idle' | 'copied' | 'manual' }>({ outcome: 'idle' });
   const showJobLossPack = shouldShowJobLossPack(profile);
   const remittanceMode = getUnremittedGuideMode(profile);
   const labels = getWorkerJobLossCopy(language);
-  const letter = showJobLossPack ? buildHrDemandLetter(profile, worksheet, result, language) : '';
-
-  useEffect(() => {
-    if (copyStatus.outcome !== 'manual' || isWipingInProgress() || isWipeFailedFrozen()) return;
-    manualTextarea.current?.focus();
-    manualTextarea.current?.select();
-  }, [copyStatus]);
-
-  async function copyLetter(button: HTMLButtonElement) {
-    const attempt = ++copyAttempt.current;
-    const generation = getWipeGeneration();
-    const canFinish = () => button.isConnected && attempt === copyAttempt.current
-      && !isWipingInProgress() && !isWipeFailedFrozen() && generation === getWipeGeneration();
-    if (!canFinish()) return;
-    setCopyStatus({ outcome: 'idle' });
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(letter);
-        if (canFinish()) setCopyStatus({ outcome: 'copied' });
-        return;
-      }
-    } catch {
-      // Older browsers may still allow copy within a user gesture.
-    }
-    if (canFinish()) setCopyStatus({ outcome: tryLegacyCopy(letter, button) ? 'copied' : 'manual' });
-  }
+  const { suppressed, previewRef, fallbackRef, fallback, status, copy } = useWorksheetCopy({
+    writesBlocked: !showJobLossPack,
+    copiedMessage: labels.copied,
+    manualMessage: labels.manual,
+  });
+  const letter = showJobLossPack && !suppressed ? buildHrDemandLetter(profile, worksheet, result, language) : '';
 
   if (!showJobLossPack && remittanceMode === 'hidden') return null;
   const remittanceSteps = remittanceMode === 'hidden' ? null : (
@@ -108,20 +66,20 @@ export function WorkerJobLossPlaybookCard({ profile, worksheet, result, language
       </ol>
       <details className="border-t border-[#E2DFD6] pt-2">
         <summary className={summaryStyle}>{labels.title}</summary>
-        <div className="space-y-3 pt-2">
+        {suppressed ? <p role="status" className="pt-2 text-sm text-slate-800">{worksheetPrivacyNotice[language]}</p> : <div ref={node => { previewRef.current = node; }} className="space-y-3 pt-2">
           <p className="whitespace-pre-wrap break-words rounded-xl border border-[#E2DFD6] bg-stone-50 p-4 text-sm text-slate-800">{letter}</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className={civicSecondary} onClick={event => void copyLetter(event.currentTarget)}>{labels.copyButton}</button>
+            <button type="button" className={civicSecondary} onClick={() => void copy(letter)}>{labels.copyButton}</button>
             <button type="button" className={civicSecondary} onClick={onOpenDemandLetter}>{labels.openPacket}</button>
           </div>
           <p role="status" aria-live="polite" className="text-sm text-slate-800">
-            {copyStatus.outcome === 'copied' ? labels.copied : copyStatus.outcome === 'manual' ? labels.manual : ''}
+            {status}
           </p>
-          {copyStatus.outcome === 'manual' && <div>
+          {fallback && <div>
             <label htmlFor={`${id}-manual`} className={civicLabel}>{labels.manualLabel}</label>
-            <textarea id={`${id}-manual`} ref={manualTextarea} rows={6} readOnly value={letter} className={civicTextarea} />
+            <textarea id={`${id}-manual`} ref={fallbackRef} rows={6} readOnly value={fallback} className={civicTextarea} />
           </div>}
-        </div>
+        </div>}
       </details>
     </section>}
     {remittanceMode === 'open' && <section className={civicCard} aria-labelledby={`${id}-remittance`}>

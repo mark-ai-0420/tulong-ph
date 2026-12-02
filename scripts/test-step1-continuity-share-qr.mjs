@@ -87,13 +87,33 @@ function createSharedBus() {
   };
 }
 
+function createIdbMock() {
+  const records = new Map();
+  const workerRecords = new Map();
+  const workerStore = {};
+  const recordsFor = store => store === workerStore ? workerRecords : records;
+  return {
+    records,
+    workerRecords,
+    createStore: () => workerStore,
+    get: async (key, store) => recordsFor(store).get(key),
+    set: async (key, value, store) => { recordsFor(store).set(key, value); },
+    update: async (key, updater, store) => {
+      const data = recordsFor(store);
+      data.set(key, updater(data.get(key)));
+    },
+    del: async (key, store) => { recordsFor(store).delete(key); },
+    clear: async store => { recordsFor(store).clear(); },
+  };
+}
+
 async function loadStorageAndRouteMemoryVm({
   local = createStorageMock(),
   session = createStorageMock(),
   bus = createSharedBus(),
   broadcastEnabled = true,
   cachesMock = { keys: async () => [], delete: async () => true },
-  idbFailClear = false,
+  idb = createIdbMock(),
   fixedNow = null,
 } = {}) {
   const storageSrc = await readFile(new URL('../src/lib/storage.ts', import.meta.url), 'utf8');
@@ -140,18 +160,6 @@ async function loadStorageAndRouteMemoryVm({
     clear: () => local.clear(),
   };
 
-  const idbData = new Map();
-  const idbMock = {
-    createStore: () => ({}),
-    get: async k => idbData.get(k),
-    set: async (k, v) => { idbData.set(k, v); },
-    del: async k => { idbData.delete(k); },
-    clear: async () => {
-      if (idbFailClear) throw new Error('Simulated IDB clear failure');
-      idbData.clear();
-    },
-  };
-
   const DateOverride = fixedNow !== null
     ? class FrozenDate extends Date {
       static now() { return fixedNow; }
@@ -177,7 +185,7 @@ async function loadStorageAndRouteMemoryVm({
     exports: storageExports,
     module: { exports: storageExports },
     require: id => {
-      if (id === 'idb-keyval') return idbMock;
+      if (id === 'idb-keyval') return idb;
       if (id === './printLifecycle.ts') return { purgePrintArtifacts: () => 0 };
       if (id === './data/phLocations.ts') return { getCity, getProvince, resolveLocationMetadata };
       if (id === './gwaTracker.ts') return { isGWATrackerRecord };
@@ -834,6 +842,436 @@ test('Step 1E: gate-held concurrency races (post-wipe resurrection fence, reconc
     },
   }, { filename: 'qrPosterPdfBuilder.ts' });
   assert.throws(() => posterExports.buildQrPosterPdf('taglish'), /disabled|wipe/i);
+});
+
+const workerKey = 'tulongph_worker_session';
+const documentsKey = 'tulong_documents';
+const restoreLockKey = 'tulongph_restore_lock_session';
+const restoreCompletedKey = 'tulongph_restore_completed_at';
+const legacyWorker = JSON.stringify({ worksheetName: 'Legacy Worker' });
+const newerWorker = { worksheetName: 'Newer Worker', monthlySalary: 25000, extraField: 'preserve stored record' };
+
+function pauseIdb(idb, method, key, { after = false, error } = {}) {
+  const entered = Promise.withResolvers();
+  const released = Promise.withResolvers();
+  const original = idb[method];
+  idb[method] = async (...args) => {
+    if (args[0] !== key) return original(...args);
+    idb[method] = original;
+    const [settlement] = after ? await Promise.allSettled([original(...args)]) : [];
+    entered.resolve();
+    await released.promise;
+    if (error) throw error;
+    if (settlement?.status === 'rejected') throw settlement.reason;
+    return settlement ? settlement.value : original(...args);
+  };
+  return { entered: entered.promise, release: released.resolve };
+}
+
+function deliverPeerWipe(bus, transport, status, wipeId = 'peer-wipe') {
+  if (transport === 'broadcast') {
+    const Channel = bus.createBroadcastChannelClass();
+    const sender = new Channel('tulongph-privacy');
+    sender.postMessage({ type: `wipe-${status}`, wipeId });
+    sender.close();
+  } else if (status === 'start') {
+    const startedAt = Date.now();
+    bus.emitStorage(null, `tulongph-wipe-active:${wipeId}`, JSON.stringify({ startedAt, heartbeatAt: startedAt }));
+  } else {
+    bus.emitStorage(null, 'tulongph-wipe-outcome', JSON.stringify({ status, wipeId }));
+  }
+}
+
+for (const wipe of ['peer failure', 'local completion']) {
+  test(`Worker and vault saves stop on wipe ${wipe} during storage readiness`, async () => {
+    const bus = createSharedBus();
+    const idb = createIdbMock();
+    const { storage } = await loadStorageAndRouteMemoryVm({ bus, idb });
+    const pause = pauseIdb(idb, 'get', 'tulongph_restore_journal');
+    const worker = storage.saveWorkerSession(newerWorker);
+    const documents = storage.saveDocuments([{ id: 'draft-document' }]);
+    await pause.entered;
+    if (wipe === 'peer failure') {
+      deliverPeerWipe(bus, 'broadcast', 'failed');
+    } else {
+      await storage.clearAllUserData();
+      assert.equal(storage.isWipingInProgress(), false);
+      assert.equal(storage.isWipeFailedFrozen(), false);
+    }
+    pause.release();
+    await Promise.all([worker, documents]);
+    assert.equal(idb.workerRecords.has(workerKey), false);
+    assert.equal(idb.records.has(documentsKey), false);
+  });
+}
+
+test('queued vault save preserves documents restored by a peer during storage readiness', async () => {
+  const local = createStorageMock();
+  const idb = createIdbMock();
+  const writer = await loadStorageAndRouteMemoryVm({ local, idb, broadcastEnabled: false });
+  const peer = await loadStorageAndRouteMemoryVm({ local, idb, broadcastEnabled: false });
+  const pause = pauseIdb(idb, 'get', 'tulongph_restore_journal');
+  const pending = writer.storage.saveDocuments([{ id: 'stale-document' }]);
+  await pause.entered;
+
+  const restored = [{ id: 'restored-document' }];
+  try {
+    const token = peer.storage.beginBackupRestore();
+    assert.equal(typeof token, 'symbol');
+    await peer.storage.saveDocuments(restored, undefined, token);
+    peer.storage.finishBackupRestore(token, true);
+    assert.equal(writer.storage.getWipeGeneration(), 0, 'writer has received no restore notifications');
+    assert.ok(local.getItem(restoreCompletedKey));
+  } finally {
+    pause.release();
+    await pending;
+  }
+
+  assert.deepEqual(idb.records.get(documentsKey), restored);
+});
+
+for (const reconcileFirst of [false, true]) {
+  test(`stale hydrated vault save preserves an unannounced peer restore after ${reconcileFirst ? 'readiness reconciliation' : 'two consecutive saves'}`, async () => {
+    const local = createStorageMock();
+    const idb = createIdbMock();
+    const writer = await loadStorageAndRouteMemoryVm({ local, idb, broadcastEnabled: false });
+    const peer = await loadStorageAndRouteMemoryVm({ local, idb, broadcastEnabled: false });
+    const original = [{ id: 'original-document' }];
+    idb.records.set(documentsKey, original);
+    const staleDocs = await writer.storage.loadDocuments();
+    assert.deepEqual(staleDocs, original);
+    const generation = writer.storage.getWipeGeneration();
+
+    const restored = [{ id: 'restored-document' }];
+    const token = peer.storage.beginBackupRestore();
+    assert.equal(typeof token, 'symbol');
+    await peer.storage.saveDocuments(restored, undefined, token);
+    peer.storage.finishBackupRestore(token, true);
+    assert.ok(local.getItem(restoreCompletedKey));
+    assert.equal(writer.storage.getWipeGeneration(), generation, 'writer has received no restore notifications');
+
+    if (reconcileFirst) {
+      await writer.storage.ensureReadyForStorage();
+      assert.equal(writer.storage.getWipeGeneration(), generation + 1);
+    }
+    await writer.storage.saveDocuments(staleDocs);
+    assert.deepEqual(idb.records.get(documentsKey), restored);
+    if (!reconcileFirst) {
+      assert.equal(writer.storage.getWipeGeneration(), generation + 1);
+      await writer.storage.saveDocuments(staleDocs);
+      assert.deepEqual(idb.records.get(documentsKey), restored);
+    }
+
+    const reloaded = await writer.storage.loadDocuments();
+    assert.deepEqual(reloaded, restored);
+    const updated = [...reloaded, { id: 'new-document' }];
+    await writer.storage.saveDocuments(updated);
+    assert.deepEqual(idb.records.get(documentsKey), updated);
+  });
+}
+
+test('first implicit vault save can follow local abandoned restore recovery after hydration', async () => {
+  const local = createStorageMock();
+  const idb = createIdbMock();
+  const bus = createSharedBus();
+  const writer = await loadStorageAndRouteMemoryVm({ local, idb, bus, fixedNow: 15100 });
+  const peer = await loadStorageAndRouteMemoryVm({ local, idb, bus, fixedNow: 100 });
+  const original = [{ id: 'original-document' }];
+  idb.records.set(documentsKey, original);
+  const hydrated = await writer.storage.loadDocuments();
+  assert.deepEqual(hydrated, original);
+
+  const token = peer.storage.beginBackupRestore();
+  assert.equal(typeof token, 'symbol');
+  await peer.storage.saveRestoreJournal(token, { documents: original });
+  await peer.storage.saveDocuments([{ id: 'partial-document' }], undefined, token);
+  assert.equal(local.getItem(restoreCompletedKey), null);
+
+  await writer.storage.ensureReadyForStorage();
+  assert.ok(local.getItem(restoreCompletedKey), 'local recovery advanced the restore marker');
+  assert.deepEqual(idb.records.get(documentsKey), original);
+
+  const updated = [...hydrated, { id: 'new-document' }];
+  await writer.storage.saveDocuments(updated);
+  assert.deepEqual(idb.records.get(documentsKey), updated);
+});
+
+test('ordinary Worker and vault writes recheck wipe state in the paused IndexedDB updater', async t => {
+  for (const [key, status] of [[workerKey, 'start'], [workerKey, 'failed'], [documentsKey, 'start'], [documentsKey, 'failed']]) {
+    await t.test(`${key}: peer wipe ${status}`, async () => {
+      const bus = createSharedBus();
+      const idb = createIdbMock();
+      const { storage } = await loadStorageAndRouteMemoryVm({ bus, idb });
+      const pause = pauseIdb(idb, 'update', key);
+      const pending = key === workerKey ? storage.saveWorkerSession(newerWorker) : storage.saveDocuments([{ id: 'draft-document' }]);
+      await pause.entered;
+      deliverPeerWipe(bus, 'broadcast', status);
+      pause.release();
+      await pending;
+      assert.equal(idb.workerRecords.has(workerKey), false);
+      assert.equal(idb.records.has(documentsKey), false);
+    });
+  }
+});
+
+test('ordinary writes preserve the upload generation and propagate genuine IndexedDB errors', async () => {
+  const idb = createIdbMock();
+  const { storage } = await loadStorageAndRouteMemoryVm({ idb });
+  const generation = storage.getWipeGeneration();
+  storage.incrementWipeGeneration();
+  const error = new Error('Simulated IndexedDB failure');
+  idb.update = async () => { throw error; };
+  await storage.saveDocuments([], generation);
+  await assert.rejects(storage.saveDocuments([], storage.getWipeGeneration()), cause => cause === error);
+  await assert.rejects(storage.saveWorkerSession(newerWorker), cause => cause === error);
+});
+
+test('peer wipe failure advances generation and prevents a new restore on both transports', async t => {
+  for (const transport of ['broadcast', 'storage']) {
+    await t.test(transport, async () => {
+      const bus = createSharedBus();
+      const { storage, local } = await loadStorageAndRouteMemoryVm({ bus, broadcastEnabled: transport === 'broadcast' });
+      const generation = storage.getWipeGeneration();
+      deliverPeerWipe(bus, transport, 'failed');
+      assert.equal(storage.getWipeGeneration(), generation + 1);
+      assert.equal(storage.isWipeFailedFrozen(), true);
+      assert.equal(storage.beginBackupRestore(), null);
+      assert.equal(local.getItem(restoreLockKey), null);
+    });
+  }
+});
+
+test('restore writes reject token loss and delayed peer wipe failure at the IndexedDB write boundary', async t => {
+  for (const key of [workerKey, documentsKey]) {
+    for (const interruption of ['token loss', 'broadcast', 'storage']) {
+      await t.test(`${key}: ${interruption}`, async () => {
+        const bus = createSharedBus();
+        const idb = createIdbMock();
+        const { storage, local } = await loadStorageAndRouteMemoryVm({ bus, idb, broadcastEnabled: interruption === 'broadcast' });
+        local.setItem(workerKey, legacyWorker);
+        const token = storage.beginBackupRestore();
+        assert.equal(typeof token, 'symbol');
+        const snapshot = { workerSession: await storage.loadWorkerSession() };
+        await storage.saveRestoreJournal(token, snapshot);
+        const journalSession = local.getItem('tulongph_restore_journal_session');
+        const generation = storage.getWipeGeneration();
+        const lease = local.getItem(restoreLockKey);
+
+        const pause = pauseIdb(idb, 'update', key);
+        const pending = key === workerKey ? storage.saveWorkerSession(newerWorker, token) : storage.saveDocuments([], undefined, token);
+        await pause.entered;
+        if (interruption === 'token loss') {
+          local.removeItem(restoreLockKey);
+        } else {
+          deliverPeerWipe(bus, interruption, 'failed');
+          assert.equal(local.getItem(restoreLockKey), lease, 'wipe outcome leaves the token lease active');
+          assert.equal(storage.getWipeGeneration(), generation + 1, 'restore detects the wipe and skips rollback');
+        }
+        pause.release();
+        await assert.rejects(pending, { message: 'RESTORE_SESSION_LOST' });
+        if (interruption !== 'token loss') storage.finishBackupRestore(token, false);
+        assert.equal(idb.records.get(`tulongph_restore_journal_${journalSession}`).snapshot, snapshot);
+        assert.equal(snapshot.workerSession.worksheetName, 'Legacy Worker');
+        assert.equal(local.getItem(workerKey), legacyWorker);
+        assert.equal(idb.workerRecords.has(workerKey), false);
+        assert.equal(idb.records.has(documentsKey), false);
+      });
+    }
+  }
+});
+
+test('legacy Worker migration keeps a newer IndexedDB draft on commit and on transaction rejection', async t => {
+  for (const reject of [false, true]) {
+    await t.test(reject ? 'transaction rejects' : 'transaction commits', async () => {
+      const idb = createIdbMock();
+      const { storage, local } = await loadStorageAndRouteMemoryVm({ idb });
+      local.setItem(workerKey, legacyWorker);
+      let attemptedValue;
+      if (reject) {
+        idb.update = async (key, updater) => {
+          attemptedValue = updater(idb.workerRecords.get(key));
+          throw new Error('Simulated transaction rejection');
+        };
+      }
+      const pause = pauseIdb(idb, 'update', workerKey);
+      const loading = storage.loadWorkerSession();
+      await pause.entered;
+      idb.workerRecords.set(workerKey, newerWorker);
+      pause.release();
+      assert.equal((await loading).worksheetName, newerWorker.worksheetName);
+      assert.equal(idb.workerRecords.get(workerKey), newerWorker);
+      if (reject) assert.equal(attemptedValue, newerWorker);
+      assert.equal(local.getItem(workerKey), reject ? legacyWorker : null);
+    });
+  }
+});
+
+test('legacy Worker migration stays empty when a silent peer wipe clears both stores', async t => {
+  for (const after of [false, true]) {
+    await t.test(after ? 'after commit before settlement' : 'before the updater', async () => {
+      const idb = createIdbMock();
+      const { storage, local } = await loadStorageAndRouteMemoryVm({ idb });
+      const wiper = await loadStorageAndRouteMemoryVm({ idb, local });
+      local.setItem(workerKey, legacyWorker);
+      const pause = pauseIdb(idb, 'update', workerKey, { after });
+      const loading = storage.loadWorkerSession();
+      await pause.entered;
+      assert.equal(idb.workerRecords.has(workerKey), after);
+      await wiper.storage.clearAllUserData();
+      const reads = [];
+      const get = idb.get;
+      idb.get = async (...args) => { reads.push(args[0]); return get(...args); };
+      pause.release();
+      assert.equal(await loading, null);
+      assert.deepEqual(reads, [workerKey]);
+      assert.equal(idb.workerRecords.has(workerKey), false);
+      assert.equal(local.getItem(workerKey), null);
+    });
+  }
+});
+
+test('legacy Worker migration retains local data when wipe or restore invalidates settlement', async t => {
+  for (const scenario of ['wipe before put', 'wipe after commit', 'restore after commit', 'restore on rejection', 'restore during cancellation']) {
+    await t.test(scenario, async () => {
+      const bus = createSharedBus();
+      const idb = createIdbMock();
+      const { storage, local } = await loadStorageAndRouteMemoryVm({ bus, idb });
+      local.setItem(workerKey, legacyWorker);
+      const pause = pauseIdb(idb, 'update', workerKey, {
+        after: scenario.endsWith('commit'),
+        error: scenario.endsWith('rejection') ? new Error('Simulated IndexedDB failure') : undefined,
+      });
+      const generation = storage.getWipeGeneration();
+      const loading = storage.loadWorkerSession();
+      await pause.entered;
+      if (scenario.startsWith('restore')) {
+        local.setItem(restoreCompletedKey, String(Date.now()));
+        assert.equal(storage.getWipeGeneration(), generation, 'the peer broadcast is withheld');
+      } else {
+        deliverPeerWipe(bus, 'broadcast', 'start');
+      }
+      pause.release();
+      assert.equal(await loading, null);
+      assert.equal(storage.getWipeGeneration(), generation + 1);
+      assert.equal(local.getItem(workerKey), legacyWorker);
+      assert.equal(idb.workerRecords.has(workerKey), scenario.endsWith('commit'));
+    });
+  }
+});
+
+test('legacy Worker migration verifies the current draft after the legacy source changes', async t => {
+  for (const scenario of ['new draft', 'read fails', 'invalid draft', 'restore during read', 'wipe during read', 'freeze during read']) {
+    await t.test(scenario, async () => {
+      const bus = createSharedBus();
+      const idb = createIdbMock();
+      const { storage, local } = await loadStorageAndRouteMemoryVm({ bus, idb });
+      local.setItem(workerKey, legacyWorker);
+      const update = pauseIdb(idb, 'update', workerKey);
+      const loading = storage.loadWorkerSession();
+      await update.entered;
+      const replacement = JSON.stringify({ worksheetName: 'Replacement legacy' });
+      local.setItem(workerKey, replacement);
+      const get = idb.get;
+      idb.get = async (key, store) => {
+        if (key !== workerKey) return get(key, store);
+        if (scenario === 'read fails') throw new Error('Simulated IndexedDB read failure');
+        return scenario === 'invalid draft' ? [] : newerWorker;
+      };
+      const read = pauseIdb(idb, 'get', workerKey, { after: true });
+      update.release();
+      await read.entered;
+      assert.equal(idb.workerRecords.has(workerKey), false, 'the updater must not put the invalidated draft');
+      const generation = storage.getWipeGeneration();
+      if (scenario === 'restore during read') local.setItem(restoreCompletedKey, String(Date.now()));
+      if (scenario === 'wipe during read') deliverPeerWipe(bus, 'broadcast', 'start');
+      if (scenario === 'freeze during read') deliverPeerWipe(bus, 'storage', 'failed');
+      read.release();
+      const draft = await loading;
+      if (scenario === 'new draft') assert.equal(draft.worksheetName, newerWorker.worksheetName);
+      else assert.equal(draft, null);
+      if (scenario.endsWith('during read')) assert.equal(storage.getWipeGeneration(), generation + 1);
+      assert.equal(local.getItem(workerKey), replacement);
+    });
+  }
+});
+
+test('legacy Worker migration reads through an active restore, lease cancellation, and IndexedDB failure', async t => {
+  for (const scenario of ['active restore', 'lease before put', 'lease after commit', 'IndexedDB failure']) {
+    await t.test(scenario, async () => {
+      const idb = createIdbMock();
+      const { storage, local } = await loadStorageAndRouteMemoryVm({ idb });
+      local.setItem(workerKey, legacyWorker);
+      if (scenario === 'active restore') {
+        assert.equal(typeof storage.beginBackupRestore(), 'symbol');
+        assert.equal((await storage.loadWorkerSession()).worksheetName, 'Legacy Worker');
+      } else {
+        const pause = pauseIdb(idb, 'update', workerKey, {
+          after: scenario === 'lease after commit',
+          error: scenario === 'IndexedDB failure' ? new Error('Simulated IndexedDB failure') : undefined,
+        });
+        const loading = storage.loadWorkerSession();
+        await pause.entered;
+        if (scenario.startsWith('lease')) {
+          const startedAt = Date.now();
+          local.setItem(restoreLockKey, JSON.stringify({ sessionId: 'peer-restore', startedAt, expiresAt: startedAt + 15000 }));
+        }
+        pause.release();
+        assert.equal((await loading).worksheetName, 'Legacy Worker');
+      }
+      assert.equal(local.getItem(workerKey), legacyWorker);
+      assert.equal(idb.workerRecords.has(workerKey), scenario === 'lease after commit');
+    });
+  }
+});
+
+test('a successful Worker restore retires the legacy draft even if a later IndexedDB read fails', async () => {
+  const idb = createIdbMock();
+  const { storage, local } = await loadStorageAndRouteMemoryVm({ idb });
+  local.setItem(workerKey, legacyWorker);
+  const token = storage.beginBackupRestore();
+  const snapshot = { workerSession: await storage.loadWorkerSession() };
+  await storage.saveRestoreJournal(token, snapshot);
+  await storage.saveWorkerSession(newerWorker, token);
+  await storage.clearRestoreJournal(token);
+  storage.finishBackupRestore(token, true);
+  assert.equal(local.getItem(workerKey), null);
+  assert.equal((await storage.loadWorkerSession()).worksheetName, newerWorker.worksheetName);
+  idb.get = async () => { throw new Error('Simulated IndexedDB read failure'); };
+  assert.equal(await storage.loadWorkerSession(), null);
+  assert.equal(local.getItem(workerKey), null);
+});
+
+test('delayed peer wipe completion freezes the old tab while preserving newer shared context', async t => {
+  for (const transport of ['broadcast', 'storage']) {
+    await t.test(transport, async () => {
+      const bus = createSharedBus();
+      const oldTab = await loadStorageAndRouteMemoryVm({ bus, broadcastEnabled: transport === 'broadcast' });
+      const wipeBus = createSharedBus();
+      const wiper = await loadStorageAndRouteMemoryVm({ bus: wipeBus, local: oldTab.local });
+      const newTab = await loadStorageAndRouteMemoryVm({ local: oldTab.local });
+      let outcome;
+      wipeBus.registerStorageListener({ fn: ({ key, newValue }) => {
+        if (key === 'tulongph-wipe-outcome' && newValue) outcome = JSON.parse(newValue);
+      } });
+      oldTab.session.setItem('old-tab-draft', 'private');
+      assert.equal(await oldTab.storage.saveSharedFamilyContext({ province: 'Cavite' }), true);
+      await wiper.storage.clearAllUserData();
+      assert.equal(outcome.status, 'complete');
+      assert.equal(await newTab.storage.loadSharedFamilyContext(), null);
+      assert.equal(await newTab.storage.saveSharedFamilyContext({ province: 'Laguna' }), true);
+      const generation = oldTab.storage.getWipeGeneration();
+      let cleared = 0;
+      oldTab.win.addEventListener('tulongph-data-cleared', () => { cleared++; });
+      deliverPeerWipe(bus, transport, 'complete', outcome.wipeId);
+      assert.equal(oldTab.storage.getWipeGeneration(), generation + 1);
+      assert.equal(oldTab.storage.isWipingInProgress(), true);
+      assert.equal(await oldTab.storage.saveSharedFamilyContext({ province: 'Cavite' }), false);
+      assert.equal(oldTab.session.length, 0);
+      assert.equal(cleared, 1);
+      assert.equal((await newTab.storage.loadSharedFamilyContext()).province, 'Laguna');
+      assert.deepEqual([...oldTab.local.map.keys()].filter(key => key.startsWith('tulongph-wipe-')), []);
+    });
+  }
 });
 
 test('Step 1D: independent ISO/IEC 18004 decode of qrCode.ts and single-page A4 qrPosterPdfBuilder across all 4 locales', () => {
