@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
 import { AlertCircle, CalendarDays, Clock3, Plus, Trash2 } from 'lucide-react';
 import type { Language, MedicalCase } from '@/types/assistance';
+import type { LocalizedMap } from '@/lib/i18n';
 import {
   addSessionEntry,
   calculateTreatmentQuota,
@@ -21,7 +22,7 @@ interface TreatmentQuotaTrackerCardProps {
   readOnly?: boolean;
 }
 
-const COPY: Record<Language, {
+const COPY: LocalizedMap<{
   title: string;
   description: string;
   sessions: string;
@@ -134,17 +135,24 @@ function inferCategory(medicalCase?: Pick<MedicalCase, 'category' | 'diagnosis'>
   return undefined;
 }
 
+const dateLocales: LocalizedMap<string> = {
+  taglish: 'fil-PH',
+  cebuano: 'ceb-PH',
+  ilocano: 'ilo-PH',
+  en: 'en-PH',
+};
+
 function displayDate(date: string, language: Language): string {
   const [year, month, day] = date.split('-').map(Number);
   const parsed = new Date(year, month - 1, day);
   if (!Number.isFinite(parsed.getTime())) return date;
-  return new Intl.DateTimeFormat(language === 'taglish' ? 'fil-PH' : language === 'cebuano' ? 'ceb-PH' : language === 'ilocano' ? 'ilo-PH' : 'en-PH', {
+  return new Intl.DateTimeFormat(dateLocales[language] ?? dateLocales.taglish, {
     dateStyle: 'medium',
   }).format(parsed);
 }
 
 export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = false }: TreatmentQuotaTrackerCardProps) {
-  const copy = COPY[language];
+  const copy = COPY[language] ?? COPY.taglish;
   const id = useId();
   const requestedCategory = inferCategory(medicalCase);
   const [tracker, setTracker] = useState<TreatmentSessionTracker | null>(null);
@@ -185,6 +193,7 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
   if (loadedCategory !== (requestedCategory ?? null) || !tracker) return null;
 
   const calculation = calculateTreatmentQuota(tracker);
+  const { lowQuota, exhausted, glExpiringSoon, glExpired } = calculation.alertAdvice;
   const todayYear = new Date().getFullYear();
   const resetYear = todayYear > tracker.year ? todayYear : tracker.year;
   const glStatus = calculation.isGlExpired
@@ -345,25 +354,25 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
       {calculation.isLowQuotaWarning && (
         <div role="alert" className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 print:bg-white print:text-slate-900">
           <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
-          <p>{calculation.alertAdvice.lowQuota[language]}</p>
+          <p>{lowQuota[language] ?? lowQuota.taglish}</p>
         </div>
       )}
       {calculation.isExhausted && (
         <div role="alert" className="flex gap-3 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-950 print:bg-white print:text-slate-900">
           <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
-          <p>{calculation.alertAdvice.exhausted[language]}</p>
+          <p>{exhausted[language] ?? exhausted.taglish}</p>
         </div>
       )}
       {calculation.isGlExpiringSoon && (
         <div role="alert" className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 print:bg-white print:text-slate-900">
           <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
-          <p>{calculation.alertAdvice.glExpiringSoon[language]}</p>
+          <p>{glExpiringSoon[language] ?? glExpiringSoon.taglish}</p>
         </div>
       )}
       {calculation.isGlExpired && (
         <div role="alert" className="flex gap-3 rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-950 print:bg-white print:text-slate-900">
           <AlertCircle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
-          <p>{calculation.alertAdvice.glExpired[language]}</p>
+          <p>{glExpired[language] ?? glExpired.taglish}</p>
         </div>
       )}
 

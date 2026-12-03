@@ -46,30 +46,35 @@ const sectorLabels: Record<WorkerProfileInput['sector'], Record<Language, string
   private: {
     taglish: 'Pribadong empleyado / SSS',
     cebuano: 'Pribadong empleyado / SSS',
+    hil: 'Pribado nga empleyado / SSS',
     ilocano: 'Pribado a empleyado / SSS',
     en: 'Private employee / SSS',
   },
   government: {
     taglish: 'Kawani ng gobyerno / GSIS',
     cebuano: 'Empleyado sa gobyerno / GSIS',
+    hil: 'Empleyado sang gobyerno / GSIS',
     ilocano: 'Empleado ti gobyerno / GSIS',
     en: 'Government employee / GSIS',
   },
   self_employed: {
     taglish: 'Sariling hanapbuhay / freelancer / impormal na trabaho',
-    cebuano: 'Nagtatrabaho sa kaugalingon / freelancer / impormal nga trabaho',
+    cebuano: 'Nagtrabaho sa kaugalingon / freelancer / impormal nga trabaho',
+    hil: 'Nagatrabaho para sa kaugalingon / freelancer / impormal nga trabaho',
     ilocano: 'Bukod a nagtatrabaho / freelancer / di pormal a trabaho',
     en: 'Self-employed / freelancer / informal worker',
   },
   ofw: {
     taglish: 'OFW / nagbalik na manggagawa',
-    cebuano: 'OFW / mibalik nga manggagawa',
+    cebuano: 'OFW / mibalik nga mamumuo',
+    hil: 'OFW / nagbalik nga mamumugon',
     ilocano: 'OFW / nagsubli a mangmangged',
     en: 'Overseas Filipino Worker (OFW) / returning worker',
   },
   displaced: {
     taglish: 'Natanggal o nawalan ng trabaho',
     cebuano: 'Nawad-an o natangtang sa trabaho',
+    hil: 'Natanggal ukon nadulaan sang trabaho',
     ilocano: 'Nawanan iti trabaho wenno natanggal',
     en: 'Displaced worker',
   },
@@ -88,9 +93,16 @@ const pensionExplanationText: Record<Language, Record<PensionFormulaUsed, string
   cebuano: {
     formula1: 'Gibanabana sa SSS ang binulang pensyon gamit ang PHP 300 + 20% sa AMSC + 2% sa AMSC sa matag credit year nga molapas sa 10 ka tuig. Itandi kini sa ubang pormula ug minimum; pilion ang pinakataas.',
     formula2: 'Kuhaon sa SSS ang 40% sa average monthly salary credit (AMSC) niini nga pormula. Itandi kini sa Formula 1 ug minimum; pilion ang pinakataas.',
-    guaranteed_min: 'Mao kini ang minimum nga binulang pensyon para sa imong rekord. Gamita kini kung dili mas taas ang ubang pormula sa SSS; kumpirmahon sa ahensiya ang mga hulog ug eligibility.',
-    lump_sum: 'Usa ka higayon nga banabana ang kantidad tungod sa imong mga hulog o disability schedule, imbis nga binulang pensyon. Kumpirmahon sa SSS ang aktuwal nga kantidad base sa claim ug mga rekord.',
-    gsis_bmp: 'Gibanabana sa GSIS ang RAMC isip AMC + PHP 700. Ang pormula niini kay 37.5% sa RAMC hangtod sa 15 ka tuig, dugang 2.5 percentage points sa matag sunod nga tuig, ug kutob sa 90% sa AMC. Kumpirmahon sa GSIS ang minimum ug eligibility.',
+    guaranteed_min: 'Mao kini ang minimum nga binulang pensyon para sa imong rekord. Gamita kini kon mas ubos ang resulta sa ubang pormula sa SSS. Kumpirmahon sa ahensya ang mga hulog ug kwalipikasyon.',
+    lump_sum: 'Usa ka higayon nga banabana ang kantidad tungod sa imong mga hulog o iskedyul sa kapansanan, imbis nga binulang pensyon. Kumpirmahon sa SSS ang aktuwal nga kantidad base sa claim ug mga rekord.',
+    gsis_bmp: 'Gibanabana sa GSIS ang RAMC isip AMC + PHP 700. Ang pormula niini kay 37.5% sa RAMC hangtod sa 15 ka tuig, dugang 2.5 percentage points sa matag sunod nga tuig, ug kutob sa 90% sa AMC. Kumpirmahon sa GSIS ang minimum ug kwalipikasyon.',
+  },
+  hil: {
+    formula1: 'Ginabanabana sang SSS ang bulanon nga pensyon gamit ang PHP 300 + 20% sang AMSC + 2% sang AMSC sa kada tuig nga nakredit pagkatapos sang 10 ka tuig. Ginapaanggid ini sa iban nga pormula kag sa minimum. Ang pinakamataas nga kantidad ang gamiton.',
+    formula2: 'Sa sini nga pormula, ginakuha sang SSS ang 40% sang average monthly salary credit (AMSC). Ginapaanggid ini sa Pormula 1 kag sa minimum. Ang pinakamataas nga kantidad ang gamiton.',
+    guaranteed_min: 'Amo ini ang minimum nga bulanon nga pensyon suno sa rekord nga ginsulod. Ginagamit ini kon mas manubo ang resulta sang iban nga pormula sang SSS. Ang ahensya ang makumpirma sang mga hulog kag kwalipikasyon.',
+    lump_sum: 'Isa lang ka bayad ang ginabanabana suno sa ginsulod nga mga hulog ukon sa iskedyul para sa kapansanan. Ang SSS ang makumpirma sang aktuwal nga kantidad suno sa claim kag mga rekord.',
+    gsis_bmp: 'Ginabanabana sang GSIS ang RAMC bilang AMC + PHP 700. Ang pormula amo ang 37.5% sang RAMC tubtob 15 ka tuig, dugang nga 2.5 puntos sa porsiyento sa kada masunod nga tuig, tubtob sa 90% sang AMC. Ang GSIS ang makumpirma sang minimum kag kwalipikasyon.',
   },
   ilocano: {
     formula1: 'Pagarupen ti SSS ti bulan a pension babaen iti PHP 300 + 20% ti AMSC + 2% ti AMSC iti tunggal credit year a nasurok iti 10 a tawen. Ikompara daytoy kadagiti sabali a pormula ken minimum; ti kangatuan ti usaren.',
@@ -135,141 +147,82 @@ export function WorkerWizard({
   onClearBridgeOverride?: () => void;
   writesBlocked?: boolean;
 }) {
-  const english = language === 'en';
-  const local = (taglish: string, en: string, cebuano: string, ilocano: string) =>
-    language === 'en' ? en : language === 'cebuano' ? cebuano : language === 'ilocano' ? ilocano : taglish;
-  const ageLabel = local('Edad', 'Age', 'Edad', 'Tawen');
+  const local = (taglish: string, en: string, cebuano: string, hil: string, ilocano: string) =>
+    ({ taglish, en, cebuano, hil, ilocano })[language];
+  const ageLabel = local('Edad', 'Age', 'Edad', 'Edad', 'Tawen');
   const ageHint = local(
     'Kailangan ng ahensiya ang assessment para sa age limit ng ilang trabaho.',
     'Agency assessment is required for age limits that apply to some occupations.',
-    'Kinahanglan og assessment sa ahensiya para sa age limit sa pipila ka trabaho.',
+    'Kinahanglan susihon sa ahensya ang limitasyon sa edad para sa pipila ka trabaho.',
+    'Kinahanglan usisaon sang ahensya ang limitasyon sa edad para sa pila ka trabaho.',
     'Kasapulan ti panangamiris ti ahensia para iti limit ti edad kadagiti sumagmamano a trabaho.',
   );
-  const backLabel = local('Bumalik', 'Back', 'Balik', 'Subli');
-  const nextLabel = local('Susunod', 'Next', 'Sunod', 'Sumaruno');
+  const backLabel = local('Bumalik', 'Back', 'Balik', 'Balik', 'Subli');
+  const nextLabel = local('Susunod', 'Next', 'Sunod', 'Sunod', 'Sumaruno');
   const pensionText = {
-    title: local('Pensiyon at MP2 Savings', 'Pension and MP2 Savings', 'Pensyon ug MP2 Savings', 'Pension ken MP2 Savings'),
-    choose: local('Piliin ang sitwasyon', 'Choose your situation', 'Pilia ang imong sitwasyon', 'Pilien ti kasasaad'),
-    retirement: local('Pagreretiro', 'Retirement', 'Pagreretiro', 'Panag-retire'),
-    ptd: local('Permanenteng kabuuang kapansanan (PTD)', 'Permanent total disability (PTD)', 'Permanenteng kinatibuk-ang kakulangan (PTD)', 'Permanente a naan-anay a kapansanan (PTD)'),
-    ppd: local('Permanenteng bahagyang kapansanan (PPD)', 'Permanent partial disability (PPD)', 'Permanenteng bahin nga kakulangan (PPD)', 'Permanente a paset a kapansanan (PPD)'),
-    pensionType: local('Uri ng pensiyon o kapansanan', 'Pension or disability type', 'Matang sa pensyon o kakulangan', 'Kita ti pension wenno kapansanan'),
-    years: local('Taon ng hulog', 'Contribution years', 'Tuig sa kontribusyon', 'Tawen dagiti kontribusyon'),
-    months: local('Dagdag na buwan', 'Additional months', 'Dugang nga mga bulan', 'Nayon a bulan'),
-    amsc: local('Karaniwang buwanang salary credit ng SSS (AMSC, PHP)', 'SSS average monthly salary credit (AMSC, PHP)', 'Kasagarang binulan nga salary credit sa SSS (AMSC, PHP)', 'Average a bulan a salary credit ti SSS (AMSC, PHP)'),
-    amc: local('Karaniwang buwanang kompensasyon ng GSIS (AMC, PHP)', 'GSIS average monthly compensation (AMC, PHP)', 'Kasagarang binulan nga kompensasyon sa GSIS (AMC, PHP)', 'Average a bulan a kompensasion ti GSIS (AMC, PHP)'),
-    amcHint: local('Kinukuha ng GSIS ang RAMC mula sa AMC.', 'GSIS derives RAMC from AMC.', 'Kalkulahon sa GSIS ang RAMC gikan sa AMC.', 'Kalkularem ti GSIS ti RAMC manipud iti AMC.'),
-    amscHint: local('Hanggang PHP 20,000 ang regular SSS MSC para sa benepisyo.', 'Regular SSS benefit MSC is capped at PHP 20,000.', 'Kutob sa PHP 20,000 ang regular nga SSS MSC para sa benepisyo.', 'Agingga iti PHP 20,000 ti regular a SSS MSC para kadagiti benepisio.'),
-    duration: local('Ilang buwan ang nakasaad sa SSS listahan para sa kapansanan?', 'How many months does the SSS disability list show?', 'Pila ka bulan ang naa sa listahan sa kakulangan sa SSS?', 'Mano a bulan ti naibaga iti listaan ti kapansanan ti SSS?'),
-    mp2Title: local('Pag-IBIG MP2 savings', 'Pag-IBIG MP2 savings', 'Pag-IBIG MP2 savings', 'Pag-IBIG MP2 savings'),
-    mode: local('Paraan ng hulog', 'Contribution method', 'Paagi sa paghulog', 'Wagas ti panagbayad'),
-    monthlyMode: local('Buwan-buwan', 'Monthly', 'Matag bulan', 'Tunggal bulan'),
-    lumpMode: local('Isang bagsakan', 'One-time deposit', 'Usa ka deposito', 'Maysa a deposito'),
-    monthlyAmount: local('Buwanang hulog (PHP)', 'Monthly contribution (PHP)', 'Bulanan nga kontribusyon (PHP)', 'Bulanan a kontribusyon (PHP)'),
-    oneTimeAmount: local('Isang hulog (PHP)', 'One-time deposit (PHP)', 'Usa ka deposito (PHP)', 'Maysa a deposito (PHP)'),
-    rate: local('Tinatayang annual dividend rate (%)', 'Assumed annual dividend rate (%)', 'Gibanabana nga annual dividend rate (%)', 'Naipagarup a tawen a dividend rate (%)'),
-    payout: local('Paraan ng dividend', 'Dividend option', 'Kapilian sa dividend', 'Pagpilian ti dividend'),
-    compounded: local('Compounded sa account', 'Compounded', 'I-compound sa account', 'I-compound iti account'),
-    annual: local('Taunang payout', 'Annual payout', 'Matag-tuig nga payout', 'Tawen-tawen a payout'),
-    hint: local('PHP 500 minimum sa hulog. Gamit ang rate na inilagay; hindi garantisado ang future dividend rate.', 'PHP 500 minimum contribution. Uses your entered rate; future dividend rates are not guaranteed.', 'PHP 500 ang minimum nga hulog. Gigamit ang imong rate; dili garantisado ang umaabot nga dividend rate.', 'PHP 500 ti minimum a kontribusyon. Usarenna ti rate nga inyunay; saan a garantisado dagiti masakbayan a dividend rate.'),
-    mp2Method: local('Tantiya ito: ang buwanang hulog ay may average na 6.5 buwang kita bawat taon; taun-taon idinadagdag ang dividend sa compounded option.', 'Projection assumption: monthly deposits earn dividends for an average 6.5 months per year; compounded dividends are added once each year.', 'Banabana kini: ang binulan nga hulog makakuwenta og average 6.5 ka bulan nga kita matag-tuig; idugang matag-tuig ang dividend sa compounded option.', 'Pagarup daytoy: dagiti bulanan a kontribusyon ket agpaay iti average a 6.5 a bulan a kita iti tunggal tawen; maitap iti tunggal tawen dagiti dividend iti compounded option.'),
-    ptdHint: local('SSS ang nagtatakda ng porsiyento at bilang ng buwan batay sa bahagi ng katawan at medical record.', 'SSS sets the percentage and months using the affected body part and medical record.', 'Ang SSS ang motakda sa porsiyento ug gidaghanon sa bulan base sa naapektuhan nga parte sa lawas ug medical record.', 'SSS ti mangikeddeng iti porsiento ken bilang dagiti bulan sigun iti paset ti bagi ken medical record.'),
-    result: local('Pagtataya ng pensiyon at MP2', 'Pension and MP2 estimate', 'Banabana sa pensyon ug MP2', 'Pagarup ti pension ken MP2'),
-    formulaComparison: local('Paghahambing ng SSS formulas', 'SSS formula comparison', 'Pagtandi sa mga pormula sa SSS', 'Pagrikna dagiti pormula ti SSS'),
-    formula1: local('Formula 1', 'Formula 1', 'Pormula 1', 'Pormula 1'),
-    formula2: local('Formula 2', 'Formula 2', 'Pormula 2', 'Pormula 2'),
-    minimum: local('Guaranteed minimum', 'Guaranteed minimum', 'Gigarantiya nga minimum', 'Garantisado a minimum'),
-    base: local('Batayang buwanang pensiyon', 'Base monthly pension', 'Batakang binulan nga pensyon', 'Pangrugian a bulan a pension'),
-    monthlyPension: local('Kabuuang buwanang pensiyon', 'Total monthly pension', 'Kinatibuk-ang binulan nga pensyon', 'Dagup a bulan a pension'),
-    additional: local('Dagdag na benepisyo', 'Additional benefit', 'Dugang nga benepisyo', 'Nayon a benepisio'),
-    supplemental: local('Supplemental disability allowance', 'Supplemental disability allowance', 'Dugang nga allowance sa kakulangan', 'Nayon a allowance ti kapansanan'),
-    thirteenth: local('13th month pension', '13th month pension', '13th month nga pensyon', '13th month a pension'),
-    lumpEstimate: local('Tinatayang one-time benefit', 'Estimated one-time benefit', 'Gibanabana nga usa ka bayad nga benepisyo', 'Naipagarup a maysa a bayad a benepisio'),
-    gsisFiveYear: local('GSIS 5-taong lump sum (60 x BMP)', 'GSIS 5-year lump sum (60 x BMP)', 'GSIS 5-ka-tuig nga lump sum (60 x BMP)', 'GSIS 5 a tawen a lump sum (60 x BMP)'),
-    gsisCash: local('GSIS cash payment (18 x BMP)', 'GSIS cash payment (18 x BMP)', 'Bayad nga cash sa GSIS (18 x BMP)', 'Bayad a cash ti GSIS (18 x BMP)'),
-    gsisFiveYearTiming: local('Magsisimula ang panghabambuhay na BMP pagkatapos ng limang taon.', 'Lifetime BMP begins after the five-year period.', 'Magsugod ang tibuok-kinabuhi nga BMP human sa lima ka tuig.', 'Mangrugi ti BMP iti intero a biag kalpasan ti lima a tawen.'),
-    gsisCashTiming: local('Magsisimula agad ang panghabambuhay na BMP pagkatapos magretiro.', 'Lifetime BMP begins immediately after retirement.', 'Magsugod dayon ang tibuok-kinabuhi nga BMP human sa pagretiro.', 'Mangrugi a dagus ti BMP iti intero a biag kalpasan ti panag-retire.'),
-    gsisScopeNotice: local('Tantiya lamang ito para sa GSIS retirement. Magkakaiba ang tuntunin sa GSIS disability benefits.', 'This estimate covers GSIS retirement. GSIS disability benefits use separate rules.', 'Banabana lamang kini para sa pagretiro sa GSIS. Lahi ang mga lagda sa benepisyo sa kakulangan sa GSIS.', 'Pagarup laeng daytoy para iti panag-retire iti GSIS. Adda dagiti sabali a pagannurotan para kadagiti benepisio ti kapansanan iti GSIS.'),
-    gsisIneligibleTitle: local('Hindi pa natutugunan ang minimum na GSIS retirement requirements', 'Minimum GSIS retirement requirements not met', 'Wala pa matuman ang minimum nga kinahanglanon sa pagretiro sa GSIS', 'Saan pay a naabot dagiti kangrunaan a kasapulan ti panag-retire iti GSIS'),
-    gsisIneligibleMessage: local('Kailangan ang hindi bababa sa 15 taon ng serbisyo at edad 60. Mga hinuha lamang para sa posibleng pagreretiro sa hinaharap ang mga halaga sa ibaba; hindi ito kasalukuyang benepisyo o aprubadong halaga.', 'GSIS retirement generally requires at least 15 years of service and age 60. The amounts below are hypothetical future projections, not current benefits or approved amounts.', 'Kinahanglan ang labing menos 15 ka tuig nga serbisyo ug edad 60. Mga banabana lamang alang sa posibleng pagretiro sa umaabot ang mga kantidad sa ubos; dili kini kasamtangang benepisyo o giaprobahang kantidad.', 'Kasapulan ti saan a nababbaba ngem 15 a tawen a serbisyo ken edad 60. Dagiti pateg iti baba ket pagarup laeng para iti mabalin a panag-retire iti masakbayan; saan dagitoy a benepisio ita wenno naaprubaran a pateg.'),
-    tableYear: local('Taon', 'Year', 'Tuig', 'Tawen'),
-    starting: local('Simulang balanse', 'Starting balance', 'Sinugdanang balanse', 'Rugian a balanse'),
-    contributions: local('Mga hulog', 'Contributions', 'Mga kontribusyon', 'Dagiti kontribusyon'),
-    dividend: local('Dividend', 'Dividend', 'Dividend', 'Dividend'),
-    ending: local('Balanse sa katapusan', 'Ending balance', 'Katapusang balanse', 'Pangserraan a balanse'),
-    annualPayout: local('Taunang payout', 'Annual payout', 'Matag-tuig nga payout', 'Tawen-tawen a payout'),
-    principal: local('Kabuuang principal', 'Total principal', 'Kinatibuk-ang principal', 'Dagup a principal'),
-    totalDividends: local('Kabuuang dividends', 'Total dividends', 'Kinatibuk-ang dividends', 'Dagup a dividends'),
-    maturity: local('Kabuuang halaga pagkalipas ng 5 taon', 'Total value after 5 years', 'Kinatibuk-ang kantidad human sa 5 ka tuig', 'Dagup a pateg kalpasan ti 5 a tawen'),
+    title: local('Pensiyon at MP2 Savings', 'Pension and MP2 Savings', 'Pensyon ug Tinipig sa MP2', 'Pensyon kag Tinipon sa MP2', 'Pension ken MP2 Savings'),
+    choose: local('Piliin ang sitwasyon', 'Choose your situation', 'Pilia ang imong sitwasyon', 'Pilia ang imo sitwasyon', 'Pilien ti kasasaad'),
+    retirement: local('Pagreretiro', 'Retirement', 'Pagretiro', 'Pagretiro', 'Panag-retire'),
+    ptd: local('Permanenteng kabuuang kapansanan (PTD)', 'Permanent total disability (PTD)', 'Permanente nga kinatibuk-ang kapansanan (PTD)', 'Permanente nga bug-os nga kapansanan (PTD)', 'Permanente a naan-anay a kapansanan (PTD)'),
+    ppd: local('Permanenteng bahagyang kapansanan (PPD)', 'Permanent partial disability (PPD)', 'Permanente nga kapansanan sa usa ka bahin (PPD)', 'Permanente nga kapansanan sa isa ka bahin (PPD)', 'Permanente a paset a kapansanan (PPD)'),
+    pensionType: local('Uri ng pensiyon o kapansanan', 'Pension or disability type', 'Matang sa pensyon o kapansanan', 'Klase sang pensyon ukon kapansanan', 'Kita ti pension wenno kapansanan'),
+    years: local('Taon ng hulog', 'Contribution years', 'Mga tuig sa paghulog', 'Mga tuig sang hulog', 'Tawen dagiti kontribusyon'),
+    months: local('Dagdag na buwan', 'Additional months', 'Dugang nga mga bulan', 'Dugang nga bulan', 'Nayon a bulan'),
+    amsc: local('Karaniwang buwanang salary credit ng SSS (AMSC, PHP)', 'SSS average monthly salary credit (AMSC, PHP)', 'Aberids nga binulang salary credit sa SSS (AMSC, PHP)', 'Aberids nga bulanon nga salary credit sang SSS (AMSC, PHP)', 'Average a bulan a salary credit ti SSS (AMSC, PHP)'),
+    amc: local('Karaniwang buwanang kompensasyon ng GSIS (AMC, PHP)', 'GSIS average monthly compensation (AMC, PHP)', 'Aberids nga binulang kompensasyon sa GSIS (AMC, PHP)', 'Aberids nga bulanon nga kompensasyon sang GSIS (AMC, PHP)', 'Average a bulan a kompensasion ti GSIS (AMC, PHP)'),
+    amcHint: local('Kinukuha ng GSIS ang RAMC mula sa AMC.', 'GSIS derives RAMC from AMC.', 'Kalkulahon sa GSIS ang RAMC gikan sa AMC.', 'Ginakuha sang GSIS ang RAMC halin sa AMC.', 'Kalkularem ti GSIS ti RAMC manipud iti AMC.'),
+    amscHint: local('Hanggang PHP 20,000 ang regular SSS MSC para sa benepisyo.', 'Regular SSS benefit MSC is capped at PHP 20,000.', 'Kutob sa PHP 20,000 ang regular nga SSS MSC para sa benepisyo.', 'Tubtob PHP 20,000 ang regular nga SSS MSC para sa benepisyo.', 'Agingga iti PHP 20,000 ti regular a SSS MSC para kadagiti benepisio.'),
+    duration: local('Ilang buwan ang nakasaad sa SSS listahan para sa kapansanan?', 'How many months does the SSS disability list show?', 'Pila ka bulan ang nakasulat sa listahan sa SSS para sa kapansanan?', 'Pila ka bulan ang nakasulat sa lista sang SSS para sa kapansanan?', 'Mano a bulan ti naibaga iti listaan ti kapansanan ti SSS?'),
+    mp2Title: local('Pag-IBIG MP2 savings', 'Pag-IBIG MP2 savings', 'Tinipig sa Pag-IBIG MP2', 'Tinipon sa Pag-IBIG MP2', 'Pag-IBIG MP2 savings'),
+    mode: local('Paraan ng hulog', 'Contribution method', 'Paagi sa paghulog', 'Paagi sang paghulog', 'Wagas ti panagbayad'),
+    monthlyMode: local('Buwan-buwan', 'Monthly', 'Matag bulan', 'Kada bulan', 'Tunggal bulan'),
+    lumpMode: local('Isang bagsakan', 'One-time deposit', 'Usa ka deposito', 'Isa ka hulog', 'Maysa a deposito'),
+    monthlyAmount: local('Buwanang hulog (PHP)', 'Monthly contribution (PHP)', 'Binulang hulog (PHP)', 'Bulanon nga hulog (PHP)', 'Bulanan a kontribusyon (PHP)'),
+    oneTimeAmount: local('Isang hulog (PHP)', 'One-time deposit (PHP)', 'Usa ka hulog (PHP)', 'Isa ka hulog (PHP)', 'Maysa a deposito (PHP)'),
+    rate: local('Tinatayang annual dividend rate (%)', 'Assumed annual dividend rate (%)', 'Gibanabanang tinuig nga porsiyento sa dibidendo (%)', 'Ginabanabana nga tuigan nga porsiyento sang dibidendo (%)', 'Naipagarup a tawen a dividend rate (%)'),
+    payout: local('Paraan ng dividend', 'Dividend option', 'Paagi sa pagdawat sa dibidendo', 'Paagi sang pagbaton sang dibidendo', 'Pagpilian ti dividend'),
+    compounded: local('Compounded sa account', 'Compounded', 'Idugang ang dibidendo sa tinipig', 'Idugang ang dibidendo sa tinipon', 'I-compound iti account'),
+    annual: local('Taunang payout', 'Annual payout', 'Dawata matag tuig', 'Batuna kada tuig', 'Tawen-tawen a payout'),
+    hint: local('PHP 500 minimum sa hulog. Gamit ang rate na inilagay; hindi garantisado ang future dividend rate.', 'PHP 500 minimum contribution. Uses your entered rate; future dividend rates are not guaranteed.', 'PHP 500 ang kinagamyan nga hulog. Ang imong gisulod nga porsiyento ang gamiton. Walay garantiya sa umaabot nga porsiyento sa dibidendo.', 'PHP 500 ang pinakagamay nga hulog. Ang imo ginbutang nga porsiyento ang gamiton. Wala sing garantiya sa palaabuton nga porsiyento sang dibidendo.', 'PHP 500 ti minimum a kontribusyon. Usarenna ti rate nga inyunay; saan a garantisado dagiti masakbayan a dividend rate.'),
+    mp2Method: local('Tantiya ito: ang buwanang hulog ay may average na 6.5 buwang kita bawat taon; taun-taon idinadagdag ang dividend sa compounded option.', 'Projection assumption: monthly deposits earn dividends for an average 6.5 months per year; compounded dividends are added once each year.', 'Banabana kini. Sa aberids, ang binulang hulog makadawat og dibidendo sa 6.5 ka bulan matag tuig. Kon idugang kini sa tinipig, isulod ang dibidendo kausa matag tuig.', 'Banabana ini. Sa aberids, ang bulanon nga hulog nagakitaan sang dibidendo sa 6.5 ka bulan kada tuig. Kon idugang ini sa tinipon, ginasulod ang dibidendo isa ka beses kada tuig.', 'Pagarup daytoy: dagiti bulanan a kontribusyon ket agpaay iti average a 6.5 a bulan a kita iti tunggal tawen; maitap iti tunggal tawen dagiti dividend iti compounded option.'),
+    ptdHint: local('SSS ang nagtatakda ng porsiyento at bilang ng buwan batay sa bahagi ng katawan at medical record.', 'SSS sets the percentage and months using the affected body part and medical record.', 'Ang SSS ang magtakda sa porsiyento ug gidaghanon sa bulan sumala sa naapektuhang bahin sa lawas ug sa medikal nga rekord.', 'Ang SSS ang nagatakda sang porsiyento kag kadamuon sang bulan suno sa apektado nga bahin sang lawas kag sa medikal nga rekord.', 'SSS ti mangikeddeng iti porsiento ken bilang dagiti bulan sigun iti paset ti bagi ken medical record.'),
+    result: local('Pagtataya ng pensiyon at MP2', 'Pension and MP2 estimate', 'Banabana sa pensyon ug MP2', 'Banabana sang pensyon kag MP2', 'Pagarup ti pension ken MP2'),
+    formulaComparison: local('Paghahambing ng SSS formulas', 'SSS formula comparison', 'Pagtandi sa mga pormula sa SSS', 'Pagpaanggid sang mga pormula sang SSS', 'Pagrikna dagiti pormula ti SSS'),
+    formula1: local('Formula 1', 'Formula 1', 'Pormula 1', 'Pormula 1', 'Pormula 1'),
+    formula2: local('Formula 2', 'Formula 2', 'Pormula 2', 'Pormula 2', 'Pormula 2'),
+    minimum: local('Guaranteed minimum', 'Guaranteed minimum', 'Gigarantiya nga kinagamyan', 'Ginagarantiya nga pinakagamay', 'Garantisado a minimum'),
+    base: local('Batayang buwanang pensiyon', 'Base monthly pension', 'Batakang binulan nga pensyon', 'Basehan nga bulanon nga pensyon', 'Pangrugian a bulan a pension'),
+    monthlyPension: local('Kabuuang buwanang pensiyon', 'Total monthly pension', 'Kinatibuk-ang binulan nga pensyon', 'Kabilugan nga bulanon nga pensyon', 'Dagup a bulan a pension'),
+    additional: local('Dagdag na benepisyo', 'Additional benefit', 'Dugang nga benepisyo', 'Dugang nga benepisyo', 'Nayon a benepisio'),
+    supplemental: local('Supplemental disability allowance', 'Supplemental disability allowance', 'Dugang nga alawans para sa kapansanan', 'Dugang nga alawans para sa kapansanan', 'Nayon a allowance ti kapansanan'),
+    thirteenth: local('13th month pension', '13th month pension', 'Ika-13 nga bulan nga pensyon', 'Ika-13 nga bulan nga pensyon', '13th month a pension'),
+    lumpEstimate: local('Tinatayang one-time benefit', 'Estimated one-time benefit', 'Gibanabanang benepisyo nga usa ra ka bayad', 'Ginabanabana nga benepisyo nga isa lang ka bayad', 'Naipagarup a maysa a bayad a benepisio'),
+    gsisFiveYear: local('GSIS 5-taong lump sum (60 x BMP)', 'GSIS 5-year lump sum (60 x BMP)', 'Usa ka bayad para sa 5 ka tuig sa GSIS (60 x BMP)', 'Isa ka bayad para sa 5 ka tuig sang GSIS (60 x BMP)', 'GSIS 5 a tawen a lump sum (60 x BMP)'),
+    gsisCash: local('GSIS cash payment (18 x BMP)', 'GSIS cash payment (18 x BMP)', 'Bayad nga kuwarta sa GSIS (18 x BMP)', 'Bayad nga kuwarta sang GSIS (18 x BMP)', 'Bayad a cash ti GSIS (18 x BMP)'),
+    gsisFiveYearTiming: local('Magsisimula ang panghabambuhay na BMP pagkatapos ng limang taon.', 'Lifetime BMP begins after the five-year period.', 'Magsugod ang tibuok-kinabuhi nga BMP human sa lima ka tuig.', 'Masugod ang BMP nga para sa bug-os nga kabuhi pagkatapos sang lima ka tuig.', 'Mangrugi ti BMP iti intero a biag kalpasan ti lima a tawen.'),
+    gsisCashTiming: local('Magsisimula agad ang panghabambuhay na BMP pagkatapos magretiro.', 'Lifetime BMP begins immediately after retirement.', 'Magsugod dayon ang tibuok-kinabuhi nga BMP human sa pagretiro.', 'Masugod dayon ang BMP nga para sa bug-os nga kabuhi pagkatapos magretiro.', 'Mangrugi a dagus ti BMP iti intero a biag kalpasan ti panag-retire.'),
+    gsisScopeNotice: local('Tantiya lamang ito para sa GSIS retirement. Magkakaiba ang tuntunin sa GSIS disability benefits.', 'This estimate covers GSIS retirement. GSIS disability benefits use separate rules.', 'Banabana lamang kini para sa pagretiro sa GSIS. Lahi ang mga lagda sa benepisyo sa kapansanan.', 'Banabana lang ini para sa pagretiro sa GSIS. Lain ang mga lagda para sa benepisyo sa kapansanan.', 'Pagarup laeng daytoy para iti panag-retire iti GSIS. Adda dagiti sabali a pagannurotan para kadagiti benepisio ti kapansanan iti GSIS.'),
+    gsisIneligibleTitle: local('Hindi pa natutugunan ang minimum na GSIS retirement requirements', 'Minimum GSIS retirement requirements not met', 'Wala pa matuman ang minimum nga kinahanglanon sa pagretiro sa GSIS', 'Wala pa matuman ang minimum nga kinahanglanon sa pagretiro sa GSIS', 'Saan pay a naabot dagiti kangrunaan a kasapulan ti panag-retire iti GSIS'),
+    gsisIneligibleMessage: local('Kailangan ang hindi bababa sa 15 taon ng serbisyo at edad 60. Mga hinuha lamang para sa posibleng pagreretiro sa hinaharap ang mga halaga sa ibaba; hindi ito kasalukuyang benepisyo o aprubadong halaga.', 'GSIS retirement generally requires at least 15 years of service and age 60. The amounts below are hypothetical future projections, not current benefits or approved amounts.', 'Kinahanglan ang labing menos 15 ka tuig nga serbisyo ug edad 60. Mga banabana lamang alang sa posibleng pagretiro sa umaabot ang mga kantidad sa ubos; dili kini kasamtangang benepisyo o giaprobahang kantidad.', 'Kinahanglan ang indi magnubo sa 15 ka tuig nga serbisyo kag edad nga 60. Ang mga kantidad sa idalom mga banabana lang para sa posible nga pagretiro sa ulihi. Wala ini sing ginapakita nga benepisyo subong ukon naaprubahan nga kantidad.', 'Kasapulan ti saan a nababbaba ngem 15 a tawen a serbisyo ken edad 60. Dagiti pateg iti baba ket pagarup laeng para iti mabalin a panag-retire iti masakbayan; saan dagitoy a benepisio ita wenno naaprubaran a pateg.'),
+    tableYear: local('Taon', 'Year', 'Tuig', 'Tuig', 'Tawen'),
+    starting: local('Simulang balanse', 'Starting balance', 'Sinugdanang balanse', 'Sugod nga balanse', 'Rugian a balanse'),
+    contributions: local('Mga hulog', 'Contributions', 'Mga hulog', 'Mga hulog', 'Dagiti kontribusyon'),
+    dividend: local('Dividend', 'Dividend', 'Dibidendo', 'Dibidendo', 'Dividend'),
+    ending: local('Balanse sa katapusan', 'Ending balance', 'Katapusang balanse', 'Balanse sa katapusan', 'Pangserraan a balanse'),
+    annualPayout: local('Taunang payout', 'Annual payout', 'Dawata matag tuig', 'Batuna kada tuig', 'Tawen-tawen a payout'),
+    principal: local('Kabuuang principal', 'Total principal', 'Kinatibuk-ang kantidad sa mga hulog', 'Kabilugan nga kantidad sang mga hulog', 'Dagup a principal'),
+    totalDividends: local('Kabuuang dividends', 'Total dividends', 'Kinatibuk-ang dibidendo', 'Kabilugan nga dibidendo', 'Dagup a dividends'),
+    maturity: local('Kabuuang halaga pagkalipas ng 5 taon', 'Total value after 5 years', 'Kinatibuk-ang kantidad human sa 5 ka tuig', 'Kabilugan nga kantidad pagkatapos sang 5 ka tuig', 'Dagup a pateg kalpasan ti 5 a tawen'),
     pensionNote: profile.sector === 'government'
-      ? local('Tantiya ito ng GSIS BMP at dalawang pagpipilian sa bayad. Karaniwang kailangan ang 15 taon sa serbisyo at edad 60; ahensiya ang magkukumpirma ng AMC, RAMC at eligibility.', 'This estimates GSIS BMP and both payment options. Retirement generally requires 15 years of service and age 60; GSIS confirms AMC, RAMC and eligibility.', 'Banabana kini sa GSIS BMP ug duha ka paagi sa bayad. Kasagaran gikinahanglan ang 15 ka tuig sa serbisyo ug edad 60; kumpirmahon sa ahensiya ang AMC, RAMC ug eligibility.', 'Pagarup daytoy ti GSIS BMP ken dua a pagpilian a panagbayad. Kadawyan a kasapulan ti 15 a tawen a serbisyo ken edad 60; GSIS ti mangpasingked iti AMC, RAMC ken eligibility.')
+      ? local('Tantiya ito ng GSIS BMP at dalawang pagpipilian sa bayad. Karaniwang kailangan ang 15 taon sa serbisyo at edad 60; ahensiya ang magkukumpirma ng AMC, RAMC at eligibility.', 'This estimates GSIS BMP and both payment options. Retirement generally requires 15 years of service and age 60; GSIS confirms AMC, RAMC and eligibility.', 'Banabana kini sa GSIS BMP ug duha ka paagi sa bayad. Kasagarang gikinahanglan ang 15 ka tuig sa serbisyo ug edad 60. Kumpirmahon sa ahensya ang AMC, RAMC ug kwalipikasyon.', 'Banabana ini sang GSIS BMP kag sang duha ka paagi sang pagbayad. Kinaandan nga kinahanglan ang 15 ka tuig nga serbisyo kag edad nga 60. Ang ahensya ang makumpirma sang AMC, RAMC kag kwalipikasyon.', 'Pagarup daytoy ti GSIS BMP ken dua a pagpilian a panagbayad. Kadawyan a kasapulan ti 15 a tawen a serbisyo ken edad 60; GSIS ti mangpasingked iti AMC, RAMC ken eligibility.')
       : (profile.pensionType ?? 'retirement') === 'retirement' && profile.contributionMonths < 120
-        ? local('Sa kulang sa 120 hulog, one-time benefit ang SSS batay sa hulog at interes. Approximation ito gamit ang kasalukuyang 15% rate; hindi kasama ang dating rate at interes.', 'Below 120 contributions, SSS pays a one-time benefit based on contributions plus interest. This approximation uses the current 15% rate and excludes historical rates and interest.', 'Ubos sa 120 ka kontribusyon, usa ka bayad ang SSS base sa kontribusyon ug interes. Banabana kini gamit ang kasamtangang 15% rate ug wala giapil ang karaang rate ug interes.', 'No mababa iti 120 a kontribusyon, maysa a bayad ti SSS a naibatay kadagiti kontribusyon ken interes. Pagarup daytoy a mangusar iti agdama a 15% rate ken saan a pakairamanan dagiti napalabas a rate ken interes.')
+        ? local('Sa kulang sa 120 hulog, one-time benefit ang SSS batay sa hulog at interes. Approximation ito gamit ang kasalukuyang 15% rate; hindi kasama ang dating rate at interes.', 'Below 120 contributions, SSS pays a one-time benefit based on contributions plus interest. This approximation uses the current 15% rate and excludes historical rates and interest.', 'Kon kulang sa 120 ka hulog, usa ra ka bayad ang benepisyo sa SSS sumala sa mga hulog ug interes. Gigamit sa banabana ang kasamtangang 15%. Wala maapil ang karaang porsiyento ug interes.', 'Kon kulang sa 120 ka hulog, isa lang ka bayad ang benepisyo sang SSS suno sa mga hulog kag interes. Ginagamit sa banabana ang subong nga 15% nga porsiyento. Wala labot ang daan nga porsiyento kag interes.', 'No mababa iti 120 a kontribusyon, maysa a bayad ti SSS a naibatay kadagiti kontribusyon ken interes. Pagarup daytoy a mangusar iti agdama a 15% rate ken saan a pakairamanan dagiti napalabas a rate ken interes.')
         : (profile.pensionType ?? 'retirement') === 'retirement'
-          ? local('SSS pension formula ay pinipili sa pinakamataas sa tatlong formula. May dagdag na PHP 1,000 at 13th month para sa kwalipikadong pensioner; edad at records ay kinukumpirma ng SSS.', 'The SSS pension uses the highest of three formulas. Eligible pensioners receive an additional PHP 1,000 and 13th month; SSS confirms age and records.', 'Ang SSS pension mopili sa pinakataas sa tulo ka pormula. Ang kwalipikadong pensioner makadawat og dugang PHP 1,000 ug 13th month; kumpirmahon sa SSS ang edad ug rekord.', 'Ti SSS pension ket pilienda ti kangatuan kadagiti tallo a pormula. Dagiti kwalipikado a pensioner ket umawat iti nayon a PHP 1,000 ken 13th month; SSS ti mangpasingked iti edad ken rekord.')
-          : local('Sa SSS disability, kailangan ang medical assessment at contribution record. PTD ay karaniwang may buwanang pension sa 36 hulog pataas; SSS ang nagtatakda ng PPD schedule at duration.', 'SSS disability depends on medical assessment and contribution records. PTD generally needs 36 contributions for a monthly pension; SSS sets the PPD schedule and duration.', 'Ang SSS disability magdepende sa medical assessment ug rekord sa kontribusyon. Kasagaran nagkinahanglan og 36 ka kontribusyon ang PTD para sa binulan nga pension; SSS ang motakda sa PPD schedule ug gidugayon.', 'Ti SSS disability ket naibatay iti panangamiris ti doktor ken rekord ti kontribusyon. Kadawyan a kasapulan ti 36 a kontribusyon para iti bulan a pension ti PTD; SSS ti mangikeddeng iti PPD schedule ken kaatiddog.'),
-    calculationBasis: local('Teknikal na batayan (English)', 'Technical calculation basis', 'Teknikal nga basihan (English)', 'Teknikal a pamuon (English)'),
-    estimateOnly: local('Tantiya lamang. Iba-iba ang aktwal na SSS/GSIS record at deklaradong Pag-IBIG dividends. Kumpirmahin sa ahensiya bago magpasya.', 'Illustration only. Actual SSS/GSIS records and declared Pag-IBIG dividends vary. Confirm with the agency before deciding.', 'Banabana lamang. Lahi-lahi ang aktuwal nga rekord sa SSS/GSIS ug gideklarang dividends sa Pag-IBIG. Kumpirmaha sa ahensiya una magdesisyon.', 'Pagarup laeng. Agduduma dagiti pudno a rekord ti SSS/GSIS ken dagiti naideklara a dividend ti Pag-IBIG. Pasingkedan iti ahensia sakbay ti pangngeddeng.'),
+          ? local('SSS pension formula ay pinipili sa pinakamataas sa tatlong formula. May dagdag na PHP 1,000 at 13th month para sa kwalipikadong pensioner; edad at records ay kinukumpirma ng SSS.', 'The SSS pension uses the highest of three formulas. Eligible pensioners receive an additional PHP 1,000 and 13th month; SSS confirms age and records.', 'Pilion sa SSS ang kinatas-ang kantidad sa tulo ka pormula. Ang kwalipikadong pensyonado makadawat og dugang PHP 1,000 ug pensyon sa ika-13 nga bulan. Kumpirmahon sa SSS ang edad ug mga rekord.', 'Ginapili sang SSS ang pinakamataas nga kantidad sa tatlo ka pormula. Ang kwalipikado nga pensyonado makabaton sang dugang nga PHP 1,000 kag pensyon sa ika-13 nga bulan. Ang SSS ang makumpirma sang edad kag mga rekord.', 'Ti SSS pension ket pilienda ti kangatuan kadagiti tallo a pormula. Dagiti kwalipikado a pensioner ket umawat iti nayon a PHP 1,000 ken 13th month; SSS ti mangpasingked iti edad ken rekord.')
+          : local('Sa SSS disability, kailangan ang medical assessment at contribution record. PTD ay karaniwang may buwanang pension sa 36 hulog pataas; SSS ang nagtatakda ng PPD schedule at duration.', 'SSS disability depends on medical assessment and contribution records. PTD generally needs 36 contributions for a monthly pension; SSS sets the PPD schedule and duration.', 'Kinahanglan ang medikal nga pagsusi ug rekord sa hulog para sa benepisyo sa kapansanan sa SSS. Sa PTD, kasagarang gikinahanglan ang 36 ka hulog o labaw pa para sa binulang pensyon. Ang SSS ang magtakda sa iskedyul ug gidugayon sa PPD.', 'Kinahanglan ang medikal nga pag-usisa kag rekord sang hulog para sa benepisyo sa kapansanan sang SSS. Sa PTD, kinaandan nga kinahanglan ang 36 ka hulog ukon sobra para sa bulanon nga pensyon. Ang SSS ang nagatakda sang iskedyul kag kalawigon sang PPD.', 'Ti SSS disability ket naibatay iti panangamiris ti doktor ken rekord ti kontribusyon. Kadawyan a kasapulan ti 36 a kontribusyon para iti bulan a pension ti PTD; SSS ti mangikeddeng iti PPD schedule ken kaatiddog.'),
+    calculationBasis: local('Teknikal na batayan (English)', 'Technical calculation basis', 'Teknikal nga basihan sa kuwenta', 'Teknikal nga basehan sang kuwenta', 'Teknikal a pamuon (English)'),
+    estimateOnly: local('Tantiya lamang. Iba-iba ang aktwal na SSS/GSIS record at deklaradong Pag-IBIG dividends. Kumpirmahin sa ahensiya bago magpasya.', 'Illustration only. Actual SSS/GSIS records and declared Pag-IBIG dividends vary. Confirm with the agency before deciding.', 'Banabana lamang kini. Lahi-lahi ang aktuwal nga rekord sa SSS/GSIS ug ang gipadayag nga dibidendo sa Pag-IBIG. Kumpirmaha sa ahensya sa dili pa magdesisyon.', 'Banabana lang ini. Nagalainlain ang aktuwal nga rekord sa SSS/GSIS kag ang ginpahayag nga dibidendo sang Pag-IBIG. Kumpirmaha sa ahensya antes magdesisyon.', 'Pagarup laeng. Agduduma dagiti pudno a rekord ti SSS/GSIS ken dagiti naideklara a dividend ti Pag-IBIG. Pasingkedan iti ahensia sakbay ti pangngeddeng.'),
   };
-  const labels: Record<string, string> = {
-    'Sektor at Kontribusyon': 'Sector and Contributions', 'Pangangailangan': 'Current Need', 'Resulta at Hakbang': 'Results and Next Steps',
-    'Sektor': 'Worker sector', 'Buwanang regular na sahod (PHP)': 'Regular monthly wage (PHP)', 'Edad': 'Age',
-    'Araw na hindi nabayaran (Unpaid days worked)': 'Unpaid days worked',
-    'Buwan na naipasok ngayong taon para sa 13th Month Pay': 'Months worked this year for 13th month pay',
-    'Hindi nagamit na Service Incentive Leave (SIL) days': 'Unused Service Incentive Leave (SIL) days',
-    'Dahilan ng Pagkatanggal / Separation': 'Reason for separation',
-    'Haba ng serbisyo (Years of service)': 'Years of service',
-    'Unpaid Overtime (oras)': 'Unpaid overtime (hours)',
-    'Unpaid Regular Holiday (araw)': 'Unpaid regular holiday (days)',
-    'Kabuuang GSIS paid premium months': 'Total GSIS paid premium months', 'Kabuuang posted SSS contribution months': 'Total posted SSS contribution months',
-    'Batayang sahod sa SSS para sa Loan (Average ng huling 12 buwan, PHP)': 'SSS salary bracket for Loans (Average of last 12 months, PHP)', 'Batayang sahod sa SSS para sa Maternity o Sakit (Average ng 6 pinakamataas, PHP)': 'SSS salary bracket for Maternity or Sickness (Average of 6 highest months, PHP)',
-    'Ilang buwan na ang hulog sa Pag-IBIG?': 'Total months contributed to Pag-IBIG', 'Kabuuang ipon sa Pag-IBIG (Total Accumulated Value / TAV, PHP)': 'Total Pag-IBIG savings (Total Accumulated Value / TAV, PHP)',
-    'Emergency cash / calamity loan': 'Emergency cash / calamity loan', 'Maternity at salary differential': 'Maternity and salary differential',
-    "Sakit o aksidente sa trabaho (Employees' Compensation / EC claim)": "Work-related sickness or accident (Employees' Compensation / EC claim)", 'Natanggal / nagsara ang kompanya': 'Involuntary separation / company closure',
-    'Hindi nabayarang sahod / final pay': 'Unpaid wages / final pay', 'Puhunan at livelihood grant': 'Capital and livelihood grant', 'Funeral at survivor claims': 'Funeral and survivor claims',
-    'May Pag-IBIG savings payment sa huling 6 months': 'Pag-IBIG payment within the last 6 months',
-    'SSS contributions sa huling 12 months': 'SSS contributions in last 12 months', 'Posted GSIS premiums sa huling 6 months': 'GSIS premiums in last 6 months',
-    'May past-due loan': 'Has a past-due loan', 'Advance-interest days sa disclosure': 'Advance-interest days in disclosure',
-    'Applicable prior loan balance / offset (PHP)': 'Applicable prior loan balance / offset (PHP)',
-    'SSS Salary Loan balance / offset (PHP)': 'SSS Salary Loan balance / offset (PHP)',
-    'SSS Calamity Loan balance / offset (PHP)': 'SSS Calamity Loan balance / offset (PHP)',
-    'Sea-based OFW / seafarer na may SSS Employees’ Compensation (EC) coverage': 'Sea-based Overseas Filipino Worker (OFW) / seafarer with SSS Employees’ Compensation (EC) coverage',
-    'Posted contributions bago contingency semester': 'Posted contributions before contingency semester',
-    'Approved compensable sickness days': 'Approved compensable sickness days', 'Naubos ang paid sick leave': 'Paid sick leave is exhausted',
-    'Work-related ang sakit / injury at may SSS Employees’ Compensation (EC) coverage': 'Work-related sickness / injury with SSS Employees’ Compensation (EC) coverage',
-    'May approved permanent disability para sa carer allowance': 'Approved permanent disability for carer allowance',
-    'SSS contributions sa huling 18 months': 'SSS contributions in last 18 months',
-    'Involuntary separation, hindi resignation / just-cause dismissal': 'Involuntary separation, not resignation / just-cause dismissal',
-    'Nakakuha ng unemployment benefit sa nakaraang 3 years': 'Received unemployment benefit in previous 3 years',
-    'Funeral AMSC (PHP)': 'Funeral AMSC (PHP)', 'Work-related ang pagkamatay at may SSS Employees’ Compensation (EC) coverage': 'Work-related death with SSS Employees’ Compensation (EC) coverage',
-    'Ilang taon babayaran ang GSIS Multi-Purpose Loan (MPL Flex)?': 'GSIS Multi-Purpose Loan (MPL Flex) term (years)',
-    'Average Monthly Salary Credit (AMSC) ng SSS para sa Unemployment (PHP)': 'SSS Average Monthly Salary Credit (AMSC) for unemployment (PHP)',
-    'Average Monthly Salary Credit (AMSC) ng SSS para sa Funeral (PHP)': 'SSS Average Monthly Salary Credit (AMSC) for funeral benefits (PHP)',
-    "Approved na Employees' Compensation (EC) medical reimbursement (PHP)": "Approved Employees' Compensation (EC) medical reimbursement (PHP)",
-    'Approved TUPAD days': 'Approved TUPAD days', 'Approved regional daily minimum wage (PHP)': 'Approved regional daily minimum wage (PHP)',
-  };
-  const plainLabels: Record<string, string> = {
-    'Kabuuang GSIS paid premium months': 'Ilang buwan ang hulog sa GSIS?',
-    'Kabuuang posted SSS contribution months': 'Ilang buwan ang hulog sa SSS?',
-    'Batayang sahod sa SSS para sa Loan (Average ng huling 12 buwan, PHP)': 'Batayang sahod sa SSS para sa Loan (Average ng huling 12 buwan, PHP)',
-    'Batayang sahod sa SSS para sa Maternity o Sakit (Average ng 6 pinakamataas, PHP)': 'Batayang sahod sa SSS para sa Maternity o Sakit (Average ng 6 pinakamataas, PHP)',
-    'Ilang buwan na ang hulog sa Pag-IBIG?': 'Ilang buwan na ang hulog sa Pag-IBIG?',
-    'Kabuuang ipon sa Pag-IBIG (Total Accumulated Value / TAV, PHP)': 'Kabuuang ipon sa Pag-IBIG (Total Accumulated Value / TAV, PHP)',
-    'Average Monthly Salary Credit (AMSC) ng SSS para sa Unemployment (PHP)': 'Average Monthly Salary Credit (AMSC) ng SSS para sa Unemployment (PHP)',
-    'Average Monthly Salary Credit (AMSC) ng SSS para sa Funeral (PHP)': 'Average Monthly Salary Credit (AMSC) ng SSS para sa Funeral (PHP)',
-    "Approved na Employees' Compensation (EC) medical reimbursement (PHP)": "Approved na Employees' Compensation (EC) medical reimbursement (PHP)",
-    'Posted contributions bago contingency semester': 'Hulog bago ang semester ng panganganak / pagkakasakit',
-    'Approved compensable sickness days': 'Ilang araw ang approved na sick leave?',
-    'Work-related ang sakit / injury at may SSS Employees’ Compensation (EC) coverage': 'Dahil sa trabaho ang sakit / aksidente at may SSS Employees’ Compensation (EC) coverage',
-    'Approved regional daily minimum wage (PHP)': 'Approved na minimum wage bawat araw (PHP)',
-    'Approved TUPAD days': 'Ilang araw ang approved na TUPAD?',
-    'Current ang remittances / membership coverage; walang final benefit o disqualification': 'Updated ang hulog at walang membership disqualification',
-    'Nasa declared calamity area at bukas ang agency application window': 'Nasa declared calamity area at bukas ang application',
-    'May valid DOLE-approved salary differential exemption ang employer': 'May DOLE-approved exemption ang employer sa dagdag na maternity pay',
-    'May approved permanent disability para sa carer allowance': 'Approved na permanent disability para sa carer allowance',
-    'Involuntary separation, hindi resignation / just-cause dismissal': 'Natanggal o nagsara ang kumpanya; hindi resignation o just-cause dismissal',
-  };
-  const labelText = (text: string) => english ? labels[text] ?? text : plainLabels[text] ?? text;
   const [roadmapQuery, setRoadmapQuery] = useState('');
   const [roadmapAgency, setRoadmapAgency] = useState('all');
   const [rawStep, setStep] = useState<number>(stepOverride ?? 1);
@@ -385,17 +338,27 @@ export function WorkerWizard({
       saveRouteStep('worker', clamped);
     }
   }
+  const stepTitles = [
+    local('Sektor at kontribusyon', 'Sector and contributions', 'Sektor ug mga hulog', 'Sektor kag mga hulog', 'Sektor ken dagiti kontribusion'),
+    local('Pangangailangan ngayon', 'Current needs', 'Mga panginahanglan karon', 'Mga kinahanglanon subong', 'Dagiti kasapulan ita'),
+    local('Kompyutasyon at gabay', 'Calculation and guide', 'Kuwenta ug giya', 'Kuwenta kag giya', 'Kuwenta ken giya'),
+  ];
+  const stepDescriptions = [
+    local('Anong sektor mo at ano ang nasa contribution records?', 'What is your sector and what is in your contribution records?', 'Unsa ang imong sektor ug unsay naa sa rekord sa imong hulog?', 'Ano ang imo sektor kag ano ang yara sa rekord sang imo mga hulog?', 'Ania ti sektormo ken ania ti adda iti rekord dagiti kontribusionmo?'),
+    local('Anong tulong ang kailangan at anong records ang mayroon ka?', 'What support do you need and what records do you have?', 'Unsang tabang ang imong gikinahanglan ug unsang mga rekord ang naa nimo?', 'Ano nga bulig ang kinahanglan mo kag ano nga mga rekord ang yara sa imo?', 'Ania a tulong ti kasapulam ken ania dagiti rekord nga adda kenka?'),
+    local('Suriin ang tantiya at ihanda ang records para sa claim.', 'Review the estimate and prepare your records for the claim.', 'Susiha ang banabana ug andama ang mga rekord para sa claim.', 'Usisaa ang banabana kag ihanda ang mga rekord para sa claim.', 'Kitaen ti pagarup ken isagana dagiti rekord para iti claim.'),
+  ];
   const stepHeader = <div className="space-y-4">
     <div>
-      <h2 ref={heading} className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 focus:outline-none" tabIndex={-1}><BriefcaseBusiness aria-hidden="true" className="mr-2 inline h-5 w-5 text-blue-900" />{english ? 'Step' : 'Hakbang'} <span className="tabular-nums">{step}</span>: {english ? ['Sector and contributions', 'Current needs', 'Calculation and guide'][step - 1] : step === 1 ? 'Sektor at kontribusyon' : step === 2 ? 'Pangangailangan ngayon' : 'Kompyutasyon at gabay'}</h2>
-      <p className="mt-1 text-sm text-slate-600 leading-relaxed">{step === 1 ? (english ? 'What is your sector and what is in your contribution records?' : 'Anong sektor mo at ano ang nasa contribution records?') : step === 2 ? (english ? 'What support do you need and what records do you have?' : 'Anong tulong ang kailangan at anong records ang mayroon ka?') : (english ? 'Review the estimate and prepare your records for the claim.' : 'Suriin ang tantiya at ihanda ang records para sa claim.')}</p>
+      <h2 ref={heading} className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 focus:outline-none" tabIndex={-1}><BriefcaseBusiness aria-hidden="true" className="mr-2 inline h-5 w-5 text-blue-900" />{local('Hakbang', 'Step', 'Lakang', 'Tikang', 'Addang')} <span className="tabular-nums">{step}</span>: {stepTitles[step - 1]}</h2>
+      <p className="mt-1 text-sm text-slate-600 leading-relaxed">{stepDescriptions[step - 1]}</p>
     </div>
   </div>;
-  return <section aria-label="Worker benefits simulator" className="space-y-6">
+  return <section aria-label={local('Tantiya ng benepisyo ng manggagawa', 'Worker benefits simulator', 'Banabana sa benepisyo sa mamumuo', 'Banabana sang benepisyo sang mamumugon', 'Pagarup ti benepisio dagiti mangmangged')} className="space-y-6">
     <WizardStepper currentStep={step} onStepChange={go} steps={[
-      { title: labelText('Sektor at Kontribusyon'), subtitle: english ? 'Worker and contribution records' : 'Manggagawa at hulog' },
-      { title: labelText('Pangangailangan'), subtitle: english ? 'Situation and calculation' : 'Sitwasyon at kalkulasyon' },
-      { title: labelText('Resulta at Hakbang'), subtitle: english ? 'Claim and loan guide' : 'Gabay sa claim at loan' },
+      { title: local('Sektor at Kontribusyon', 'Sector and Contributions', 'Sektor ug mga Hulog', 'Sektor kag mga Hulog', 'Sektor ken Kontribusion'), subtitle: local('Manggagawa at hulog', 'Worker and contribution records', 'Mamumuo ug mga hulog', 'Mamumugon kag mga hulog', 'Mangmangged ken kontribusion') },
+      { title: local('Pangangailangan', 'Current Need', 'Panginahanglan', 'Kinahanglanon', 'Kasapulan'), subtitle: local('Sitwasyon at kalkulasyon', 'Situation and calculation', 'Sitwasyon ug kuwenta', 'Sitwasyon kag kuwenta', 'Kasasaad ken kuwenta') },
+      { title: local('Resulta at Hakbang', 'Results and Next Steps', 'Resulta ug mga Lakang', 'Resulta kag mga Tikang', 'Resulta ken dagiti Addang'), subtitle: local('Gabay sa claim at loan', 'Claim and loan guide', 'Giya sa claim ug loan', 'Giya sa claim kag loan', 'Giya iti claim ken loan') },
     ]} />
 
     <form autoComplete="off" className={moving ? "overflow-x-clip motion-reduce:overflow-x-visible" : "overflow-visible"} onSubmit={e => { e.preventDefault(); go(Math.min(3, step + 1)); }}>
@@ -403,8 +366,8 @@ export function WorkerWizard({
         {step < 3 && stepHeader}
         <WorkerWizardSteps
           step={step} profile={profile} onChange={onChange} language={language}
-          english={english} local={local} ageLabel={ageLabel} ageHint={ageHint}
-          pensionText={pensionText} labelText={labelText} sectorLabels={sectorLabels}
+          local={local} ageLabel={ageLabel} ageHint={ageHint}
+          pensionText={pensionText} sectorLabels={sectorLabels}
           localizedPensionExplanation={localizedPensionExplanation}
           update={update} resetSalaryCredits={resetSalaryCredits} resetPagibigTAV={resetPagibigTAV}
           ofwCase={ofwCase} updateOFWCase={updateOFWCase} ofwCaseStorageError={ofwCaseStorageError}

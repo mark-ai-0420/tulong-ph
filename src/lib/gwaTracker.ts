@@ -1,4 +1,4 @@
-import type { Language } from './i18n';
+import type { LocalizedMap } from '@/lib/i18n';
 
 export type GradingScale = 'percentage' | 'one_to_five' | 'four_point';
 export type DisbursementStatus = 'pending' | 'partial' | 'disbursed';
@@ -72,7 +72,7 @@ const retentionRules: Record<ScholarshipProgramId, { threshold: number; noFailin
   custom: { threshold: 80, noFailingGrades: false },
 };
 
-const programLabels: Record<ScholarshipProgramId, Record<Language, string>> = {
+const programLabels: Record<ScholarshipProgramId, LocalizedMap<string>> = {
   'ched-cmsp-full': { taglish: 'CHED CMSP Full', cebuano: 'CHED CMSP Full', ilocano: 'CHED CMSP Full', en: 'CHED CMSP Full' },
   'ched-cmsp-half': { taglish: 'CHED CMSP Half', cebuano: 'CHED CMSP Half', ilocano: 'CHED CMSP Half', en: 'CHED CMSP Half' },
   'dost-sei': { taglish: 'DOST-SEI', cebuano: 'DOST-SEI', ilocano: 'DOST-SEI', en: 'DOST-SEI' },
@@ -87,13 +87,13 @@ function retentionExplanation(
   record: AcademicTermRecord,
   thresholdPercentage: number,
   requiresNoFailingGrades: boolean,
-): Record<Language, string> {
+): LocalizedMap<string> {
   const result = record.normalizedPercentage.toFixed(1);
   const threshold = thresholdPercentage.toFixed(0);
   const program = Object.fromEntries((['taglish', 'cebuano', 'ilocano', 'en'] as const).map(language => [
     language,
     record.programName?.trim() || programLabels[record.programId]?.[language] || programLabels.custom[language],
-  ])) as Record<Language, string>;
+  ])) as LocalizedMap<string>;
 
   if (requiresNoFailingGrades && record.hasFailingGrade) {
     return {
@@ -133,7 +133,7 @@ function retentionExplanation(
 export function evaluateRetentionStatus(record: AcademicTermRecord): {
   status: RetentionStatus;
   thresholdPercentage: number;
-  explanation: Record<Language, string>;
+  explanation: LocalizedMap<string>;
 } {
   const rule = retentionRules[record.programId] ?? retentionRules.custom;
   const status: RetentionStatus = rule.noFailingGrades && record.hasFailingGrade

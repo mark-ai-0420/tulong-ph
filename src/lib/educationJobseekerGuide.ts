@@ -1,4 +1,4 @@
-import type { Language } from './i18n.ts';
+import type { Language, LocalizedMap } from './i18n.ts';
 import type { StudentEducationProfile } from '../types/education.ts';
 
 type JobseekerProfile = StudentEducationProfile & { barangay?: string; province?: string };
@@ -131,10 +131,11 @@ const copy = {
     ],
     disclaimer: 'Worksheet para iti panagsagana. Usarem ti opisial a form ti barangay. Ti barangay ken tunggal ahensia ti mangkumpirma iti impormasion ken kasapulan para iti waiver.',
   },
-} satisfies Record<Language, Record<string, string | string[]>>;
+} satisfies LocalizedMap<Record<string, string | string[]>>;
+const copyByLanguage: LocalizedMap<typeof copy.taglish> = copy;
 
 export function getFirstTimeJobseekerGuide(language: Language) {
-  const labels = copy[language];
+  const labels = copyByLanguage[language] ?? copyByLanguage.taglish;
   return {
     title: labels.title,
     citations: `${statute} • ${implementingRules}`,
@@ -161,7 +162,7 @@ export function getFirstTimeJobseekerGuide(language: Language) {
 export function getFirstTimeJobseekerWorksheetContent(profile: JobseekerProfile, language: Language) {
   const { title, citations, overview, certification, oath, original, coveredHeading, checklist, excluded, disclaimer } =
     getFirstTimeJobseekerGuide(language);
-  const labels = copy[language];
+  const labels = copyByLanguage[language] ?? copyByLanguage.taglish;
   const values = [
     profile.fullName,
     Number.isFinite(profile.age) && profile.age > 0 ? String(profile.age) : '',

@@ -9,12 +9,12 @@ import { getDocumentSlotsForPillar, getProgramReadiness, type DocumentVaultPilla
 import { createEncryptedBackup, MIN_BACKUP_PASSWORD_LENGTH, restoreEncryptedBackup } from '@/lib/encryptedBackup';
 import type { RestoreErrorCode } from '@/lib/encryptedBackup';
 import { getWipeGeneration, isWipingInProgress } from '@/lib/storage';
-import { translations, type Language } from '@/lib/i18n';
+import { translations, type Language, type LocalizedMap } from '@/lib/i18n';
 import { CivicDialog } from '@/components/shared/CivicDialog';
 
 export { DOCUMENT_SLOTS } from '@/lib/documentVault';
 
-const backupCopy: Record<Language, {
+const backupCopy: LocalizedMap<{
   title: string;
   createHeading: string;
   restoreHeading: string;
@@ -218,7 +218,7 @@ export function DocumentVault({
   const [backupBusy, setBackupBusy] = useState(false);
   const [restoreConfirmOpen, setRestoreConfirmOpen] = useState(false);
   const [backupFeedback, setBackupFeedback] = useState<{ error: boolean; message: string } | null>(null);
-  const backup = backupCopy[language];
+  const backup = backupCopy[language] ?? backupCopy.taglish;
   const slots = getDocumentSlotsForPillar(currentPillar);
   const readiness = getProgramReadiness(documents, currentPillar);
 

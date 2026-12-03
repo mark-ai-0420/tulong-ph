@@ -39,7 +39,7 @@ const worker = overrides => ({
 });
 
 test('pension explanations and sector options cover all languages without em dashes', () => {
-  const languages = ['taglish', 'cebuano', 'ilocano', 'en'];
+  const languages = ['taglish', 'cebuano', 'hil', 'ilocano', 'en'];
   const sectors = ['private', 'government', 'self_employed', 'ofw', 'displaced'];
   const formulas = ['formula1', 'formula2', 'guaranteed_min', 'lump_sum', 'gsis_bmp'];
   const sectorLabels = objectBody('sectorLabels');
@@ -56,9 +56,9 @@ test('pension explanations and sector options cover all languages without em das
   }
 
   assert.equal(`${sectorLabels}\n${pensionExplanations}`.includes('\u2014'), false);
-  assert.match(workerWizardSource, /const ageLabel = local\('Edad', 'Age', 'Edad', 'Tawen'\);/);
-  assert.match(workerWizardSource, /const backLabel = local\('Bumalik', 'Back', 'Balik', 'Subli'\);/);
-  assert.match(workerWizardSource, /const nextLabel = local\('Susunod', 'Next', 'Sunod', 'Sumaruno'\);/);
+  assert.match(workerWizardSource, /const ageLabel = local\('Edad', 'Age', 'Edad', 'Edad', 'Tawen'\);/);
+  assert.match(workerWizardSource, /const backLabel = local\('Bumalik', 'Back', 'Balik', 'Balik', 'Subli'\);/);
+  assert.match(workerWizardSource, /const nextLabel = local\('Susunod', 'Next', 'Sunod', 'Sunod', 'Sumaruno'\);/);
 });
 
 test('SSS retirement compares all RA 11199 formulas and selects the highest', () => {

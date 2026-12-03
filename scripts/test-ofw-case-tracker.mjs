@@ -7,11 +7,63 @@ import ts from 'typescript';
 import {
   calculateOFWEntitlements,
   createDefaultOFWCaseRecord,
+  OFW_CASE_MILESTONES,
   toggleChecklistItem,
   updateCaseMilestone,
 } from '../src/lib/ofwTracker.ts';
 
 const record = overrides => ({ ...createDefaultOFWCaseRecord(), ...overrides });
+
+async function loadOFWCaseTrackerCard() {
+  const source = await readFile(new URL('../src/components/worker/OFWCaseTrackerCard.tsx', import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(source, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
+  }).outputText;
+  const jsx = (type, props, key) => ({ type, props, key });
+  const dependencies = {
+    react: { useId: () => 'ofw-test', useState: initial => [initial, () => {}] },
+    'react/jsx-runtime': { jsx, jsxs: jsx, Fragment: Symbol('Fragment') },
+    'lucide-react': new Proxy({}, { get: (_target, name) => String(name) }),
+    '@/lib/ofwTracker': { calculateOFWEntitlements, OFW_CASE_MILESTONES, toggleChecklistItem, updateCaseMilestone },
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(compiled, {
+    module, exports: module.exports,
+    require: id => {
+      if (id in dependencies) return dependencies[id];
+      throw new Error(`Unexpected OFW card import: ${id}`);
+    },
+  }, { filename: 'OFWCaseTrackerCard.tsx' });
+  return module.exports.OFWCaseTrackerCard;
+}
+
+function elements(node) {
+  if (Array.isArray(node)) return node.flatMap(elements);
+  if (!node?.props) return [];
+  return [node, ...elements(node.props.children)];
+}
+
+test('OFW card uses Taglish for Hiligaynon and records the displayed milestone title', async () => {
+  const Card = await loadOFWCaseTrackerCard();
+  const saved = record({ category: 'sea_based', localAgency: 'Example agency', owwaStatus: 'inactive' });
+  const changes = [];
+  const fixture = { record: saved, onChange: next => changes.push(next) };
+  const hil = Card({ ...fixture, language: 'hil' });
+  const taglish = Card({ ...fixture, language: 'taglish' });
+  assert.equal(JSON.stringify(hil), JSON.stringify(taglish));
+  assert.equal(
+    JSON.stringify(Card({ ...fixture, language: 'hil', readOnly: true })),
+    JSON.stringify(Card({ ...fixture, language: 'taglish', readOnly: true })),
+  );
+
+  const title = 'Nabuksan ang MWO case';
+  const milestone = elements(hil).find(node => node.type === 'button' && elements(node).some(child => child.props.children === title));
+  assert.ok(milestone);
+  milestone.props.onClick();
+  assert.equal(changes.length, 1);
+  assert.equal(changes[0].currentMilestone, 'mwo_case_opened');
+  assert.equal(changes[0].timeline.at(-1).title, title);
+});
 
 test('DMW AKSYON and OWWA BPBH estimates follow the selected membership status', () => {
   const active = calculateOFWEntitlements(record({ owwaStatus: 'active' }));

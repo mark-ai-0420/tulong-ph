@@ -38,7 +38,7 @@ import {
 } from '@/lib/routeMemory';
 import type { StoredDocument } from '@/types/assistance';
 import type { StudentEducationProfile } from '@/types/education';
-import { getNextLanguage } from '@/lib/i18n';
+import { getNextLanguage, translations } from '@/lib/i18n';
 import type { Language } from '@/lib/i18n';
 
 type LocatedEducationProfile = StudentEducationProfile & { province?: string; barangay?: string };
@@ -50,11 +50,85 @@ function normalizeLocatedProfile(value: unknown): LocatedEducationProfile {
   };
 }
 
+const copy: Record<Language, {
+  title: string;
+  dismiss: string;
+  disclaimer: string;
+  badge: string;
+  accent: string;
+  subtitle: string;
+  loading: string;
+  sessionReadError: string;
+  sessionSaveError: string;
+  bridgeNotice: (source: string) => string;
+}> = {
+  taglish: {
+    title: 'Gabay sa',
+    dismiss: 'Isara',
+    disclaimer: 'Disclaimer: Ang TulongPH ay isang independiyenteng civic utility at hindi ahensya ng gobyerno. Gabay lamang ang tuition relief, scholarship at allowance estimates; ang kaukulang ahensya at paaralan ang nagpapatunay ng eligibility, pondo at final award alinsunod sa kanilang opisyal na proseso.',
+    badge: 'Gabay sa Edukasyon at Scholarship',
+    accent: 'Edukasyon at Scholarship',
+    subtitle: 'Alamin ang posibleng tuition relief, scholarship at dagdag na tulong. Ahensya at paaralan ang magkukumpirma ng eligibility at pondo.',
+    loading: 'Binabasa ang local session...',
+    sessionReadError: 'Hindi mabasa ang saved session. Maaari kang magpatuloy; bagong edits lang ang ise-save.',
+    sessionSaveError: 'Hindi na-save sa device ang huling edit. Panatilihing bukas ang page o i-print muna ang packet.',
+    bridgeNotice: (source: string) => `Na-prefill ang lokasyon at sektor ng iyong pamilya mula sa ${source}. Nasa device lang ang shared context.`,
+  },
+  cebuano: {
+    title: 'Giya sa',
+    dismiss: 'Isira',
+    disclaimer: 'Pahimangno: Ang TulongPH usa ka independente nga gamit para sa publiko ug dili ahensiya sa gobyerno. Giya ra ang banabana sa tabang sa matrikula, scholarship ug allowance. Ang angay nga ahensiya ug eskwelahan ang mokumpirma sa kwalipikasyon, pondo ug katapusang ihatag subay sa opisyal nilang proseso.',
+    badge: 'Giya sa Edukasyon ug Scholarship',
+    accent: 'Edukasyon ug Scholarship',
+    subtitle: 'Tan-awa ang posibleng tabang sa matrikula, scholarship ug dugang suporta. Ang ahensiya ug eskwelahan ang mokumpirma sa kwalipikasyon ug pondo.',
+    loading: 'Gibasa ang natipig sa aparato...',
+    sessionReadError: 'Dili mabasa ang natipig nga sesyon. Makapadayon ka. Ang bag-ong mga kausaban ra ang matipig.',
+    sessionSaveError: 'Wala matipig sa aparato ang kataposang kausaban. Pabiling abli ang panid o i-print una ang mga papel.',
+    bridgeNotice: (source: string) => `Gipuno daan ang lokasyon ug sektor sa imong pamilya gikan sa ${source}. Sa aparato ra kini gitipigan.`,
+  },
+  hil: {
+    title: 'Giya sa',
+    dismiss: 'Isira',
+    disclaimer: 'Pahibalo: Ang TulongPH isa ka independente nga gamit para sa publiko kag indi ahensya sang gobyerno. Giya lang ang ginabanta nga bulig sa matrikula, scholarship kag allowance. Ang nagakaigo nga ahensya kag eskwelahan ang nagapamatuod sang kwalipikasyon, pondo kag katapusan nga ihatag suno sa ila opisyal nga proseso.',
+    badge: 'Giya sa Edukasyon kag Scholarship',
+    accent: 'Edukasyon kag Scholarship',
+    subtitle: 'Hibalua ang posible nga bulig sa matrikula, scholarship kag dugang pa nga suporta. Ang ahensya kag eskwelahan ang magakumpirma sang kwalipikasyon kag pondo.',
+    loading: 'Ginabasa ang natago sa aparato...',
+    sessionReadError: 'Indi mabasa ang natago nga sesyon. Makapadayon ka. Ang bag-o lang nga mga pagbag-o ang matago.',
+    sessionSaveError: 'Wala natago sa aparato ang ulihi nga pagbag-o. Bayai nga bukas ang pahina ukon i-print anay ang mga papeles.',
+    bridgeNotice: (source: string) => `Ginpuno na ang lokasyon kag sektor sang imo pamilya halin sa ${source}. Sa sini lang nga aparato ini ginatago.`,
+  },
+  ilocano: {
+    title: 'Giya iti',
+    dismiss: 'Irikep',
+    disclaimer: 'Pakaammo: Ti TulongPH ket nawaya a ramit para iti publiko ken saan nga ahensia ti gobyerno. Giya laeng ti pattapatta a tulong iti matrikula, scholarship ken allowance. Dagiti umiso nga ahensia ken eskuelaan ti mangpatalged iti kualipikasion, pondo ken maudi a maipaay sigun iti opisial a proseso.',
+    badge: 'Giya iti Edukasion ken Scholarship',
+    accent: 'Edukasion ken Scholarship',
+    subtitle: 'Ammoen ti mabalin a tulong iti matrikula, scholarship ken nayon a suporta. Dagiti ahensia ken eskuelaan ti mangpatalged iti kualipikasion ken pondo.',
+    loading: 'Mabasbasa ti naidulin iti device...',
+    sessionReadError: 'Saan a mabasa ti naidulin a sesion. Mabalinmo nga ituloy. Dagiti baro laeng a panagbalbaliw ti maidulin.',
+    sessionSaveError: 'Saan a naidulin iti device ti kaudian a panagbalbaliw. Bay-am a silulukat ti panid wenno i-print nga umuna dagiti papel.',
+    bridgeNotice: (source: string) => `Naikabilen ti lokasion ken sektor ti pamilyam manipud iti ${source}. Iti laeng device mo a naidulin daytoy.`,
+  },
+  en: {
+    title: 'Your guide to',
+    dismiss: 'Dismiss',
+    disclaimer: 'Disclaimer: TulongPH is an independent civic utility and not a government agency. Tuition relief, scholarship and allowance estimates are guidance; the relevant agencies and schools confirm eligibility, funding and final awards through their official processes.',
+    badge: 'Education and Scholarship Guide',
+    accent: 'Education and Scholarships',
+    subtitle: 'Explore possible tuition relief, scholarships and additional support. Agencies and schools confirm eligibility and funding.',
+    loading: 'Loading local session...',
+    sessionReadError: 'The saved session could not be read. You can continue. Only new edits will be saved.',
+    sessionSaveError: 'The last edit could not be saved to this device. Keep this page open or print the packet first.',
+    bridgeNotice: (source: string) => `Your family location and sector details were prefilled from ${source}. Shared context stays on this device.`,
+  },
+};
+
 export default function EducationPage() {
   const [profile, setProfile] = useState<LocatedEducationProfile>(defaultEducationProfile);
   const [documents, setDocuments] = useState<StoredDocument[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<'documentsReadError' | 'familySaveError' | 'documentsSaveError' | 'sessionReadError' | 'sessionSaveError' | ''>('');
   const [currentTab, setCurrentTab] = useState('triage');
   const [initialWorksheet, setInitialWorksheet] = useState<EducationWorksheetSelection>();
   const [language, setLanguage] = useState<Language>('taglish');
@@ -67,6 +141,10 @@ export default function EducationPage() {
   const [bridgeNotice, setBridgeNotice] = useState(false);
   const [bridgeSource, setBridgeSource] = useState('medical');
   const [activeBridgeOverride, setActiveBridgeOverride] = useState(false);
+  const t = translations[language];
+  const text = copy[language];
+  const bridgeLabel = bridgeSource === 'medical' ? t.navPillarMedical
+    : bridgeSource === 'worker' ? t.navPillarWorker : t.navPillarEducation;
 
   useEffect(() => {
     let active = true;
@@ -85,12 +163,12 @@ export default function EducationPage() {
         const generation = getWipeGeneration();
         const [saved, shared, savedDocuments] = await Promise.all([
           loadEducationSession().catch(() => {
-            if (active) setError('Hindi mabasa ang saved session. Maaari kang magpatuloy; bagong edits lang ang ise-save.');
+            if (active) setError('sessionReadError');
             return null;
           }),
           loadSharedFamilyContext().catch(() => null),
           loadDocuments().catch(() => {
-            if (active) setError('Hindi mabasa ang saved documents. Maaari kang magpatuloy; maaaring i-upload muli ang mga ito.');
+            if (active) setError('documentsReadError');
             return [];
           }),
         ]);
@@ -113,14 +191,14 @@ export default function EducationPage() {
           if (fromOther && changed) {
             setBridgeSource(shared.sourcePillar ?? 'medical');
             setBridgeNotice(true);
-            void saveEducationSession(next).catch(() => setError('Hindi na-save sa device ang family details. Maaari ka pa ring magpatuloy at mag-print.'));
+            void saveEducationSession(next).catch(() => setError('familySaveError'));
           }
         }
         setProfile(next);
         setLoaded(true);
       } catch {
         if (active) {
-          setError('Hindi mabasa ang saved session. Maaari kang magpatuloy; bagong edits lang ang ise-save.');
+          setError('sessionReadError');
           setLoaded(true);
         }
       }
@@ -178,7 +256,7 @@ export default function EducationPage() {
     const prev = profile;
     const safe = normalizeLocatedProfile(next);
     setProfile(safe);
-    saveEducationSession(safe).then(() => setError('')).catch(() => setError('Hindi na-save sa device ang huling edit. Panatilihing bukas ang page o i-print muna ang packet.'));
+    saveEducationSession(safe).then(() => setError('')).catch(() => setError('sessionSaveError'));
 
     if (!manualWipe.current && !isWipingInProgress() && !isWipeFailedFrozen()) {
       const patch: Partial<SharedFamilyContext> = {};
@@ -214,7 +292,7 @@ export default function EducationPage() {
   function updateDocuments(next: StoredDocument[]) {
     if (!loaded || writesDisabled) return;
     setDocuments(next);
-    saveDocuments(next).catch(() => setError('Hindi na-save sa device ang mga dokumento. Panatilihing bukas ang page o i-download ang mga file.'));
+    saveDocuments(next).catch(() => setError('documentsSaveError'));
   }
 
   async function wipe() {
@@ -224,7 +302,7 @@ export default function EducationPage() {
     setDocuments([]);
     setLanguage('taglish');
     try { await clearAllUserData(); }
-    catch { manualWipe.current = false; setWiping(false); setWipeError('Hindi kumpleto ang pagbura. Subukan muli; huwag iwan ang shared computer habang may saved data.'); }
+    catch { manualWipe.current = false; setWiping(false); setWipeError(t.wipeIncomplete); }
   }
 
   return <CivicPageShell className="education-page" navigation={
@@ -233,23 +311,23 @@ export default function EducationPage() {
       setLanguage(next);
       localStorage.setItem('tulong_lang', next);
     }} readyDocCount={documents.filter((document) => document.isCompliantUnder2MB).length} onOpenPrivacyModal={() => setPrivacyOpen(true)} isManualWipePending={() => manualWipe.current} />
-  } footer={<CivicFooter language={language} onTabChange={handleTabChange} onOpenPrivacyModal={() => setPrivacyOpen(true)} disclaimer={language === 'taglish' ? 'Disclaimer: Ang TulongPH ay isang independiyenteng civic utility at hindi ahensya ng gobyerno. Gabay lamang ang tuition relief, scholarship at allowance estimates; ang kaukulang ahensya at paaralan ang nagpapatunay ng eligibility, pondo at final award alinsunod sa kanilang opisyal na proseso.' : 'Disclaimer: TulongPH is an independent civic utility and not a government agency. Tuition relief, scholarship and allowance estimates are guidance; the relevant agencies and schools confirm eligibility, funding and final awards through their official processes.'} />}
+  } footer={<CivicFooter language={language} onTabChange={handleTabChange} onOpenPrivacyModal={() => setPrivacyOpen(true)} disclaimer={text.disclaimer} />}
     overlays={<PisonetPrivacyDialog open={privacyOpen} busy={wiping} cancelDisabled={writesDisabled} error={wipeError} language={language} titleId="education-wipe-title" descriptionId="education-wipe-desc" onCancel={() => setPrivacyOpen(false)} onConfirm={wipe} />}>
     {privacyToast && <CivicStatusBanner language={language} onDismiss={() => setPrivacyToast(false)} />}
     {bridgeNotice && <div role="status" className="mb-4 flex min-w-0 flex-col gap-3 rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 text-sm text-slate-900 sm:flex-row sm:items-center sm:justify-between">
-      <p className="min-w-0 break-words">{language === 'taglish' ? `Na-prefill ang lokasyon at sektor ng iyong pamilya mula sa ${bridgeSource === 'medical' ? 'Ospital Triage' : bridgeSource === 'worker' ? 'Manggagawa at Benepisyo' : 'Edukasyon at Scholarship'}. Nasa device lang ang shared context.` : `Your family location and sector details were prefilled from ${bridgeSource === 'medical' ? 'Hospital Triage' : bridgeSource === 'worker' ? 'Worker Benefits' : 'Education and Scholarship'}. Shared context stays on this device.`}</p>
+      <p className="min-w-0 break-words">{text.bridgeNotice(bridgeLabel)}</p>
       <button type="button" onClick={() => setBridgeNotice(false)} className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border border-[#E2DFD6] bg-white px-3 py-2 font-semibold text-slate-800 focus-ring">
-        {language === 'taglish' ? 'Isara' : 'Dismiss'}<X aria-hidden="true" className="h-4 w-4" />
+        {text.dismiss}<X aria-hidden="true" className="h-4 w-4" />
       </button>
     </div>}
-    {error && <p role="alert" className="print:hidden rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</p>}
-    {!loaded ? <p role="status" className="text-sm">{language === 'taglish' ? 'Binabasa ang local session...' : 'Loading local session...'}</p>
-      : writesDisabled ? <p role="status" className="text-sm">{language === 'taglish' ? 'Nakahinto muna ang pag-save habang ina-update ang saved data.' : 'Saving is paused while saved data is being updated.'}</p>
+    {error && <p role="alert" className="print:hidden rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error === 'sessionReadError' || error === 'sessionSaveError' ? text[error] : t[error]}</p>}
+    {!loaded ? <p role="status" className="text-sm">{text.loading}</p>
+      : writesDisabled ? <p role="status" className="text-sm">{t.savingPaused}</p>
       : currentTab === 'print_forms' ? <EducationPrintView profile={profile} onChange={update} language={language} documents={documents} onUpdateDocuments={updateDocuments} initialWorksheet={initialWorksheet} focusOnMount={initialWorksheet !== undefined} />
       : currentTab === 'directory' ? <EducationDirectoryView language={language} />
-      : <><CivicHeroBanner language={language} badge={language === 'taglish' ? 'Gabay sa Edukasyon at Scholarship' : 'Education and Scholarship Guide'}
-        title={language === 'taglish' ? 'Gabay sa' : 'Your guide to'} accent={language === 'taglish' ? 'Edukasyon at Scholarship' : 'Education and Scholarships'}
-        subtitle={language === 'taglish' ? 'Alamin ang posibleng tuition relief, scholarship at dagdag na tulong. Ahensya at paaralan ang magkukumpirma ng eligibility at pondo.' : 'Explore possible tuition relief, scholarships and additional support. Agencies and schools confirm eligibility and funding.'}
+      : <><CivicHeroBanner language={language} badge={text.badge}
+        title={text.title} accent={text.accent}
+        subtitle={text.subtitle}
         onStart={() => { const target = document.getElementById('education-wizard'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}
         onPrint={() => handleTabChange('print_forms')} onDirectory={() => handleTabChange('directory')} />
         <div id="education-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><EducationWizard profile={profile} onChange={update} onPrint={() => handleTabChange('print_forms')} onOpenPrintWorksheet={(worksheet) => handleTabChange('print_forms', worksheet)} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} language={language} /></div></>}

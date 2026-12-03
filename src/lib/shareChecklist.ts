@@ -1,7 +1,7 @@
 import type { HospitalType, MedicalCase, PatientProfile } from '../types/assistance.ts';
 import type { EducationMatch, EducationProgram, StudentEducationProfile } from '../types/education.ts';
 import type { WorkerCalculationResult, WorkerProfileInput } from '../types/worker.ts';
-import type { Language } from './i18n.ts';
+import type { Language, LocalizedMap } from './i18n.ts';
 import { MALASAKIT_CENTERS_DIRECTORY } from './data/malasakitCenters.ts';
 import { educationPrograms } from './data/educationPrograms.ts';
 import { workerDirectory, workerPrograms } from './data/workerPrograms.ts';
@@ -93,7 +93,7 @@ function stripEmDashes(text: string): string {
   return text.replace(/\u2014/g, '-');
 }
 
-const FREE_REMINDER: Record<Language, string> = {
+const FREE_REMINDER: LocalizedMap<string> = {
   taglish: 'Paalala: Libre ang tulong ng gobyerno. Huwag gumamit ng fixer at kumpirmahin sa opisyal na ahensya.',
   cebuano: 'Pahinumdom: Libre ang tabang sa gobyerno. Ayaw paggamit og fixer ug kumpirmaha sa opisyal nga ahensya.',
   ilocano: 'Palagip: Libre ti tulong ti gobyerno. Saan nga agaramat iti fixer ken kumpirmaran iti opisial nga ahensia.',
