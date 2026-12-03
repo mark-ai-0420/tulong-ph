@@ -143,20 +143,22 @@ function deferred() {
 
 const flush = () => new Promise(resolve => setImmediate(resolve));
 
-test('GWA card uses Taglish for Hiligaynon, including the retention explanation', async () => {
+test('GWA card uses Taglish for Hiligaynon and Waray, including the retention explanation', async () => {
   const saved = { records: [term({ rawGWA: 84 })], updatedAt: '2026-10-21T00:00:00.000Z' };
   const component = await loadTrackerComponent({ loadGWATracker: async () => saved });
   const loadingTaglish = component.render({ language: 'taglish' });
-  const loadingHil = component.render({ language: 'hil' });
-  assert.equal(JSON.stringify(loadingHil), JSON.stringify(loadingTaglish));
+  for (const language of ['hil', 'war']) {
+    assert.equal(JSON.stringify(component.render({ language })), JSON.stringify(loadingTaglish), language);
+  }
   await flush();
 
   const taglish = component.render({ language: 'taglish' });
-  const hil = component.render({ language: 'hil' });
   const explanation = evaluateRetentionStatus(saved.records[0]).explanation.taglish;
 
   assert.ok(nodeText(taglish).includes(explanation));
-  assert.equal(JSON.stringify(hil), JSON.stringify(taglish));
+  for (const language of ['hil', 'war']) {
+    assert.equal(JSON.stringify(component.render({ language })), JSON.stringify(taglish), language);
+  }
 });
 
 test('delayed GWA reads keep controls disabled, block mutations, and ignore stale results', async () => {

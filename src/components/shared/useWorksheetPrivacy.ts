@@ -14,6 +14,7 @@ export const worksheetPrivacyNotice: Record<Language, string> = {
   taglish: 'Nakatago ang worksheet habang nakahinto ang paggamit ng saved data para sa privacy.',
   cebuano: 'Gitago ang worksheet samtang gipahunong ang paggamit sa na-save nga datos aron mapanalipdan ang pribasiya.',
   hil: 'Ginatago ang worksheet samtang ginapundo ang paggamit sang natago nga datos para sa imo pribasiya.',
+  war: 'Gintatago an pahina han pagkwenta samtang ginpapaundang an paggamit han gintipig nga datos para ha imo pribasiya.',
   ilocano: 'Nailemmeng ti worksheet bayat a naisardeng ti panagusar iti naidulin a datos para iti kinapribado.',
   en: 'The worksheet is hidden while access to saved data is paused for privacy.',
 };

@@ -41,6 +41,18 @@ const copy: Record<Language, { shortcuts: string; triage: string; print: string;
     charter: 'Basaha ang bug-os nga Patakaran sa Pribasiya sang Datos →',
     description: 'Open-source nga giya sa bulig sa Pilipinas',
   },
+  war: {
+    shortcuts: 'Mga Sumpay',
+    triage: 'Giya ha Bulig',
+    print: 'I-print an mga Porma',
+    directory: 'Direktoryo ngan Opisina',
+    install: 'I-install ha Cellphone (Magagamit Bisan Waray Internet)',
+    privacy: 'Patakaran ha Pribasiya ngan Pahibaro',
+    wipePrompt: 'Aada ka ba ha pisonet o kompyuter nga ginagamit han iba? Buraha an imo profile ngan mga dokumento antes bumaya basi mapanalipdan an imo pribasiya.',
+    wipe: 'Buraha an Datos (Pisonet)',
+    charter: 'Basaha an bug-os nga Patakaran ha Pribasiya han Datos →',
+    description: 'Giya ha bulig ha Pilipinas nga abrido an source code',
+  },
   ilocano: {
     shortcuts: 'Dagiti shortcut iti baba',
     triage: 'Giya iti Tulong',

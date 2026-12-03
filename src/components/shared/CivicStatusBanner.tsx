@@ -5,6 +5,7 @@ const copy: Record<Language, string> = {
   taglish: 'Nabura na ang lahat ng datos para sa inyong privacy.',
   cebuano: 'Napapas na ang tanang datos aron mapanalipdan ang imong pribasiya.',
   hil: 'Napanas na ang tanan nga datos para sa imo pribasiya.',
+  war: 'Nabura na an ngatanan nga datos para ha imo pribasiya.',
   ilocano: 'Naikkaten amin a datos para iti kinapribadom.',
   en: 'All data has been wiped for your privacy.',
 };

@@ -43,26 +43,29 @@ function elements(node) {
   return [node, ...elements(node.props.children)];
 }
 
-test('OFW card uses Taglish for Hiligaynon and records the displayed milestone title', async () => {
+test('OFW card uses Taglish for Hiligaynon and Waray, including milestone titles and agency letters', async () => {
   const Card = await loadOFWCaseTrackerCard();
   const saved = record({ category: 'sea_based', localAgency: 'Example agency', owwaStatus: 'inactive' });
-  const changes = [];
-  const fixture = { record: saved, onChange: next => changes.push(next) };
-  const hil = Card({ ...fixture, language: 'hil' });
-  const taglish = Card({ ...fixture, language: 'taglish' });
-  assert.equal(JSON.stringify(hil), JSON.stringify(taglish));
-  assert.equal(
-    JSON.stringify(Card({ ...fixture, language: 'hil', readOnly: true })),
-    JSON.stringify(Card({ ...fixture, language: 'taglish', readOnly: true })),
-  );
-
   const title = 'Nabuksan ang MWO case';
-  const milestone = elements(hil).find(node => node.type === 'button' && elements(node).some(child => child.props.children === title));
-  assert.ok(milestone);
-  milestone.props.onClick();
-  assert.equal(changes.length, 1);
-  assert.equal(changes[0].currentMilestone, 'mwo_case_opened');
-  assert.equal(changes[0].timeline.at(-1).title, title);
+  const letter = tree => elements(tree).find(node => node.type === 'textarea' && node.props['aria-label'] === 'Pormal na abiso sa local agency')?.props.value;
+  const taglish = Card({ record: saved, language: 'taglish' });
+  const readOnlyTaglish = Card({ record: saved, language: 'taglish', readOnly: true });
+  assert.match(letter(taglish), /Para sa: Example agency/);
+
+  for (const language of ['hil', 'war']) {
+    const changes = [];
+    const card = Card({ record: saved, language, onChange: next => changes.push(next) });
+    assert.equal(JSON.stringify(card), JSON.stringify(taglish), language);
+    assert.equal(JSON.stringify(Card({ record: saved, language, readOnly: true })), JSON.stringify(readOnlyTaglish), language);
+    assert.equal(letter(card), letter(taglish), language);
+
+    const milestone = elements(card).find(node => node.type === 'button' && elements(node).some(child => child.props.children === title));
+    assert.ok(milestone, language);
+    milestone.props.onClick();
+    assert.equal(changes.length, 1);
+    assert.equal(changes[0].currentMilestone, 'mwo_case_opened');
+    assert.equal(changes[0].timeline.at(-1).title, title);
+  }
 });
 
 test('DMW AKSYON and OWWA BPBH estimates follow the selected membership status', () => {

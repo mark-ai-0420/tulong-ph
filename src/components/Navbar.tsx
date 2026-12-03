@@ -11,6 +11,7 @@ const compactLanguageNames: Record<Language, string> = {
   taglish: 'Taglish',
   cebuano: 'Bisaya',
   hil: 'Ilonggo',
+  war: 'Waray',
   ilocano: 'Ilocano',
   en: 'English',
 };
@@ -201,9 +202,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               const Icon = item.icon;
               const isActive = currentTab === item.id;
               const shortLabels: Record<string, Record<Language, string>> = {
-                triage: { taglish: 'Gabay', cebuano: 'Giya', hil: 'Giya', ilocano: 'Giya', en: 'Navigator' },
-                print_forms: { taglish: 'Forms', cebuano: 'Porma', hil: 'Pormas', ilocano: 'Porma', en: 'Forms' },
-                directory: { taglish: 'Direktoryo', cebuano: 'Direktoryo', hil: 'Direktoryo', ilocano: 'Direktoryo', en: 'Directory' },
+                triage: { taglish: 'Gabay', cebuano: 'Giya', hil: 'Giya', war: 'Giya', ilocano: 'Giya', en: 'Navigator' },
+                print_forms: { taglish: 'Forms', cebuano: 'Porma', hil: 'Pormas', war: 'Porma', ilocano: 'Porma', en: 'Forms' },
+                directory: { taglish: 'Direktoryo', cebuano: 'Direktoryo', hil: 'Direktoryo', war: 'Direktoryo', ilocano: 'Direktoryo', en: 'Directory' },
               };
               const shortLabel = shortLabels[item.id]?.[language] || item.label;
               return (

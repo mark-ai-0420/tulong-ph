@@ -42,6 +42,7 @@ const AUTHORITY_LABELS: Record<Authority, Record<Language, string>> = {
     taglish: 'Tanggapan ng Punong Lungsod / Punong Bayan',
     cebuano: 'Tanggapan sa Alkalde / CSWDO',
     hil: 'Opisina sang Alkalde / CSWDO',
+    war: 'Opisina han Alkalde / CSWDO',
     ilocano: 'Opisina ti Mayor / CSWDO',
   },
   governor: {
@@ -49,6 +50,7 @@ const AUTHORITY_LABELS: Record<Authority, Record<Language, string>> = {
     taglish: 'Tanggapan ng Punong Lalawigan',
     cebuano: 'Tanggapan sa Gobernador / PSWDO',
     hil: 'Opisina sang Gobernador / PSWDO',
+    war: 'Opisina han Gobernador / PSWDO',
     ilocano: 'Opisina ti Gobernador / PSWDO',
   },
   congressional: {
@@ -56,6 +58,7 @@ const AUTHORITY_LABELS: Record<Authority, Record<Language, string>> = {
     taglish: 'Tanggapan ng Kinatawan / Kongresista - referral sa DOH MAIFIP / MAIP',
     cebuano: 'Opisina sa Representante / Kongresista - referral sa DOH MAIFIP / MAIP',
     hil: 'Opisina sang Representante / Kongresista - referral sa DOH MAIFIP / MAIP',
+    war: 'Opisina han Representante / Kongresista - pagrefer ha DOH MAIFIP / MAIP',
     ilocano: 'Opisina ti Representante / Kongresista - referral iti DOH MAIFIP / MAIP',
   },
 };
@@ -65,6 +68,7 @@ const RECIPIENT_LABELS: Record<Authority, Record<Language, string>> = {
     taglish: 'Lungsod / Bayan',
     cebuano: 'Dakbayan / Munisipyo',
     hil: 'Syudad / Munisipyo',
+    war: 'Syudad / Munisipyo',
     ilocano: 'Siudad / Munisipalidad',
     en: 'City / Municipality',
   },
@@ -72,6 +76,7 @@ const RECIPIENT_LABELS: Record<Authority, Record<Language, string>> = {
     taglish: 'Lalawigan',
     cebuano: 'Probinsya',
     hil: 'Probinsya',
+    war: 'Probinsya',
     ilocano: 'Probinsia',
     en: 'Province',
   },
@@ -79,6 +84,7 @@ const RECIPIENT_LABELS: Record<Authority, Record<Language, string>> = {
     taglish: 'Distrito at pangalan ng kinatawan',
     cebuano: 'Distrito ug ngalan sa representante',
     hil: 'Distrito kag ngalan sang representante',
+    war: 'Distrito ngan ngaran han representante',
     ilocano: 'Distrito ken nagan ti representante',
     en: 'District and representative name',
   },
@@ -101,11 +107,12 @@ export function buildLguRequestLetter({
   letterLanguage,
   date,
 }: LguRequestLetterInput): string {
+  const useBlankName = letterLanguage === 'hil' || letterLanguage === 'war';
   const blankName = '____________________';
-  const patientName = `${patient.firstName} ${patient.middleName} ${patient.lastName}`.trim() || (letterLanguage === 'hil' ? blankName : 'the patient');
+  const patientName = `${patient.firstName} ${patient.middleName} ${patient.lastName}`.trim() || (useBlankName ? blankName : 'the patient');
   const representativeName = representative.isPatientHimself
     ? patientName
-    : representative.fullName || (letterLanguage === 'hil' ? blankName : 'the patient representative');
+    : representative.fullName || (useBlankName ? blankName : 'the patient representative');
   const totalGrantedGLs = calculateGrantedGLTotal(applications);
   const remainingDeficit = calculateNetDeficit(medicalCase.netRemainingBalance, applications);
   const balanceDisclosure = lguLetterBalanceDisclosure(letterLanguage, remainingDeficit, totalGrantedGLs);
@@ -122,6 +129,10 @@ export function buildLguRequestLetter({
     ? authority === 'congressional'
       ? 'Matinahuron kami nga nagapangayo sang giya kag, kon nagakaigo, sang referral sa DOH MAIFIP/MAIP ukon sa Malasakit Center / medical social service desk sang ospital agod direkta nila nga masusi ang amon aplikasyon. Nahibaluan namon nga ang awtorisado nga mga kawani ukon accredited partners ang nagasusi kon sin-o ang kwalipikado, nagaaprubar, kag nagapanagtag sang bulig. Wala kami nagapangayo nga maghilabot ang opisina sa pagsusi ukon sa pagpanagtag.'
       : `Matinahuron kami nga nagapangayo nga susihon kon ano nga medikal nga bulig ang mahatag sang inyo LGU, lakip ang Guarantee Letter ukon referral kon sakop sang inyo programa. Magapakig-angot kami sa ${authority === 'mayor' ? 'CSWDO' : 'PSWDO'} kag sa hospital social worker para mahibaluan ang mga kinahanglanon kag direkta nga masusi ang amon aplikasyon.`
+    : letterLanguage === 'war'
+    ? authority === 'congressional'
+      ? 'Matinahuron kami nga nangangaro hin giya ngan, kon angay, hin pagrefer ha DOH MAIFIP/MAIP o ha Malasakit Center / medical social service desk han ospital basi direkta nga masusi an amon aplikasyon. Nasasabtan namon nga an awtorisado nga mga kawani o akreditado nga mga katuwang an nagsususi kon hin-o an kwalipikado, nag-aaprobar ngan naghahatag han bulig. Diri kami naghahangyo nga manginlabot an opisina ha pagsusi o paghatag han bulig.'
+      : `Matinahuron kami nga naghahangyo nga susihon kon ano nga medikal nga bulig an maihahatag han iyo LGU, upod an Guarantee Letter o pagrefer kon sakop han iyo programa. Makikig-istorya kami ha ${authority === 'mayor' ? 'CSWDO' : 'PSWDO'} ngan ha social worker han ospital basi mahibaroan an mga kinahanglanon ngan direkta nga masusi an amon aplikasyon.`
     : letterLanguage === 'ilocano'
     ? authority === 'congressional'
       ? 'Kiddawenmi ti panangiturong ken, no maitutop, referral iti DOH MAIFIP/MAIP wenno iti Malasakit Center / medical social service desk ti ospital tapno sika a diretso a maamiris ti aplikasionmi. Ammomi a dagiti awtorisado a kawani wenno accredited partners ti mangamiris iti kwalipikasion, mangipalubos, ken mangipaay iti tulong. Saanmi a dawaten a salungasingan ti opisina ti panangamiris wenno panangibingay ti tulong.'
@@ -138,6 +149,8 @@ export function buildLguRequestLetter({
     ? `${heading}\n\nMahal nga ${authority === 'mayor' ? 'Alkalde' : authority === 'governor' ? 'Gobernador' : 'Representante'}:\n\nAko si ${representativeName}, nagsulat alang kang ${patientName}. Nagpatambal siya sa ${medicalCase.hospitalName || 'ospital'} tungod sa ${medicalCase.diagnosis || 'iyang kahimtang sa panglawas'}. ${balanceDisclosure}\n\n${requestText}\n\nGilakip namo ang mga dokumentong anaa kanamo aron inyong masusi. Makig-koordinar kami sa hospital social worker ug billing desk aron itugma ang matag giaprubahang tabang sa kasamtangang Statement of Account ug masiguro nga kausa ra kini ibawas.\n\nDaghang salamat sa inyong panahon ug pagtagad sa among kahimtang.\n\nMatinahuron,\n${representativeName}\nAlang kang ${patientName}`
     : letterLanguage === 'hil'
     ? `${heading}\n\nHalangdon nga ${authority === 'mayor' ? 'Alkalde' : authority === 'governor' ? 'Gobernador' : 'Representante'}:\n\nAko si ${representativeName}, nagasulat para kay ${patientName}. Nagapabulong siya sa ${medicalCase.hospitalName || 'ospital'} tungod sa ${medicalCase.diagnosis || 'iya kahimtangan sa panglawas'}. ${balanceDisclosure}\n\n${requestText}\n\nGinlakip namon ang mga dokumento nga ara sa amon para sa inyo pagsusi. Magapakig-angot kami sa hospital social worker kag sa billing desk agod maitupong ang tagsa ka aprubado nga bulig sa kasamtangan nga Statement of Account kag masiguro nga makaisa lang ini ibuhin.\n\nMadamo gid nga salamat sa inyo tion kag pag-atipan sa amon kahimtangan.\n\nMay pagtahod,\n${representativeName}\nPara kay ${patientName}`
+    : letterLanguage === 'war'
+    ? `${heading}\n\nHinigugma nga ${authority === 'mayor' ? 'Alkalde' : authority === 'governor' ? 'Gobernador' : 'Representante'}:\n\nAko hi ${representativeName}, nagsusurat para kan ${patientName}. Nagpapabulong hiya ha ${medicalCase.hospitalName || 'ospital'} tungod han ${medicalCase.diagnosis || 'iya kahimtang ha kahimsog'}. ${balanceDisclosure}\n\n${requestText}\n\nKalakip an mga dokumento nga aada ha amon para ha iyo pagsusi. Makikig-istorya kami ha social worker ngan ha billing han ospital basi maitugma an tagsa nga gin-aprobahan nga bulig ha pinakabag-o nga Statement of Account ngan masiguro nga makausa la ini ibabawas.\n\nDamo nga salamat ha iyo oras ngan pagtagad ha amon kahimtang.\n\nMay pagtahod,\n${representativeName}\nPara kan ${patientName}`
     : letterLanguage === 'ilocano'
     ? `${heading}\n\nKagalang-galang a ${authority === 'mayor' ? 'Mayor' : authority === 'governor' ? 'Gobernador' : 'Representante'}:\n\nSiak ni ${representativeName}, agsurat para ken ni ${patientName}. Agagasen isuna iti ${medicalCase.hospitalName || 'ospital'} gapu iti ${medicalCase.diagnosis || 'kasasaad ti salun-atna'}. ${balanceDisclosure}\n\n${requestText}\n\nNailakip dagiti dokumento a magun-odmi tapno maamirisyo. Makikoordinarmi iti hospital social worker ken billing desk tapno maitunos ti tunggal naipalubos a tulong iti agdama a Statement of Account ken masigurado a maminsan laeng nga ikkat daytoy.\n\nAgyaman kami iti tiempo ken panangikankano yo iti kasasaadmi.\n\nAgraman iti panagraem,\n${representativeName}\nPara ken ni ${patientName}`
     : `${heading}\n\nDear ${authority === 'mayor' ? 'Mayor' : authority === 'governor' ? 'Governor' : 'Representative'}:\n\nI am writing on behalf of ${patientName}. The patient is receiving treatment at ${medicalCase.hospitalName || 'the hospital'} for ${medicalCase.diagnosis || 'a medical condition'}. ${balanceDisclosure}\n\n${requestText}\n\nThe available documents are attached for review. We will coordinate with the hospital social worker and billing desk so every approved amount is matched to the current Statement of Account and credited only once.\n\nThank you for your time and public service.\n\nRespectfully,\n${representativeName}\nFor ${patientName}`;

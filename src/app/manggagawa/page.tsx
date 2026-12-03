@@ -96,6 +96,18 @@ const copy: Record<Language, {
     sessionSaveError: 'Wala natago sa aparato. I-print ang worksheet antes maghalin.',
     bridgeNotice: (source: string) => `Ginpuno na ang lokasyon kag sektor sang imo pamilya halin sa ${source}. Sa sini lang nga aparato ini ginatago.`,
   },
+  war: {
+    title: 'Giya ha',
+    dismiss: 'Isara',
+    disclaimer: 'Pahibaro: An TulongPH usa nga independente nga garamiton para ha publiko. Diri ini ahensya han gobyerno. Giya la an banabana han benepisyo, pautang ngan bulig ha panginabuhi. An ahensya ngan amo an magkukompirma han kwalipikasyon, mga rekord ngan pinal nga kantidad sumala han ira opisyal nga proseso.',
+    badge: 'Giya ha mga Trabahador ngan Benepisyo',
+    accent: 'Mga Trabahador ngan Benepisyo',
+    subtitle: 'Hibaroi an mga benepisyo, mga kapilian nga pautang, bulag nga mga pag-angkon ha EC ngan mga katungod ha trabaho. An ahensya an magkukompirma han kwalipikasyon ngan pinal nga kantidad.',
+    loading: 'Gin-aabrihan an natipig ha aparato...',
+    sessionReadError: 'Diri maabrihan an natipig ha aparato. Puydi ka pa gumamit han pangkuwenta. I-print anay antes lumakat.',
+    sessionSaveError: 'Waray matipig ha aparato. I-print anay an papel han kuwenta antes lumakat.',
+    bridgeNotice: (source: string) => `Gin-unhan na pagbutang an lokasyon ngan sektor han imo pamilya tikang ha ${source}. Dinhi la ha aparato natitipig ini.`,
+  },
   ilocano: {
     title: 'Giya iti',
     dismiss: 'Irikep',
