@@ -19,6 +19,11 @@ const copy: Record<Language, { ready: string; packetTitle: string; packetDescrip
     packetTitle: 'Preparaha ang mga papeles nga i-print',
     packetDescription: 'Usisaa ang mga detalye, i-download ukon i-print, kag dal-a sa nagakaigo nga opisina.',
   },
+  war: {
+    ready: 'Andam na an imo giya',
+    packetTitle: 'Andama an mga papeles nga i-print',
+    packetDescription: 'Susihon an mga detalye, i-download o i-print, ngan dad-a ha angay nga opisina.',
+  },
   ilocano: {
     ready: 'Nakasaganan ti giyam',
     packetTitle: 'Isagana dagiti papel nga i-print',
@@ -43,6 +48,7 @@ const roadmapSteps: Record<Language, [string, string, string]> = {
   taglish: ['Unang Hakbang', 'Pangalawang Hakbang', 'Pangatlong Hakbang'],
   cebuano: ['Unang Lakang', 'Ikaduhang Lakang', 'Ikatulong Lakang'],
   hil: ['Una nga Tikang', 'Ikaduha nga Tikang', 'Ikatlo nga Tikang'],
+  war: ['Siyahan nga Lakang', 'Ikaduha nga Lakang', 'Ikatulo nga Lakang'],
   ilocano: ['Umuna nga Addang', 'Maikadua nga Addang', 'Maikatlo nga Addang'],
   en: ['First Step', 'Second Step', 'Third Step'],
 };

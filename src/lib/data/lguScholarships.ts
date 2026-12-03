@@ -413,7 +413,7 @@ export interface LGUScholarshipLocalizedDetails {
 
 type RegionalLanguage = Exclude<BaseLanguage, 'en'>;
 
-const localizedDetails: Record<string, Record<RegionalLanguage, LGUScholarshipLocalizedDetails> & Partial<Record<'hil', LGUScholarshipLocalizedDetails>>> = {
+const localizedDetails: Record<string, Record<RegionalLanguage, LGUScholarshipLocalizedDetails> & Partial<Record<Exclude<Language, BaseLanguage>, LGUScholarshipLocalizedDetails>>> = {
   'qc-scholarship-program': {
     taglish: { grant: 'Nag-iiba ang grant ayon sa category. Ayon sa 2026 QC Excel guide, hanggang PHP 110,000 para sa tuition at PHP 50,000 stipend bawat school year.', eligibility: 'Dapat residente ng Quezon City at enrolled o accepted sa institusyong kinikilala ng lungsod. Hindi dapat tumatanggap ng ibang LGU scholarship. May dagdag na grade, income, o sector rules bawat category.', documents: 'Ihanda ang pinakabagong grades o transcript at proof of enrollment o acceptance. Depende sa category ang iba pang dokumento.', applicationPeriod: 'Tingnan ang QC eServices para sa kasalukuyang application call at deadline bawat category.' },
     cebuano: { grant: 'Nagkalahi ang grant depende sa category. Sumala sa 2026 QC Excel guide, hangtod PHP 110,000 para sa tuition ug PHP 50,000 nga stipend matag school year.', eligibility: 'Kinahanglan residente sa Quezon City ug naka-enrol o gidawat sa institusyong giila sa siyudad. Dili angay makadawat og laing LGU scholarship. Adunay dugang nga kondisyon sa grado, kita, o sektor matag category.', documents: 'Iandam ang pinakabag-ong grado o transcript ug pamatuod sa enrollment o pagdawat. Magdepende sa category ang ubang dokumento.', applicationPeriod: 'Susiha ang QC eServices para sa kasamtangang panawagan ug mga deadline sa matag category.' },
@@ -522,7 +522,7 @@ export function getLGUScholarshipDetails(program: LGUScholarshipProgram, languag
   }
 
   const details = localizedDetails[program.id];
-  const localized = details?.[language] ?? (language === 'hil' ? details?.taglish : undefined);
+  const localized = details?.[language] ?? (language === 'hil' || language === 'war' ? details?.taglish : undefined);
   return localized ?? getLGUScholarshipDetails(program, 'en');
 }
 

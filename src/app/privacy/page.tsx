@@ -32,6 +32,7 @@ const compactLanguageNames: Record<Language, string> = {
   taglish: 'Taglish',
   cebuano: 'Bisaya',
   hil: 'Ilonggo',
+  war: 'Waray',
   ilocano: 'Ilocano',
   en: 'English',
 };

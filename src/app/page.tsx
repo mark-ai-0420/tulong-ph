@@ -68,7 +68,7 @@ const copy: Record<Language, {
   taglish: {
     disclaimer: 'Disclaimer: Ang TulongPH ay isang independiyenteng civic utility at hindi ahensya ng gobyerno. Ang tulong pinansyal at mga Guarantee Letter ay eksklusibong ipinagkakaloob ng mga opisyal na hospital social workers (MSWD), DOH, DSWD, PCSO, at Senado alinsunod sa kanilang opisyal na proseso.',
     infographic: '5-Hakbang Aid Infographic',
-    infographicIntro: 'Tamang pagkakasunod-sunod ng PhilHealth, Malasakit, PCSO, PACe, at DSWD',
+    infographicIntro: 'Independiyenteng gabay ng TulongPH sa karaniwang sinusunod ng billing at MSWD ng ospital, depende sa pagsusuri ng inyong kaso.',
     restorePaused: 'Nakahinto muna ang pag-save habang nire-restore ang backup.',
     bridgeNotice: 'Na-load mula sa family context ang lokasyon at detalye ng sektor. Pakisuri bago magpatuloy.',
     title: 'Huwag mawalan ng pag-asa.',
@@ -78,7 +78,7 @@ const copy: Record<Language, {
   cebuano: {
     disclaimer: 'Pahimangno: Ang TulongPH usa ka independente nga gamit para sa publiko ug dili ahensiya sa gobyerno. Ang opisyal nga hospital social workers (MSWD), DOH, DSWD, PCSO ug Senado ra ang motimbang ug mohatag og pinansiyal nga tabang ug mga Guarantee Letter subay sa ilang proseso.',
     infographic: 'Lima ka Lakang sa Pagpangayo og Tabang',
-    infographicIntro: 'Hustong han-ay sa pagkuha og tabang gikan sa PhilHealth, Malasakit, PCSO, PACe ug DSWD',
+    infographicIntro: 'Independiyenteng giya sa TulongPH sa kasagarang han-ay nga gisunod sa billing ug MSWD sa ospital, depende sa pagsusi sa inyong kaso.',
     restorePaused: 'Gipahunong una ang pagtipig samtang gibalik ang backup.',
     bridgeNotice: 'Gikuha sa rekord sa pamilya ang lokasyon ug detalye sa sektor. Palihog susiha sa dili pa mopadayon.',
     title: 'Ayaw kawad-i og paglaom.',
@@ -88,17 +88,27 @@ const copy: Record<Language, {
   hil: {
     disclaimer: 'Pahibalo: Ang TulongPH isa ka independente nga gamit para sa publiko kag indi ahensya sang gobyerno. Ang opisyal nga hospital social workers (MSWD), DOH, DSWD, PCSO kag Senado lang ang nagasusi kag nagahatag sang pinansyal nga bulig kag mga Guarantee Letter suno sa ila opisyal nga proseso.',
     infographic: 'Lima ka Tikang sa Pagpangayo sang Bulig',
-    infographicIntro: 'Husto nga pagsunod-sunod sang bulig halin sa PhilHealth, Malasakit, PCSO, PACe kag DSWD',
+    infographicIntro: 'Independiyente nga giya sang TulongPH sa masami nga ginasunod sang billing kag MSWD sang ospital, depende sa pag-usisa sang inyo kaso.',
     restorePaused: 'Ginapundo anay ang pagtipig samtang ginabalik ang backup.',
     bridgeNotice: 'Ginkuha sa rekord sang pamilya ang lokasyon kag mga detalye sang sektor. Palihog usisaa antes magpadayon.',
     title: 'Indi madulaan sang paglaum.',
     accent: 'May bulig halin sa gobyerno.',
     start: 'Sugdi ang Pagkwenta',
   },
+  war: {
+    disclaimer: 'Pahibaro: An TulongPH usa nga independyente nga gamit para ha publiko ngan diri ahensya han gobyerno. An mga opisyal nga social worker han ospital (MSWD), DOH, DSWD, PCSO ngan Senado la an nagsususi ngan naghahatag hin pinansyal nga bulig ngan Guarantee Letter sumala han ira proseso.',
+    infographic: 'Lima nga Lakang ha Paghangyo hin Bulig',
+    infographicIntro: 'Independyente nga giya han TulongPH ha kasagaran nga ginsusunod han billing ngan MSWD han ospital, depende ha pagsusi han iyo kaso.',
+    restorePaused: 'Ginpaundang anay an pagtipig samtang iginbabalik an backup.',
+    bridgeNotice: 'Ginkuha ha rekord han pamilya an lokasyon ngan mga detalye han sektor. Alayon, usisaha antes magpadayon.',
+    title: 'Ayaw kawad-i hin paglaom.',
+    accent: 'May bulig tikang ha gobyerno.',
+    start: 'Tikangi an Pagkwenta',
+  },
   ilocano: {
     disclaimer: 'Pakaammo: Ti TulongPH ket nawaya a ramit para iti publiko ken saan nga ahensia ti gobyerno. Dagiti opisial a hospital social worker (MSWD), DOH, DSWD, PCSO ken Senado laeng ti mangamiris ken mangted iti pinansial a tulong ken Guarantee Letter sigun iti opisial a proseso.',
     infographic: 'Lima nga Addang iti Panagkiddaw iti Tulong',
-    infographicIntro: 'Umiso a panagsasaruno ti tulong manipud iti PhilHealth, Malasakit, PCSO, PACe ken DSWD',
+    infographicIntro: 'Nawaya a giya ti TulongPH iti gagangay a suroten ti billing ken MSWD ti ospital, depende iti panagsukimat iti kasoyo.',
     restorePaused: 'Naisardeng ti panagidulin bayat a maisubli ti backup.',
     bridgeNotice: 'Naala iti rekord ti pamilya ti lokasion ken detalye ti sektor. Pangngaasi a kitaen sakbay nga itultuloy.',
     title: 'Dika maawanan iti namnama.',
@@ -108,7 +118,7 @@ const copy: Record<Language, {
   en: {
     disclaimer: 'Disclaimer: TulongPH is an independent civic utility and not a government agency. Financial aid and Guarantee Letters are evaluated and granted exclusively by official hospital social workers (MSWD), DOH, DSWD, PCSO, and the Senate.',
     infographic: '5-Step Aid Infographic',
-    infographicIntro: 'Proper sequencing of PhilHealth, Malasakit, PCSO, PACe, and DSWD assistance',
+    infographicIntro: 'An independent TulongPH guide to the sequence hospital billing and MSWD desks commonly follow, subject to assessment of your case.',
     restorePaused: 'Saving is paused while a backup is being restored.',
     bridgeNotice: 'Location and sector details were loaded from family context. Please review them before continuing.',
     title: 'Never face a medical crisis alone.',
@@ -376,6 +386,7 @@ export default function Home() {
         open={isInfographicModalOpen}
         onClose={() => setIsInfographicModalOpen(false)}
         titleId="infographic-modal-title"
+        descriptionId="infographic-modal-desc"
         className="fixed inset-0 m-auto w-[calc(100%_-_24px)] max-w-4xl max-h-[90dvh] rounded-2xl border border-[#E2DFD6] bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/70 overflow-hidden"
       >
         <div className="flex flex-col max-h-[90dvh]">
@@ -384,7 +395,7 @@ export default function Home() {
               <h2 id="infographic-modal-title" className="text-base sm:text-lg font-bold text-slate-900">
                 {text.infographic}
               </h2>
-              <p className="text-xs text-slate-600">
+              <p id="infographic-modal-desc" className="text-xs text-slate-600">
                 {text.infographicIntro}
               </p>
             </div>

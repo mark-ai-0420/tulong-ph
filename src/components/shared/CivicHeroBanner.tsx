@@ -24,6 +24,13 @@ const copy: Record<Language, { start: string; badge: string; local: string; prin
     print: 'I-print ang mga Pormas',
     directory: 'Direktoryo kag mga Opisina',
   },
+  war: {
+    start: 'Tikangi an Pagkwenta',
+    badge: 'Giya ha Bulig han Gobyerno',
+    local: 'Libre ngan ha imo aparato la natitipig',
+    print: 'I-print an mga Porma',
+    directory: 'Direktoryo ngan Opisina',
+  },
   ilocano: {
     start: 'Rugian ti Panagkuenta',
     badge: 'Giya iti Tulong ti Gobyerno',

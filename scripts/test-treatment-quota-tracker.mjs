@@ -242,7 +242,7 @@ async function renderTrackerCard({ savedTracker, medicalCase, language = 'en', r
   return { ...render(), writes, render: () => render().tree };
 }
 
-test('treatment quota card uses Taglish for Hiligaynon in all four alert branches', async () => {
+test('treatment quota card uses Taglish for Hiligaynon and Waray in all four alert branches', async () => {
   const todayIso = '2026-01-01';
   const cases = [
     { sessionsCompleted: 150, glValidUntil: '2026-01-04', alerts: ['lowQuota', 'glExpiringSoon'] },
@@ -252,13 +252,14 @@ test('treatment quota card uses Taglish for Hiligaynon in all four alert branche
     const savedTracker = { ...createDefaultTreatmentTracker('hemodialysis', 2026), ...overrides };
     const fixture = { savedTracker, medicalCase: { category: 'dialysis' }, todayIso };
     const taglish = await renderTrackerCard({ ...fixture, language: 'taglish' });
-    const hil = await renderTrackerCard({ ...fixture, language: 'hil' });
     const advice = calculateTreatmentQuota(savedTracker, todayIso).alertAdvice;
     const expectedAlerts = alerts.map(key => advice[key].taglish);
-    const renderedAlerts = getElements(hil.tree).filter(element => element.props.role === 'alert');
-
-    assert.deepEqual(renderedAlerts.map(getTextContent), expectedAlerts);
-    assert.equal(JSON.stringify(hil.tree), JSON.stringify(taglish.tree));
+    for (const language of ['hil', 'war']) {
+      const card = await renderTrackerCard({ ...fixture, language });
+      const renderedAlerts = getElements(card.tree).filter(element => element.props.role === 'alert');
+      assert.deepEqual(renderedAlerts.map(getTextContent), expectedAlerts, language);
+      assert.equal(JSON.stringify(card.tree), JSON.stringify(taglish.tree), language);
+    }
   }
 });
 

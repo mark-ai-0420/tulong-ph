@@ -18,16 +18,18 @@ function isLaunchServicesAvailable() {
   }
 }
 
-const LANGUAGE_CYCLE = ['taglish', 'cebuano', 'hil', 'ilocano', 'en'];
+const LANGUAGE_CYCLE = ['taglish', 'cebuano', 'hil', 'war', 'ilocano', 'en'];
 const LANGUAGE_LABELS = {
   taglish: 'Tagalog / Taglish',
   cebuano: 'Cebuano / Bisaya',
   hil: 'Hiligaynon / Ilonggo',
+  war: 'Waray / Waray-Waray',
   ilocano: 'Ilokano / Ilocano',
   en: 'English',
 };
-const HTML_LANGUAGES = { taglish: 'fil-PH', cebuano: 'ceb', hil: 'hil', ilocano: 'ilo', en: 'en-PH' };
+const HTML_LANGUAGES = { taglish: 'fil-PH', cebuano: 'ceb', hil: 'hil', war: 'war', ilocano: 'ilo', en: 'en-PH' };
 const MOBILE_WIDTHS = [320, 375, 390, 414];
+const REGIONAL_SWITCHER_LABELS = { hil: ['HIL', 'Ilonggo'], war: ['WAR', 'Waray'] };
 const VISAYAN_COPY = {
   cebuano: {
     medical: 'Ayaw kawad-i og paglaom. Adunay tabang gikan sa gobyerno.',
@@ -37,6 +39,12 @@ const VISAYAN_COPY = {
     installPlatforms: 'Pilia ang giya para sa imong aparato',
     wipeControl: 'Papasa ang Tanang Datos (Pisonet / Shop Mode)',
     wipeTitle: 'Papason ang Tanang Datos niining Computer?',
+    representative: 'Nag-aplay ako alang sa usa ka sakop sa pamilya',
+    self: 'Ako mismo ang pasyente',
+    relationships: ['Kapikas', 'Anak', 'Ginikanan', 'Igsoon', 'Pag-umangkon', 'Apo', 'Apohan', 'Bayaw, Hipag o Bilas', 'Tiyo o Tiya', 'Ig-agaw', 'Legal nga Tig-atiman', 'Uban pa'],
+    infographic: 'Lima ka Lakang sa Pagpangayo og Tabang',
+    infographicHeading: 'Giunsa pagpaminos ang bayranan sa ospital',
+    infographicNotice: 'Walay garantiya nga maaprobahan ang tabang.',
   },
   hil: {
     medical: 'Indi madulaan sang paglaum. May bulig halin sa gobyerno.',
@@ -46,6 +54,27 @@ const VISAYAN_COPY = {
     installPlatforms: 'Pilia ang giya para sa imo aparato',
     wipeControl: 'Panasa ang Tanan nga Datos (Pisonet / Shop Mode)',
     wipeTitle: 'Panason ang Tanan nga Datos sa Sini nga Computer?',
+    representative: 'Nagaaplay ako para sa isa ka katapo sang pamilya',
+    self: 'Ako mismo ang pasyente',
+    relationships: ['Bana ukon Asawa', 'Anak', 'Ginikanan', 'Utod', 'Hinablos', 'Apo', 'Lolo ukon Lola', 'Bayaw, Hipag ukon Bilas', 'Tiyo ukon Tiya', 'Pakaisa', 'Legal nga Manug-atipan', 'Iban pa'],
+    infographic: 'Lima ka Tikang sa Pagpangayo sang Bulig',
+    infographicHeading: 'Paano mapanubo ang balayran sa ospital',
+    infographicNotice: 'Wala sing garantiya nga maaprobahan ang bulig.',
+  },
+  war: {
+    medical: 'Ayaw kawad-i hin paglaom. May bulig tikang ha gobyerno.',
+    education: 'Lebel han pag-eskwela',
+    worker: 'Lakang 1: Sektor ngan mga kontribusyon',
+    install: 'I-install an TulongPH ha imo cellphone',
+    installPlatforms: 'Pilia an giya para ha imo aparato',
+    wipeControl: 'Buraha an Ngatanan nga Datos (Pisonet)',
+    wipeTitle: 'Buburahon an Ngatanan nga Datos Hini nga Kompyuter?',
+    representative: 'Nag-aaplay ako para ha usa nga kapamilya',
+    self: 'Ako mismo an pasyente',
+    relationships: ['Bana o Asawa', 'Anak', 'Iroy o Amay', 'Bugto', 'Umangkon', 'Apo', 'Lolo o Lola', 'Bayaw, Hipag o Bilas', 'Tiyo o Tiya', 'Patod', 'Legal nga Parabantay o Nag-aataman', 'Iba pa'],
+    infographic: 'Lima nga Lakang ha Paghangyo hin Bulig',
+    infographicHeading: 'Paonan-o maibanan an baraydan ha ospital',
+    infographicNotice: 'Waray garantiya nga maaprubahan an bulig.',
   },
 };
 
@@ -98,7 +127,7 @@ async function switchToLanguage(page, target) {
     assert.equal(
       await button.getAttribute('aria-label'),
       `Current language: ${LANGUAGE_LABELS[current]}. Switch to ${LANGUAGE_LABELS[next]}`,
-      'Language button advertises the next language in the five-language cycle',
+      'Language button advertises the next language in the six-language cycle',
     );
     await button.click();
     await page.waitForFunction(
@@ -419,12 +448,34 @@ async function runCivicPillarTests(browser, baseUrl) {
     await assertLanguage(page, language, `Medical route restores ${language}`);
     if (regional) {
       await page.getByRole('heading', { level: 1, name: regional.medical, exact: true }).waitFor();
-      await assertViewportWidths(page, language === 'hil' ? [...MOBILE_WIDTHS, 1280, 1536] : MOBILE_WIDTHS, async width => {
-        if (language === 'hil') {
-          const labels = width < 640 ? ['HIL'] : ['HIL', width < 1536 ? 'Ilonggo' : LANGUAGE_LABELS.hil];
+      const switcherLabels = REGIONAL_SWITCHER_LABELS[language];
+      await assertViewportWidths(page, switcherLabels ? [...MOBILE_WIDTHS, 1280, 1536] : MOBILE_WIDTHS, async width => {
+        if (switcherLabels) {
+          const [shortLabel, compactName] = switcherLabels;
+          const labels = width < 640 ? [shortLabel] : [shortLabel, width < 1536 ? compactName : LANGUAGE_LABELS[language]];
           assert.deepEqual(await page.locator('button[aria-label*="Switch to"] span:visible').allTextContents(), labels);
         }
       });
+      await page.getByRole('radio', { name: regional.representative, exact: true }).click();
+      const relationship = page.locator('#rep-relationship');
+      await relationship.waitFor();
+      assert.deepEqual(await relationship.locator('option').allTextContents(), regional.relationships, `${language} relationship labels`);
+      await relationship.selectOption('Kapatid / Sibling');
+      assert.equal(await relationship.inputValue(), 'Kapatid / Sibling', 'Relationship still uses the existing stored value');
+      await page.getByRole('radio', { name: regional.self, exact: true }).click();
+
+      await page.getByRole('button', { name: regional.infographic, exact: true }).click();
+      const guide = page.getByRole('dialog', { name: regional.infographic, exact: true });
+      await guide.getByRole('heading', { name: regional.infographicHeading, exact: true }).waitFor();
+      assert.equal(await guide.getByRole('heading', { level: 3, name: /^[1-5]\. / }).count(), 5);
+      await guide.getByText(regional.infographicNotice).waitFor();
+      assert.equal(await guide.getByText('Independent TulongPH guide', { exact: true }).count(), 0);
+      await assertViewportWidths(page, MOBILE_WIDTHS, async width => {
+        assert.ok(await guide.evaluate(element => element.scrollWidth <= element.clientWidth), `${language} guide dialog fits at ${width}px`);
+      });
+      await page.keyboard.press('Escape');
+      await guide.waitFor({ state: 'hidden' });
+
       await page.getByRole('button', { name: regional.wipeControl, exact: true }).click();
       const dialog = page.getByRole('dialog', { name: regional.wipeTitle, exact: true });
       await dialog.waitFor();
@@ -1306,48 +1357,53 @@ async function runInstallGuideTests(browser, baseUrl) {
     await page.locator('#install-tab-all').click();
     assert.equal(await page.locator('#install-tab-all').getAttribute('aria-pressed'), 'true');
 
-    const widths = [...MOBILE_WIDTHS, 1280];
+    const widths = [...MOBILE_WIDTHS, 1280, 1536];
     const languageLabels = page.locator('button[aria-label*="Switch to"] span:visible');
-    const hilHeading = page.getByRole('heading', { level: 1, name: VISAYAN_COPY.hil.install, exact: true });
     const taglishHeading = page.getByRole('heading', { level: 1, name: 'I-install ang TulongPH sa telepono', exact: true });
     for (const language of [...LANGUAGE_CYCLE.slice(1), 'taglish']) {
       await switchToLanguage(page, language);
+      await assertLanguage(page, language, `Install selects ${language}`);
       const regional = VISAYAN_COPY[language];
       if (regional) {
         await page.getByRole('heading', { level: 1, name: regional.install, exact: true }).waitFor();
         await page.getByRole('heading', { level: 2, name: regional.installPlatforms, exact: true }).waitFor();
       }
       if (language === 'en') await page.getByRole('heading', { level: 2, name: 'Choose your device', exact: true }).waitFor();
-      if (language === 'hil') {
+      const switcherLabels = REGIONAL_SWITCHER_LABELS[language];
+      if (switcherLabels) {
         await page.reload();
-        await assertLanguage(page, 'hil', 'Install reload restores Hiligaynon');
-        await hilHeading.waitFor();
+        await assertLanguage(page, language, `Install reload restores ${language}`);
+        await page.getByRole('heading', { level: 1, name: regional.install, exact: true }).waitFor();
       }
       await assertViewportWidths(page, widths, async () => {
-        if (language === 'hil') assert.deepEqual(await languageLabels.allTextContents(), ['HIL']);
+        if (switcherLabels) assert.deepEqual(await languageLabels.allTextContents(), [switcherLabels[0]]);
       });
     }
 
     const peer = await context.newPage();
     await peer.goto(`${baseUrl}/install`);
-    await peer.evaluate(() => localStorage.setItem('tulong_lang', 'hil'));
-    await assertLanguage(page, 'hil', 'Install receives Hiligaynon from a second tab');
-    await hilHeading.waitFor();
-    await peer.evaluate(() => localStorage.removeItem('tulong_lang'));
-    await assertLanguage(page, 'taglish', 'Install resets after the second tab clears the language');
-    await taglishHeading.waitFor();
-    assert.equal(await page.evaluate(() => localStorage.getItem('tulong_lang')), null);
+    for (const language of Object.keys(REGIONAL_SWITCHER_LABELS)) {
+      await peer.evaluate(saved => localStorage.setItem('tulong_lang', saved), language);
+      await assertLanguage(page, language, `Install receives ${language} from a second tab`);
+      await page.getByRole('heading', { level: 1, name: VISAYAN_COPY[language].install, exact: true }).waitFor();
+      await peer.evaluate(() => localStorage.removeItem('tulong_lang'));
+      await assertLanguage(page, 'taglish', `Install resets after the second tab clears ${language}`);
+      await taglishHeading.waitFor();
+      assert.equal(await page.evaluate(() => localStorage.getItem('tulong_lang')), null);
+    }
     await peer.close();
 
     await page.goto(`${baseUrl}/privacy`);
     await assertLanguage(page, 'taglish', 'Privacy restores the default language');
-    await switchToLanguage(page, 'hil');
-    await assertLanguage(page, 'hil', 'Privacy selects Hiligaynon');
-    await assertViewportWidths(page, widths, async width => {
-      assert.deepEqual(await languageLabels.allTextContents(), ['HIL', width < 640 ? 'Ilonggo' : LANGUAGE_LABELS.hil]);
-    });
+    for (const [language, [shortLabel, compactName]] of Object.entries(REGIONAL_SWITCHER_LABELS)) {
+      await switchToLanguage(page, language);
+      await assertLanguage(page, language, `Privacy selects ${language}`);
+      await assertViewportWidths(page, widths, async width => {
+        assert.deepEqual(await languageLabels.allTextContents(), [shortLabel, width < 640 ? compactName : LANGUAGE_LABELS[language]]);
+      });
+    }
   } finally { await context.close(); }
-  console.log('  PASS: install prompt, cross-tab wipe recovery, guides, five-language persistence, second-tab language changes, and responsive install and privacy labels');
+  console.log('  PASS: install prompt, cross-tab wipe recovery, guides, six-language persistence, second-tab language changes, and responsive install and privacy labels');
 }
 
 async function runUniformDesignTests(browser, baseUrl) {
