@@ -7,10 +7,12 @@ import { ShareChecklistCard } from '@/components/shared/ShareChecklistCard';
 import { buildMedicalShareText, projectMedicalShareInput } from '@/lib/shareChecklist';
 import { buildBurialShareText, shouldShowBurialGuide } from '@/lib/medicalEmergencyGuides';
 import type { MedicalPrintableForm } from '@/components/PrintFormsView';
-import { PatientProfile, RepresentativeProfile, MedicalCase, EmergencyCategory, StoredDocument, ApplicationRecord } from '@/types/assistance';
+import { PatientProfile, RepresentativeProfile, MedicalCase, EmergencyCategory, DocumentType, StoredDocument, ApplicationRecord } from '@/types/assistance';
 import { TriageResult } from '@/lib/triageEngine';
 import { Language, translations } from '@/lib/i18n';
 
+import { getRelationshipLabel, RELATIONSHIP_OPTIONS } from './TriageStep1Patient';
+import { transferPlaybookCopy, transferReferralHospitals } from './TriageAssistantModals';
 import { GLCooldownTrackerCard } from './GLCooldownTrackerCard';
 import { TreatmentQuotaTrackerCard } from './TreatmentQuotaTrackerCard';
 import { GenericPrescriptionGuideCard } from './GenericPrescriptionGuideCard';
@@ -23,6 +25,907 @@ import { DOCUMENT_SLOTS } from '@/lib/documentVault';
 
 import { matchPhilHealthZBenefit } from '@/lib/data/philhealthRates';
 import { CANCER_ASSISTANCE_FUND, getCancerAssistanceFundSitesForLocation } from '@/lib/data/cancerAssistanceFund';
+
+// The triage engine provides Taglish and English program advice.
+const engineCopy: Record<Language, 'tl' | 'en'> = {
+  taglish: 'tl', cebuano: 'en', hil: 'en', ilocano: 'en', en: 'en',
+};
+
+const regionalDocuments: Partial<Record<DocumentType, Partial<Record<Language, readonly [label: string, helper: string]>>>> = {
+  clinical_abstract: {
+    cebuano: ['Clinical Abstract / Sertipiko Medikal', 'Hangyoa ang doktor nga nagpahigayon sa pagtambal nga mopirma ug mobutang sa petsa.'],
+    hil: ['Clinical Abstract / Sertipiko Medikal', 'Pangabaya ang doktor nga naga-atipan nga magpirma kag magbutang sang petsa.'],
+    ilocano: ['Clinical Abstract / Sertipiko Medikal', 'Kiddawen iti mangag-agas a doktor ti pirma ken petsa.'],
+  },
+  statement_of_account: {
+    cebuano: ['Statement of Account / Kasamtangang Bayranan', 'Pangayo og pinakabag-ong kopya sa billing office.'],
+    hil: ['Statement of Account / Balayran Subong', 'Mangayo sang bag-o nga kopya sa billing office.'],
+    ilocano: ['Statement of Account / Agdama a Bayadan', 'Agkiddaw iti kabarbaro a kopia iti billing office.'],
+  },
+  barangay_indigency: {
+    cebuano: ['Barangay Certificate of Indigency', 'Pangayo niini sa barangay kon gikinahanglan sa programa.'],
+    hil: ['Barangay Certificate of Indigency', 'Mangayo sini sa barangay kon ginapangayo sang programa.'],
+    ilocano: ['Barangay Certificate of Indigency', 'Kiddawen iti barangay no kiddawen ti programa.'],
+  },
+  patient_valid_id: {
+    cebuano: ['Balidong ID sa Gobyerno sa Aplikante', 'Gamita ang klarong hulagway sa balido pang ID sa gobyerno.'],
+    hil: ['Balido nga ID sang Gobyerno sang Aplikante', 'Gamita ang maathag nga litrato sang balido pa nga ID sang gobyerno.'],
+    ilocano: ['Balido nga ID ti Gobierno ti Agaplikar', 'Usaren ti nalawag a ladawan ti balido pay nga ID ti gobierno.'],
+  },
+  representative_valid_id: {
+    cebuano: ['Balidong ID sa Gobyerno sa Representante', 'Idugang kini kon laing tawo ang moaplay alang sa aplikante.'],
+    hil: ['Balido nga ID sang Gobyerno sang Representante', 'Idugang ini kon iban nga tawo ang maga-asikaso para sa aplikante.'],
+    ilocano: ['Balido nga ID ti Gobierno ti Mangibagi', 'Inayon daytoy no sabali a tao ti agaplikar para iti aplikante.'],
+  },
+  authorization_letter: {
+    cebuano: ['Sulat sa Pagtugot (Authorization Letter)', 'Gamita ang pinirmahang sulat kon adunay representante.'],
+    hil: ['Sulat sang Pagtugot (Authorization Letter)', 'Gamita ang ginpirmahan nga sulat kon may representante.'],
+    ilocano: ['Surat ti Pammalubos (Authorization Letter)', 'Usaren ti napirmaan a surat no adda mangibagi.'],
+  },
+  proof_of_relationship: {
+    cebuano: ['Pamatuod sa Relasyon', 'Pananglitan, sertipiko sa pagkatawo o kasal gikan sa PSA.'],
+    hil: ['Pamatuod sang Relasyon', 'Halimbawa, sertipiko sang pagkatawo ukon kasal halin sa PSA.'],
+    ilocano: ['Pammaneknek ti Pannakaikayamet', 'Kas pagarigan, sertipiko ti pannakayanak wenno kasar manipud iti PSA.'],
+  },
+  social_case_study: {
+    cebuano: ['Social Case Study Report', 'Pangayo niini sa social worker sa ospital o sa LGU kon gikinahanglan.'],
+    hil: ['Social Case Study Report', 'Mangayo sini sa social worker sang ospital ukon LGU kon kinahanglanon.'],
+    ilocano: ['Social Case Study Report', 'Kiddawen iti social worker ti ospital wenno LGU no masapul.'],
+  },
+  doctor_prescription: {
+    cebuano: ['Reseta sa Doktor', 'Siguroa nga mabasa ang ngalan sa tambal, petsa, ug doktor nga nagreseta.'],
+    hil: ['Reseta sang Doktor', 'Siguruha nga mabasa ang ngalan sang bulong, petsa, kag doktor nga nagreseta.'],
+    ilocano: ['Reseta ti Doktor', 'Siguraduen a mabasa ti nagan ti agas, petsa, ken doktor a nagreseta.'],
+  },
+  death_certificate: {
+    cebuano: ['Sertipiko sa Kamatayon', 'Idugang lamang kon gikinahanglan sa aplikasyon.'],
+    hil: ['Sertipiko sang Kamatayon', 'Idugang lamang kon kinahanglanon sa aplikasyon.'],
+    ilocano: ['Sertipiko ti Ipapatay', 'Inayon laeng no masapul iti aplikasion.'],
+  },
+};
+
+const copy = {
+  cancerMatched: {
+    taglish: "Ipa-confirm sa contracted hospital ang eligibility at pre-authorization. Hindi cash grant ang package.",
+    cebuano: "Ipakumpirma sa ospital nga may kontrata kon kwalipikado ka ug unsay gikinahanglan nga pre-authorization. Dili kini tabang nga ihatag isip kuwarta.",
+    hil: "Ipakumpirma sa ospital nga may kontrata kon kwalipikado ka kag kon ano ang kinahanglan nga pre-authorization. Indi ini bulig nga ginahatag bilang kuwarta.",
+    ilocano: "Ipakumpirma iti ospital nga addaan kontrata ti kualipikasion ken pre-authorization. Saan a tulong a kuarta daytoy a package.",
+    en: "Ask a contracted hospital to confirm eligibility and pre-authorization. This is not a cash grant.",
+  },
+  cancerUnmatched: {
+    taglish: "May Z Benefit packages para sa ilang cancer. Ipa-check sa treating team ang diagnosis, stage, contracted provider, at pre-authorization.",
+    cebuano: "Adunay Z Benefit package para sa pipila ka matang sa kanser. Ipasusi sa mga nag-atiman ang diagnosis, yugto sa sakit, ospital nga may kontrata, ug pre-authorization.",
+    hil: "May Z Benefit package para sa pila ka klase sang kanser. Ipausisa sa naga-atipan nga team ang diagnosis, yugto sang balatian, ospital nga may kontrata, kag pre-authorization.",
+    ilocano: "Adda Z Benefit package para iti sumagmamano a kita ti kanser. Ipasukimat iti mangag-agas a team ti diagnosis, tukad ti sakit, ospital nga addaan kontrata, ken pre-authorization.",
+    en: "PhilHealth has Z Benefit packages for selected cancers. Ask the treating team to check the diagnosis, stage, contracted provider, and pre-authorization.",
+  },
+  caf: {
+    taglish: "para sa eligible na serbisyo. Ina-assess ito ng access site at nakadepende sa rules at pondong available.",
+    cebuano: "para sa mga serbisyong sakop. Susihon sa access site ang hangyo sumala sa mga lagda ug sa anaa nga pondo.",
+    hil: "para sa mga serbisyo nga sakop. Usisaon sang access site ang pangabay suno sa mga patakaran kag sa pondo nga yara.",
+    ilocano: "para kadagiti masakupan a serbisio. Sukimaten ti access site ti tunggal kiddaw sigun kadagiti pagannurotan ken magun-od a pondo.",
+    en: "for eligible services. An access site assesses each request under program rules and available funds.",
+  },
+  regionalSites: {
+    taglish: 'Mga site sa inyong rehiyon:',
+    cebuano: "Mga site sa inyong rehiyon:",
+    hil: "Mga lugar nga nagaserbisyo sa inyo rehiyon:",
+    ilocano: "Dagiti site iti rehionyo:",
+    en: 'Sites listed for your region:',
+  },
+  dohLocator: {
+    taglish: 'Buksan ang DOH site locator',
+    cebuano: "Ablihi ang DOH site locator",
+    hil: "Buksa ang DOH site locator",
+    ilocano: "Lukatan ti DOH site locator",
+    en: 'Open the DOH site locator',
+  },
+  noCafSites: {
+    taglish: 'Walang site sa napiling rehiyon sa snapshot na ito. I-confirm sa DOH locator ang pinakamalapit na kasalukuyang access site.',
+    cebuano: "Walay site nga nakalista para niining rehiyon. Gamita ang DOH locator aron masusi ang labing duol nga aktibong access site.",
+    hil: "Wala sing site nga narekord para sa sini nga rehiyon. Gamita ang DOH locator para makumpirma ang pinakamalapit nga aktibo nga access site.",
+    ilocano: "Awan ti nailista a site iti daytoy a rehion. Usaren ti DOH locator tapno makumpirma ti kaasitgan nga aktibo nga access site.",
+    en: 'No site is listed for this region in this snapshot. Use the DOH locator to confirm the nearest current access site.',
+  },
+  dialysisBenefits: {
+    taglish: 'PhilHealth Dialysis Benefits',
+    cebuano: "Mga Benepisyo sa PhilHealth para sa Dialysis",
+    hil: "Mga Benepisyo sang PhilHealth para sa Dialysis",
+    ilocano: "Dagiti Benepisio ti PhilHealth para iti Dialysis",
+    en: 'PhilHealth Dialysis Benefits',
+  },
+  pdVariable: {
+    taglish: "Nag-iiba ang peritoneal dialysis package ayon sa edad at daily bag regimen.",
+    cebuano: "Magkalahi ang package sa peritoneal dialysis depende sa edad ug sa iskedyul sa paggamit og bag kada adlaw.",
+    hil: "Nagkalain ang package sang peritoneal dialysis suno sa edad kag sa iskedyul sang paggamit sang bag kada adlaw.",
+    ilocano: "Agduduma ti package ti peritoneal dialysis sigun iti tawen ken iti inaldaw nga iskediul ti bag.",
+    en: "Peritoneal dialysis package rates vary by age and daily bag regimen.",
+  },
+  pdRate: {
+    taglish: "Ipa-confirm sa accredited provider ang rate.",
+    cebuano: "Ipakumpirma ang kantidad sa akreditadong provider.",
+    hil: "Ipakumpirma ang kantidad sa akreditado nga provider.",
+    ilocano: "Ipakumpirma ti gatad iti akreditado a provider.",
+    en: "Ask an accredited provider to confirm the rate.",
+  },
+  pdItems: {
+    taglish: "Ipa-itemize ang anumang hindi sakop.",
+    cebuano: "Pangayo og detalyadong lista sa wala masakop.",
+    hil: "Mangayo sang detalyado nga listahan sang wala nasakop.",
+    ilocano: "Agkiddaw iti detalyado a lista dagiti saan a masakupan.",
+    en: "Request an itemized list of any uncovered items.",
+  },
+  hemodialysis: {
+    taglish: '₱6,350 bawat hemodialysis session, hanggang 156 sessions kada taon sa ilalim ng Circular 2024-0023. Ipa-confirm sa dialysis unit ang aprubadong limit at ang mga supply na kasama.',
+    cebuano: "₱6,350 matag sesyon sa hemodialysis, hangtod 156 ka sesyon kada tuig sumala sa Circular 2024-0023. Ipakumpirma sa dialysis unit ang aprubadong limitasyon ug unsang mga suplay ang apil.",
+    hil: "₱6,350 kada sesyon sang hemodialysis, tubtob 156 ka sesyon kada tuig suno sa Circular 2024-0023. Ipakumpirma sa dialysis unit ang gin-aprobahan nga limitasyon kag ang mga suplay nga nalakip.",
+    ilocano: "₱6,350 iti tunggal sesion ti hemodialysis, agingga iti 156 a sesion kada tawen sigun iti Circular 2024-0023. Ipakumpirma iti dialysis unit ti napalubosan a limit ken dagiti suplay a nairaman.",
+    en: '₱6,350 per hemodialysis session, up to 156 sessions a year under Circular 2024-0023. Ask the dialysis unit to confirm the approved limit and which supplies are included.',
+  },
+  dialysisSupplies: {
+    taglish: 'Ipa-check kung may dokumentadong kakulangan sa EPO, dialyzer, iron sucrose, o iba pang reseta. Itanong sa Malasakit, PCSO, o DSWD kung may tulong para rito.',
+    cebuano: "Ipasusi kon may giresetang EPO, dialyzer, iron sucrose, o ubang suplay nga wala masakop. Pangutan-a ang Malasakit, PCSO, o DSWD kon may tabang para sa kulang.",
+    hil: "Ipausisa kon may ginreseta nga EPO, dialyzer, iron sucrose, ukon iban pa nga suplay nga wala nasakop. Pamangkuta ang Malasakit, PCSO, ukon DSWD kon may bulig para sa kulang.",
+    ilocano: "Ipasukimat no adda nareseta nga EPO, dialyzer, iron sucrose, wenno dadduma a suplay a saan a nasakupan. Saludsoden iti Malasakit, PCSO, wenno DSWD no adda tulong para iti kurang.",
+    en: 'Ask whether prescribed EPO, dialyzer, iron sucrose, or other items leave a documented gap. Ask Malasakit, PCSO, or DSWD about help for the uncovered amount.',
+  },
+  testQuotations: {
+    taglish: 'Outpatient test quotation',
+    cebuano: "Mga Presyo sa Eksaminasyon sa Outpatient",
+    hil: "Mga Presyo sang Eksaminasyon sa Outpatient",
+    ilocano: "Dagiti Presio ti Eksamen iti Outpatient",
+    en: 'Outpatient test quotations',
+  },
+  testQuoteHint: {
+    taglish: 'Para sa mamahaling outpatient CT, MRI, PET scan, o laboratory, itanong muna kung kailangan ng assistance office ang tatlong kasalukuyang written quotation. Nag-iiba ang checklist kada ahensya.',
+    cebuano: "Para sa mahal nga outpatient CT, MRI, PET, o laboratory test, pangutan-a daan ang opisina sa tabang kon gikinahanglan ang tulo ka bag-ong sinulat nga presyo. Magkalahi ang listahan sa matag ahensiya.",
+    hil: "Para sa mahal nga outpatient CT, MRI, PET, ukon laboratory test, pamangkuta anay ang opisina sang bulig kon kinahanglan ang tatlo ka bag-o nga sinulat nga presyo. Nagkalain ang listahan kada ahensya.",
+    ilocano: "Para iti nangina nga outpatient CT, MRI, PET, wenno eksamen iti laboratorio, saludsoden pay ti opisina ti tulong no masapul ti tallo a kabarbaro a naisurat a presio. Agduduma ti listaan iti tunggal ahensia.",
+    en: 'For high-cost outpatient CT, MRI, PET, or laboratory tests, ask the assistance office whether it requires three current written quotations. Checklists vary by agency.',
+  },
+  funeralTitle: {
+    taglish: 'Tulong sa Libing (SSS / GSIS / ECC Funeral Aid)',
+    cebuano: "Tabang sa Lubong (SSS / GSIS / ECC)",
+    hil: "Bulig sa Lubong (SSS / GSIS / ECC)",
+    ilocano: "Tulong iti Ponpon (SSS / GSIS / ECC)",
+    en: 'Funeral assistance (SSS / GSIS / ECC)',
+  },
+  funeralSummary: {
+    taglish: 'Suriin ang posibleng funeral claim ng miyembro o pensioner. Ang ECC benefit ay para lamang sa compensable na work-related death; ahensya ang magpapatunay ng claim.',
+    cebuano: "Susiha ang posibleng funeral claim sa miyembro o pensiyonado. Ang ECC para lamang sa kamatayong may kalabotan sa trabaho ug sakop sa programa. Ang ahensiya mokumpirma sa claim.",
+    hil: "Usisaa ang posible nga funeral claim sang miembro ukon pensyonado. Ang ECC para lamang sa kamatayon nga may kaangtanan sa obra kag sakop sang programa. Ang ahensya ang makumpirma sang claim.",
+    ilocano: "Sukimaten ti posible a funeral claim ti miembro wenno pensionado. Ti ECC ket para laeng iti pannakatay a mainaig iti trabaho ken masakupan ti programa. Ti ahensia ti mangkumpirma iti claim.",
+    en: 'Review possible funeral claims for a member or pensioner. ECC funeral assistance requires a compensable work-related death; agencies confirm each claim.',
+  },
+  funeralBenefit: {
+    taglish: 'SSS: ₱20k-₱60k kung may 36+ hulog; hiwalay na EC: ₱30k kung compensable',
+    cebuano: "SSS: ₱20k-₱60k kon may 36 o labaw pang kontribusyon. Bulag nga EC: ₱30k kon sakop.",
+    hil: "SSS: ₱20k-₱60k kon may 36 ukon sobra pa nga kontribusyon. Separado nga EC: ₱30k kon sakop.",
+    ilocano: "SSS: ₱20k-₱60k no adda 36 wenno ad-adu a kontribusion. Naisina nga EC: ₱30k no masakupan.",
+    en: 'SSS: ₱20k-₱60k with 36+ contributions; separate EC: ₱30k if compensable',
+  },
+  sicknessTitle: {
+    taglish: 'SSS Sickness Benefit at ECC Medical Reimbursement',
+    cebuano: "Benepisyo sa Sakit sa SSS ug Pag-uli sa Gigasto sa ECC",
+    hil: "Benepisyo sa Balatian sang SSS kag Pagbalik sang Nagasto sa ECC",
+    ilocano: "Benepisio iti Sakit ti SSS ken Panangisubli ti Nagastos ti ECC",
+    en: 'SSS sickness benefit and EC medical reimbursement',
+  },
+  sicknessSummary: {
+    taglish: 'Kung hindi makapagtrabaho dahil sa pagkakasakit o injury, maaaring magtanong tungkol sa SSS sickness claim. Ang EC reimbursement ay para sa kwalipikadong work-related na kaso at aprubadong gastos.',
+    cebuano: "Kon dili makatrabaho tungod sa sakit o kadaot, pangutana bahin sa SSS sickness claim. Ang EC makauli sa aprubadong medikal nga gasto kon kwalipikado ug may kalabotan sa trabaho.",
+    hil: "Kon indi makaobra tungod sa balatian ukon pilas, mamangkot parte sa SSS sickness claim. Ang EC nagabalik sang aprubado nga gasto kon kwalipikado kag may kaangtanan sa obra.",
+    ilocano: "No saan a makapagtrabaho gapu iti sakit wenno dunor, saludsoden ti SSS sickness claim. Maisubli ti EC dagiti napalubosan a gastos no kualipikado ken mainaig iti trabaho.",
+    en: 'If illness or injury prevents work, ask about an SSS sickness claim. EC medical reimbursement applies to qualifying work-related cases and approved expenses.',
+  },
+  sicknessBenefit: {
+    taglish: 'Hanggang 120 araw sa isang taon sa SSS; may qualifying rules',
+    cebuano: "Hangtod 120 ka adlaw sa usa ka tuig sumala sa mga lagda sa SSS",
+    hil: "Tubtob 120 ka adlaw sa isa ka tuig suno sa mga patakaran sang SSS",
+    ilocano: "Agingga iti 120 nga aldaw kada tawen sigun kadagiti pagannurotan ti SSS",
+    en: 'Up to 120 days per calendar year under SSS rules',
+  },
+  owwaSummary: {
+    taglish: 'Magtanong sa OWWA Regional Welfare Office tungkol sa kasalukuyang tulong para sa kwalipikadong OFW member o dependent.',
+    cebuano: "Pangutana sa OWWA Regional Welfare Office bahin sa kasamtangang tabang para sa kwalipikadong OFW nga miyembro o dependent.",
+    hil: "Mamangkot sa OWWA Regional Welfare Office parte sa subong nga bulig para sa kwalipikado nga OFW nga miembro ukon dependent.",
+    ilocano: "Saludsoden iti OWWA Regional Welfare Office ti agdama a tulong para iti kualipikado nga OFW a miembro wenno dependent.",
+    en: 'Ask the OWWA Regional Welfare Office about current support for a qualified OFW member or dependent.',
+  },
+  owwaBenefit: {
+    taglish: 'Assessment, membership, at kasalukuyang patakaran ng OWWA ang susundin',
+    cebuano: "Magdepende sa pagsusi, pagkamiyembro, ug kasamtangang lagda sa OWWA",
+    hil: "Nagadepende sa pag-usisa, pagka-miembro, kag mga patakaran sang OWWA subong",
+    ilocano: "Agdepende iti panagsukimat, panagmiembro, ken agdama a pagannurotan ti OWWA",
+    en: 'OWWA assessment, membership, and current rules apply',
+  },
+  bereavedEducation: {
+    taglish: 'Tulong sa Pag-aaral para sa mga Anak ng Pamilyang Nagluluksa',
+    cebuano: "Tabang sa Pag-eskwela sa mga Anak sa Pamilyang Namatyan",
+    hil: "Bulig sa Pag-eskwela sang mga Bata sa Pamilya nga Napatyan",
+    ilocano: "Tulong iti Panagadal ti Ubbing iti Pamilia a Natayan",
+    en: 'Education support for children in a bereaved family',
+  },
+  scholarshipTitle: {
+    taglish: 'Scholarship at Tuition Support para sa Pamilya',
+    cebuano: "Scholarship ug Tabang sa Bayad sa Eskwela",
+    hil: "Scholarship kag Bulig sa Bayad sa Eskwelahan",
+    ilocano: "Scholarship ken Tulong iti Bayad iti Eskuela",
+    en: 'Scholarships and tuition support for your family',
+  },
+  bereavedSummary: {
+    taglish: 'Kung aktibong OWWA member ang pumanaw, itanong ang ELAP para sa kwalipikadong dependent. Maaari ring magtanong sa DSWD tungkol sa educational assistance.',
+    cebuano: "Kon aktibong miyembro sa OWWA ang namatay, pangutana bahin sa ELAP para sa kwalipikadong dependent. Mahimo usab mangutana sa DSWD bahin sa tabang sa pag-eskwela.",
+    hil: "Kon aktibo nga miembro sang OWWA ang namatay, mamangkot parte sa ELAP para sa kwalipikado nga dependent. Mahimo man mamangkot sa DSWD parte sa bulig sa pag-eskwela.",
+    ilocano: "No aktibo a miembro ti OWWA ti natay, saludsoden ti ELAP para iti kualipikado a dependent. Mabalin met a saludsoden iti DSWD ti tulong iti panagadal.",
+    en: 'If the deceased was an active OWWA member, ask about ELAP for qualified dependents. DSWD educational assistance may also be worth asking about.',
+  },
+  scholarshipSummary: {
+    taglish: 'Suriin ang CHED TES, TDP, at Free Higher Education. May eligibility, school, funding, at slot requirements.',
+    cebuano: "Susiha ang CHED TES, TDP, ug Free Higher Education. Adunay mga lagda sa kwalipikasyon, eskwelahan, pondo, ug slot.",
+    hil: "Usisaa ang CHED TES, TDP, kag Free Higher Education. May patakaran sa kwalipikasyon, eskwelahan, pondo, kag slot.",
+    ilocano: "Sukimaten ti CHED TES, TDP, ken Free Higher Education. Adda pagannurotan iti kualipikasion, eskuela, pondo, ken lugar.",
+    en: 'Review CHED TES, TDP, and Free Higher Education. Eligibility, school, funding, and slot rules apply.',
+  },
+  bereavedBenefit: {
+    taglish: 'OWWA ELAP: hanggang ₱10k bawat school year para sa qualified college dependent',
+    cebuano: "OWWA ELAP: hangtod ₱10k matag tuig sa klase para sa kwalipikadong dependent sa kolehiyo",
+    hil: "OWWA ELAP: tubtob ₱10k kada tuig sang klase para sa kwalipikado nga dependent sa kolehiyo",
+    ilocano: "OWWA ELAP: agingga iti ₱10k kada tawen ti pagadalan para iti kualipikado a dependent iti kolehio",
+    en: 'OWWA ELAP: up to ₱10k per school year for a qualified college dependent',
+  },
+  scholarshipBenefit: {
+    taglish: 'Posibleng tuition support o scholarship; ahensya at paaralan ang magkukumpirma',
+    cebuano: "Posibleng tabang sa bayad sa eskwela o scholarship. Ang ahensiya ug eskwelahan mokumpirma kon kwalipikado.",
+    hil: "Posible nga bulig sa bayad sa eskwelahan ukon scholarship. Ang ahensya kag eskwelahan makumpirma kon kwalipikado.",
+    ilocano: "Posible a tulong iti bayad iti eskuela wenno scholarship. Ti ahensia ken eskuela ti mangkumpirma no kualipikado.",
+    en: 'Possible tuition support or scholarship; agencies and schools confirm eligibility',
+  },
+  edit: {
+    taglish: 'Baguhin ang Datos',
+    cebuano: "Usba ang Detalye",
+    hil: "Bag-uha ang Detalye",
+    ilocano: "Baliwan ti Detalye",
+    en: 'Edit Details',
+  },
+  infographic: {
+    taglish: 'Tingnan ang Visual Infographic',
+    cebuano: "Tan-awa ang Larawan sa mga Lakang",
+    hil: "Tan-awa ang Laragway sang mga Tikang",
+    ilocano: "Kitaen ti Ladawan Dagiti Tukad",
+    en: 'View Visual Infographic',
+  },
+  lguAssistant: {
+    taglish: 'Buksan ang LGU & Congressional Assistant',
+    cebuano: "Ablihi ang Giya sa LGU ug Kongreso",
+    hil: "Buksa ang Giya sa LGU kag Kongreso",
+    ilocano: "Lukatan ti Giya iti LGU ken Kongreso",
+    en: 'Open LGU & Congressional Assistant',
+  },
+  privateRoadmap: {
+    taglish: 'Private Hospital Credit & Collection Roadmap (35%–70% Bawas)',
+    cebuano: "Giya sa Credit & Collection sa Pribadong Ospital (35%–70% nga Bawas)",
+    hil: "Giya sa Credit & Collection sang Pribado nga Ospital (35%–70% nga Bawas)",
+    ilocano: "Giya iti Credit & Collection ti Pribado nga Ospital (35%–70% a Maikkat)",
+    en: 'Private Hospital Credit & Collection Roadmap (35%–70% Reduction)',
+  },
+  publicRoadmap: {
+    taglish: 'Ang Inyong Public Hospital Zero-Billing Roadmap',
+    cebuano: "Giya sa Pagpamenos sa Bayranan sa Pampublikong Ospital",
+    hil: "Giya sa Pagpanubo sang Balayran sa Pampubliko nga Ospital",
+    ilocano: "Giya iti Panangbassit ti Bayadan iti Publiko nga Ospital",
+    en: 'Your Public Hospital Zero-Billing Roadmap',
+  },
+  sequenceHeading: {
+    taglish: 'Tamang Pagkasunod-sunod ng Paglapit (5-Pillar Aid Stacking):',
+    cebuano: "Saktong Pagsunod-sunod sa Lima ka Tinubdan sa Tabang:",
+    hil: "Husto nga Pagsunod-sunod sang Lima ka Ginahalinan sang Bulig:",
+    ilocano: "Umno a Panagsasaruno ti Lima a Paggapuan ti Tulong:",
+    en: 'Official Assistance Stacking Sequence (5 Pillars):',
+  },
+  philhealthSequence: {
+    taglish: 'Unang bawas sa billing desk bago ang lahat.',
+    cebuano: "Unang ibawas sa billing desk sa dili pa ang uban.",
+    hil: "Una nga bawason sa billing desk antes ang iban.",
+    ilocano: "Umuna a maikkat iti billing desk sakbay ti dadduma.",
+    en: 'Mandatory first deduction at billing desk.',
+  },
+  discountSequence: {
+    taglish: 'Diskwento sa doctor fee at gamot (RA 9994/10754).',
+    cebuano: "Diskwento sa doktor ug tambal sumala sa RA 9994/10754.",
+    hil: "Diskwento sa doktor kag bulong suno sa RA 9994/10754.",
+    ilocano: "Diskuento iti doktor ken agas sigun iti RA 9994/10754.",
+    en: '20% off + VAT free on medicines & MD fees.',
+  },
+  malasakitSequence: {
+    taglish: 'In-hospital desk (DOH MAIP) para sa ward at gamot.',
+    cebuano: "Desk sa ospital (DOH MAIP) para sa ward ug tambal.",
+    hil: "Desk sa ospital (DOH MAIP) para sa ward kag bulong.",
+    ilocano: "Desk iti ospital (DOH MAIP) para iti ward ken agas.",
+    en: 'In-hospital DOH MAIP desk for ward & meds.',
+  },
+  glSequence: {
+    taglish: 'GL para sa malaking bill (₱50k+), chemo, o implants.',
+    cebuano: "GL para sa dakong bayranan (₱50k+), chemo, o implants.",
+    hil: "GL para sa daku nga balayran (₱50k+), chemo, ukon implants.",
+    ilocano: "GL para iti dakkel a bayadan (₱50k+), chemo, wenno implants.",
+    en: 'GL for catastrophic bill (₱50k+), chemo, or implants.',
+  },
+  cashSequence: {
+    taglish: 'Cash aid sa gamot sa labas, pamasahe, o libing.',
+    cebuano: "Tabang nga kuwarta para sa tambal sa gawas, plete, o lubong.",
+    hil: "Bulig nga kuwarta para sa bulong sa guwa, plete, ukon lubong.",
+    ilocano: "Tulong a kuarta para iti agas manipud iti ruar, plete, wenno ponpon.",
+    en: 'Outright cash for outside pharmacy & travel.',
+  },
+  filters: {
+    taglish: 'Mabilisang Salain:',
+    cebuano: "Paspas nga Pagsala:",
+    hil: "Madasig nga Pagsala:",
+    ilocano: "Napartak a Panagsala:",
+    en: 'Quick Filters:',
+  },
+  onsiteDesk: {
+    taglish: 'In-Situ Malasakit Center Desk',
+    cebuano: "Malasakit Center Desk sa Ospital",
+    hil: "Malasakit Center Desk sa Ospital",
+    ilocano: "Malasakit Center Desk iti Ospital",
+    en: 'In-Situ Malasakit Center Desk',
+  },
+  hours: {
+    taglish: 'Oras ng Operasyon:',
+    cebuano: "Oras sa Pag-alagad:",
+    hil: "Oras sang Serbisyo:",
+    ilocano: "Oras ti Serbisio:",
+    en: 'Operating Hours:',
+  },
+  callDesk: {
+    taglish: "Tawagan ang Desk:",
+    cebuano: "Tawagi ang Desk:",
+    hil: "Tawagi ang Desk:",
+    ilocano: "Awagan ti Desk:",
+    en: "Call Desk:",
+  },
+  copied: {
+    taglish: 'Na-kopya na!',
+    cebuano: "Nakopya na!",
+    hil: "Nakopya na!",
+    ilocano: "Nakopia!",
+    en: 'Copied!',
+  },
+  copyPhone: {
+    taglish: 'Kopyahin ang Telepono',
+    cebuano: "Kopyaha ang Numero sa Telepono",
+    hil: "Kopyaha ang Numero sang Telepono",
+    ilocano: "Kopiaen ti Numero ti Telepono",
+    en: 'Copy Phone Number',
+  },
+  printMalasakit: {
+    taglish: 'I-print ang Malasakit Form',
+    cebuano: "I-print ang Malasakit Form",
+    hil: "I-print ang Malasakit Form",
+    ilocano: "I-print ti Malasakit Form",
+    en: 'Print Malasakit Form',
+  },
+  malasakitDirectory: {
+    taglish: 'Direktoryo ng Malasakit',
+    cebuano: "Direktoryo sa Malasakit",
+    hil: "Direktoryo sang Malasakit",
+    ilocano: "Direktorio ti Malasakit",
+    en: 'Malasakit Directory',
+  },
+  privateGuide: {
+    taglish: "Gabay sa Pribadong Ospital (What's In & What's Out)",
+    cebuano: "Giya sa Pribadong Ospital: Unsay Sakop",
+    hil: "Giya sa Pribado nga Ospital: Ano ang Sakop",
+    ilocano: "Giya iti Pribado nga Ospital: Ania ti Masakupan",
+    en: "Private Hospital Guide (What's In & What's Out)",
+  },
+  privateGuideDescription: {
+    taglish: 'Alamin ang inyong mga legal na karapatan at mga limitasyon sa pagsingil sa pribadong ospital.',
+    cebuano: "Hibaloi ang inyong mga katungod ug limitasyon sa paningil sa pribadong ospital.",
+    hil: "Hibalua ang inyo mga kinamatarong kag ang limitasyon sa panukot sang pribado nga ospital.",
+    ilocano: "Ammoen dagiti kalinteganyo ken limitasion ti panagsingir iti pribado nga ospital.",
+    en: 'Understand your statutory entitlements and billing limitations inside private healthcare facilities.',
+  },
+  transferGuide: {
+    taglish: 'Transfer Playbook',
+    cebuano: "Giya sa Pagbalhin",
+    hil: "Giya sa Pagsaylo",
+    ilocano: "Giya iti Panagakar",
+    en: 'Transfer Playbook',
+  },
+  print: {
+    taglish: 'I-print ang Forms',
+    cebuano: "I-print ang mga Form",
+    hil: "I-print ang mga Form",
+    ilocano: "I-print dagiti Form",
+    en: 'Print Forms',
+  },
+  notCovered: {
+    taglish: 'Hindi Saklaw sa Pribado',
+    cebuano: "Dili Sakop sa Pribadong Ospital",
+    hil: "Indi Sakop sa Pribado nga Ospital",
+    ilocano: "Saan a Sakupen iti Pribado nga Ospital",
+    en: "What's NOT Covered",
+  },
+  rights: {
+    taglish: 'May Karapatan Ka sa Batas',
+    cebuano: "Mga Katungod Sumala sa Balaod",
+    hil: "Mga Kinamatarong Suno sa Layi",
+    ilocano: "Dagiti Kalintegan Sigun iti Linteg",
+    en: "Your Statutory Rights (What's In)",
+  },
+  detentionDescription: {
+    taglish: 'Ipinagbabawal ng batas ang pagharang o pag-detain sa pasyente, o pagtangging maglabas ng medical certificate at discharge slip dahil sa hindi pa nababayarang bill. May legal na karapatan ang pasyente (lalo na sa non-private ward/bed) na makalabas sa pamamagitan ng paglagda sa isang Promissory Note na may kaukulang guarantor o mortgage/collateral.',
+    cebuano: "Gidili sa RA 9439 ang pagpugong sa pasyente o pagdumili sa paghatag sa medical certificate ug discharge slip tungod sa wala mabayri nga balanse. Ang pasyente nga naa sa dili pribadong ward adunay katungod nga mogawas pinaagi sa pagpirma og Promissory Note nga adunay guarantor o kolateral.",
+    hil: "Ginabawal sang RA 9439 ang pagpugong sa pasyente ukon pagdumili nga ihatag ang medical certificate kag discharge slip tungod sa wala pa mabayaran nga balanse. Ang pasyente sa indi pribado nga ward may kinamatarong magguwa paagi sa pagpirma sang Promissory Note nga may guarantor ukon kolateral.",
+    ilocano: "Iparit ti RA 9439 ti pananglapped iti pasiente wenno panagkedked a mangted iti medical certificate ken discharge slip gapu iti saan pay a nabayadan. Ti pasiente iti saan a pribado a ward ket addaan kalintegan a rumuar babaen iti panagpirma iti Promissory Note nga addaan guarantor wenno kolateral.",
+    en: 'Under RA 9439 (Anti-Hospital Detention Act), it is strictly illegal for hospitals to detain patients or withhold medical/discharge clearances due to unpaid balances. Patients admitted in non-private accommodations are legally entitled to execute a Promissory Note secured by a co-maker/guarantor or collateral.',
+  },
+  packetTitle: {
+    taglish: 'Kailangan ng Pisikal na Papel sa Social Worker Desk?',
+    cebuano: "Kinahanglan og mga Papel para sa Social Worker sa Ospital?",
+    hil: "Kinahanglan sang mga Papel para sa Social Worker sa Ospital?",
+    ilocano: "Masapul Dagiti Papel para iti Social Worker iti Ospital?",
+    en: 'Physical Forms Needed at the Hospital Desk?',
+  },
+  packetDescription: {
+    taglish: 'I-print ang pre-filled na Malasakit Unified Intake Sheet at DSWD AICS Certificate of Eligibility para may dalang kumpletong papel sa social worker.',
+    cebuano: "I-print ang napun-an nang Malasakit Unified Intake Sheet ug DSWD AICS Certificate of Eligibility aron kompleto ang dad-on sa social worker.",
+    hil: "I-print ang napun-an na nga Malasakit Unified Intake Sheet kag DSWD AICS Certificate of Eligibility agod kompleto ang dal-on sa social worker.",
+    ilocano: "I-print ti Malasakit Unified Intake Sheet ken DSWD AICS Certificate of Eligibility a nagsuratanen tapno kompleto ti iyeg iti social worker.",
+    en: 'Download and print pre-filled Malasakit Unified Intake Sheets and DSWD AICS Certificates ready for social worker desks.',
+  },
+  printPacket: {
+    taglish: 'Mag-print ng Malasakit & DSWD Forms',
+    cebuano: "I-print ang Malasakit ug DSWD Forms (PDF)",
+    hil: "I-print ang mga Form sang Malasakit kag DSWD (PDF)",
+    ilocano: "I-print dagiti Form ti Malasakit ken DSWD (PDF)",
+    en: 'Print Malasakit & DSWD Forms (PDF)',
+  },
+  searchHint: {
+    taglish: 'Subukang mag-search gamit ang ibang salita (hal. PhilHealth, PCSO, Malasakit, DSWD, gamot).',
+    cebuano: "Sulayi ang ubang pulong sama sa PhilHealth, PCSO, Malasakit, DSWD, o tambal.",
+    hil: "Tilawi ang iban nga pulong pareho sang PhilHealth, PCSO, Malasakit, DSWD, ukon bulong.",
+    ilocano: "Padasen ti sabali a sao kas iti PhilHealth, PCSO, Malasakit, DSWD, wenno agas.",
+    en: 'Try searching for other terms like PhilHealth, PCSO, Malasakit, DSWD, or medicines.',
+  },
+  showAll: {
+    taglish: 'Ipakita ang lahat ng hakbang',
+    cebuano: "Ipakita ang tanang lakang",
+    hil: "Ipakita ang tanan nga tikang",
+    ilocano: "Ipakita amin a tukad",
+    en: 'Show all steps',
+  },
+  pcsoOpen: {
+    taglish: 'Bukas ang online submission portal ngayon hanggang 12:00 PM.',
+    cebuano: "Abli ang online portal karon hangtod alas 12:00 sa udto.",
+    hil: "Bukás ang online portal subong tubtob alas 12:00 sang udto.",
+    ilocano: "Lukat ti online portal ita agingga iti alas 12:00 ti pangaldaw.",
+    en: 'Online submission portal is open today until 12:00 PM.',
+  },
+  pcsoHours: {
+    taglish: 'Lunes hanggang Biyernes, 7:00 AM - 12:00 PM ang filing window.',
+    cebuano: "Modawat og online nga aplikasyon gikan Lunes hangtod Biyernes, alas 7:00 sa buntag hangtod alas 12:00 sa udto.",
+    hil: "Nagabaton sang online nga aplikasyon halin Lunes tubtob Biyernes, alas 7:00 sang aga tubtob alas 12:00 sang udto.",
+    ilocano: "Umawat iti online nga aplikasion manipud Lunes agingga Biernes, alas 7:00 ti bigat agingga alas 12:00 ti pangaldaw.",
+    en: 'Weekdays 7:00 AM - 12:00 PM online submission window.',
+  },
+  requestLetter: {
+    taglish: 'Pre-Formatted na Sulat ng Kahilingan:',
+    cebuano: "Andam nga Sulat sa Pagpangayo og Tabang:",
+    hil: "Nahanda nga Sulat sa Pagpangayo sang Bulig:",
+    ilocano: "Nakasagana a Surat ti Panagkiddaw iti Tulong:",
+    en: 'Pre-Formatted Justification Letter:',
+  },
+  copyLetter: {
+    taglish: 'Kopyahin ang Sulat',
+    cebuano: "Kopyaha ang Sulat",
+    hil: "Kopyaha ang Sulat",
+    ilocano: "Kopiaen ti Surat",
+    en: 'Copy Letter',
+  },
+  cooldownHint: {
+    taglish: 'Tandaan: Ang tulong medikal sa pamamagitan ng Guarantee Letter ay maaari lamang ma-avail kada 90 araw para sa parehong pasyente.',
+    cebuano: "Hinumdomi: Kinahanglan maghulat og 90 ka adlaw sa dili pa mangayo pag-usab og Guarantee Letter sa Senado para sa mao rang pasyente.",
+    hil: "Dumduma: Kinahanglan maghulat sang 90 ka adlaw antes mangayo liwat sang Guarantee Letter sa Senado para sa amo man nga pasyente.",
+    ilocano: "Laglagipen: Masapul nga aguray iti 90 nga aldaw sakbay nga agkiddaw manen iti Guarantee Letter iti Senado para iti isu met laeng a pasiente.",
+    en: 'Note: Senate medical assistance Guarantee Letters require a 90-day cooldown between requests for the same patient.',
+  },
+  paceHint: {
+    taglish: 'Tanggapan ng Pangulo (Malacañang) para sa malalaking deficit sa operasyon at ICU na lumagpas sa limit ng Malasakit at PCSO. Ipadala ang requirements sa pace@op.gov.ph o dalhin sa Malacañang PACe Desk.',
+    cebuano: "Ang Tanggapan sa Presidente (Malacañang) modawat og hangyo para sa dagkong kulang sa bayranan sa operasyon ug ICU nga molapas sa limitasyon sa Malasakit ug PCSO. Isumite ang dokumento sa pace@op.gov.ph o sa Malacañang PACe Desk.",
+    hil: "Ang Tanggapan sang Presidente (Malacañang) nagabaton sang pangabay para sa daku nga kulang sa balayran sa operasyon kag ICU nga nagasobra sa limitasyon sang Malasakit kag PCSO. Ipasa ang mga dokumento sa pace@op.gov.ph ukon sa Malacañang PACe Desk.",
+    ilocano: "Ti Opisina ti Presidente (Malacañang) umawat iti kiddaw para iti dakkel a kurang iti bayadan ti operasion ken ICU a lumabes iti limitasion ti Malasakit ken PCSO. Ipasa dagiti dokumento iti pace@op.gov.ph wenno iti Malacañang PACe Desk.",
+    en: 'Office of the President (Malacañang) lifeline for catastrophic surgical deficits and ICU balances exceeding Malasakit and PCSO limits. Submit to pace@op.gov.ph or at the Malacañang PACe Desk.',
+  },
+  pcsoAssistant: {
+    taglish: 'Buksan ang PCSO Assistant',
+    cebuano: "Ablihi ang Giya sa PCSO",
+    hil: "Buksa ang Giya sa PCSO",
+    ilocano: "Lukatan ti Giya iti PCSO",
+    en: 'Open PCSO Assistant',
+  },
+  pcsoPortal: {
+    taglish: 'Buksan ang external portal (pcso.gov.ph)',
+    cebuano: "Ablihi ang portal sa pcso.gov.ph",
+    hil: "Buksa ang portal sa pcso.gov.ph",
+    ilocano: "Lukatan ti portal iti pcso.gov.ph",
+    en: 'Open external portal (pcso.gov.ph)',
+  },
+  senateHelper: {
+    taglish: 'Buksan ang Senate Helper',
+    cebuano: "Ablihi ang Giya sa Senado",
+    hil: "Buksa ang Giya sa Senado",
+    ilocano: "Lukatan ti Giya iti Senado",
+    en: 'Open Senate Helper',
+  },
+  senatePortal: {
+    taglish: 'Buksan ang external portal (assist.senate.gov.ph)',
+    cebuano: "Ablihi ang portal sa assist.senate.gov.ph",
+    hil: "Buksa ang portal sa assist.senate.gov.ph",
+    ilocano: "Lukatan ti portal iti assist.senate.gov.ph",
+    en: 'Open external portal (assist.senate.gov.ph)',
+  },
+  paceTools: {
+    taglish: 'Buksan ang PACe Toolkit',
+    cebuano: "Ablihi ang Giya sa PACe",
+    hil: "Buksa ang Giya sa PACe",
+    ilocano: "Lukatan ti Giya iti PACe",
+    en: 'Open PACe Toolkit',
+  },
+  paceEmail: {
+    taglish: 'Email sa pace@op.gov.ph',
+    cebuano: "Pag-email sa pace@op.gov.ph",
+    hil: "Mag-email sa pace@op.gov.ph",
+    ilocano: "Ag-email iti pace@op.gov.ph",
+    en: 'Email pace@op.gov.ph',
+  },
+  browseDesks: {
+    taglish: 'Tingnan ang Direktoryo ng Malasakit',
+    cebuano: "Tan-awa ang Direktoryo sa Malasakit",
+    hil: "Tan-awa ang Direktoryo sang Malasakit",
+    ilocano: "Kitaen ti Direktorio ti Malasakit",
+    en: 'Browse Malasakit Desks',
+  },
+  printDswd: {
+    taglish: 'Mag-print ng DSWD Forms',
+    cebuano: "I-print ang mga Form sa DSWD",
+    hil: "I-print ang mga Form sang DSWD",
+    ilocano: "I-print dagiti Form ti DSWD",
+    en: 'Print DSWD Forms',
+  },
+  documentsHeading: {
+    taglish: 'Listahan ng mga Kailangang Dokumento',
+    cebuano: "Lista sa mga Gikinahanglang Dokumento",
+    hil: "Listahan sang mga Kinahanglan nga Dokumento",
+    ilocano: "Listaan Dagiti Masapul a Dokumento",
+    en: 'Required Documents Checklist',
+  },
+  documentsHint: {
+    taglish: 'Ihanda at i-scan ang mga dokumentong ito upang mabilis na maaprubahan ang inyong mga Guarantee Letter sa bawat ahensya.',
+    cebuano: "Andama ug i-scan ang mga dokumento aron mas sayon maproseso ang hangyo og Guarantee Letter sa matag ahensiya.",
+    hil: "Ihanda kag i-scan ang mga dokumento agod mas mahapos maproseso ang pangabay sang Guarantee Letter sa tagsa ka ahensya.",
+    ilocano: "Isagana ken i-scan dagiti dokumento tapno nalaklaka a maproseso ti kiddaw iti Guarantee Letter iti tunggal ahensia.",
+    en: 'Prepare and scan these documents to expedite Guarantee Letter processing across all assigned agencies.',
+  },
+  ready: {
+    taglish: 'Handa na',
+    cebuano: "Andam na",
+    hil: "Handa na",
+    ilocano: "Nakasagana",
+    en: 'Ready',
+  },
+  required: {
+    taglish: 'Kailangan',
+    cebuano: "Kinahanglan",
+    hil: "Kinahanglan",
+    ilocano: "Masapul",
+    en: 'Required',
+  },
+  printPdf: {
+    taglish: 'I-print ang mga Form (PDF)',
+    cebuano: "I-print ang mga Form (PDF)",
+    hil: "I-print ang mga Form (PDF)",
+    ilocano: "I-print dagiti Form (PDF)",
+    en: 'Print Forms (PDF)',
+  },
+  conditionGuidance: {
+    taglish: "Gabay sa tulong ayon sa sakit",
+    cebuano: "Giya sa tabang base sa sakit",
+    hil: "Giya sa bulig suno sa balatian",
+    ilocano: "Giya iti tulong sigun iti sakit",
+    en: "Condition-specific assistance guidance",
+  },
+  transferHeading: {
+    taglish: "Emergency-to-Public Transfer Protocol (Zero-Bankruptcy Route)",
+    cebuano: "Giya sa Emerhensiyang Pagbalhin sa Pampublikong Ospital",
+    hil: "Giya sa Emerhensya nga Pagsaylo sa Pampubliko nga Ospital",
+    ilocano: "Giya iti Emerhensia a Panagakar iti Publiko nga Ospital",
+    en: "Emergency-to-Public Transfer Protocol (Zero-Bankruptcy Route)",
+  },
+  sequenceReady: {
+    taglish: "OPTIMIZED SEQUENCE READY",
+    cebuano: "ANDAM NA ANG MGA LAKANG",
+    hil: "NAHANDA NA ANG MGA TIKANG",
+    ilocano: "NAKASAGANAN DAGITI TUKAD",
+    en: "OPTIMIZED SEQUENCE READY",
+  },
+  estimate: {
+    taglish: "Estimated Bill Reduction",
+    cebuano: "Gibanabanang Bawas sa Bayranan",
+    hil: "Ginabulubanta nga Bawas sa Balayran",
+    ilocano: "Napatta a Maikkat iti Bayadan",
+    en: "Estimated Bill Reduction",
+  },
+  seniorPwd: {
+    taglish: "Senior/PWD 20%",
+    cebuano: "20% nga Diskwento sa Senior/PWD",
+    hil: "20% nga Diskwento sang Senior/PWD",
+    ilocano: "20% a Diskuento ti Senior/PWD",
+    en: "Senior/PWD 20%",
+  },
+  cashLabel: {
+    taglish: "DSWD AICS (Cash)",
+    cebuano: "DSWD AICS (Kuwarta)",
+    hil: "DSWD AICS (Kuwarta)",
+    ilocano: "DSWD AICS (Kuarta)",
+    en: "DSWD AICS (Cash)",
+  },
+  clearSearch: {
+    taglish: "Burahin ang hinahanap",
+    cebuano: "Papasa ang gipangita",
+    hil: "Dulaa ang ginapangita",
+    ilocano: "Ikkaten ti sapsapulen",
+    en: "Clear search",
+  },
+  filterAll: {
+    taglish: "Lahat",
+    cebuano: "Tanan",
+    hil: "Tanan",
+    ilocano: "Amin",
+    en: "All",
+  },
+  filterSenate: {
+    taglish: "Senado",
+    cebuano: "Senado",
+    hil: "Senado",
+    ilocano: "Senado",
+    en: "Senate",
+  },
+  filterDswd: {
+    taglish: "DSWD (Gamot)",
+    cebuano: "DSWD (Tambal)",
+    hil: "DSWD (Bulong)",
+    ilocano: "DSWD (Agas)",
+    en: "DSWD (Medicine)",
+  },
+  matchedFacility: {
+    taglish: "Matched Facility",
+    cebuano: "Nakit-an nga Pasilidad",
+    hil: "Nakita nga Pasilidad",
+    ilocano: "Nasarakan a Pasilidad",
+    en: "Matched Facility",
+  },
+  protocol: {
+    taglish: "Protocol Playbook",
+    cebuano: "Mga Lakang",
+    hil: "Mga Tikang",
+    ilocano: "Dagiti Tukad",
+    en: "Protocol Playbook",
+  },
+  noDeskTitle: {
+    taglish: "Walang Malasakit Center desk sa pribado:",
+    cebuano: "Walay Malasakit Center desk sa pribadong ospital:",
+    hil: "Wala sing Malasakit Center desk sa pribado nga ospital:",
+    ilocano: "Awan ti Malasakit Center desk iti pribado nga ospital:",
+    en: "No Malasakit Center desk in private hospitals:",
+  },
+  noDeskDesc: {
+    taglish: "Ayon sa RA 11463, eksklusibo lamang ang mga Malasakit Center desks sa mga pampublikong ospital ng DOH at LGU.",
+    cebuano: "Sumala sa RA 11463, naa ra sa pampublikong ospital sa DOH ug LGU ang mga Malasakit Center desk.",
+    hil: "Suno sa RA 11463, sa mga pampubliko nga ospital sang DOH kag LGU lamang may Malasakit Center desk.",
+    ilocano: "Sigun iti RA 11463, adda laeng dagiti Malasakit Center desk iti publiko nga ospital ti DOH ken LGU.",
+    en: "Under RA 11463, Malasakit Center desks are located only in public DOH and LGU hospitals.",
+  },
+  noNbbTitle: {
+    taglish: "Walang No-Balance-Billing (NBB):",
+    cebuano: "Dili obligado ang No Balance Billing (NBB):",
+    hil: "Indi obligado ang No Balance Billing (NBB):",
+    ilocano: "Saan nga obligado ti No Balance Billing (NBB):",
+    en: "No Balance Billing (NBB) is not mandatory:",
+  },
+  noNbbDesc: {
+    taglish: "Hindi mandatory ang zero balance sa private rooms (semi-private, private, suite) o private accommodations.",
+    cebuano: "Dili kinahanglan nga zero ang balanse sa pribadong lawak sama sa semi-private, private, o suite.",
+    hil: "Indi kinahanglan nga zero ang balanse sa pribado nga kuwarto pareho sang semi-private, private, ukon suite.",
+    ilocano: "Saan a masapul nga awan ti bayadan iti pribado a kuarto, kas iti semi-private, private, wenno suite.",
+    en: "Private rooms (semi-private, private, suites) or private accommodations do not require a zero balance.",
+  },
+  professionalFeesTitle: {
+    taglish: "Hiwalay ang singil ng doktor (PF):",
+    cebuano: "Bulag ang bayad sa doktor (PF):",
+    hil: "Separado ang bayad sa doktor (PF):",
+    ilocano: "Naisina ti bayad iti doktor (PF):",
+    en: "Doctors charge professional fees (PF) separately:",
+  },
+  professionalFeesDesc: {
+    taglish: "Ang Professional Fees ng mga private attending physician ay hiwalay sa hospital bill at madalas hindi sakop ng government GLs maliban kung may espesyal na waiver.",
+    cebuano: "Lahi sa bayranan sa ospital ang bayad sa doktor. Kasagaran wala kini masakop sa GL sa gobyerno gawas kon may espesyal nga waiver.",
+    hil: "Lain sa balayran sa ospital ang bayad sa doktor. Masami indi ini sakop sang GL sang gobyerno luwas kon may espesyal nga waiver.",
+    ilocano: "Naisina iti bayadan ti ospital ti bayad iti mangag-agas a doktor. Masansan a saan a sakupen ti GL ti gobierno malaksid no adda espesial a waiver.",
+    en: "Attending physicians’ fees are separate from the hospital bill. Government GLs often exclude them unless a special waiver applies.",
+  },
+  caseRatesTitle: {
+    taglish: "PhilHealth Case Rates:",
+    cebuano: "Mga Case Rate sa PhilHealth:",
+    hil: "Mga Case Rate sang PhilHealth:",
+    ilocano: "Dagiti Case Rate ti PhilHealth:",
+    en: "PhilHealth Case Rates:",
+  },
+  caseRatesDesc: {
+    taglish: "Awtomatikong statutory deduction sa bill bago kwentahin ang anumang diskwento o bayarin.",
+    cebuano: "Ibawas kini sumala sa balaod sa dili pa kwentahon ang ubang diskwento o bayranan.",
+    hil: "Bawason ini suno sa layi antes kuwentahon ang iban nga diskwento ukon balayran.",
+    ilocano: "Maikkat daytoy sigun iti linteg sakbay ti panangkuenta iti dadduma a diskuento wenno bayadan.",
+    en: "The statutory deduction applies before calculating any discounts or charges.",
+  },
+  seniorDiscountTitle: {
+    taglish: "Senior/PWD 20% + 12% VAT Exemption:",
+    cebuano: "20% nga Diskwento sa Senior/PWD ug 12% nga Eksemsiyon sa VAT:",
+    hil: "20% nga Diskwento sang Senior/PWD kag 12% nga Eksemsiyon sa VAT:",
+    ilocano: "20% a Diskuento ti Senior/PWD ken 12% nga Eksemsion iti VAT:",
+    en: "Senior/PWD 20% + 12% VAT Exemption:",
+  },
+  seniorDiscountDesc: {
+    taglish: "MANDATORY BY LAW (RA 9994 / RA 10754) sa room, laboratory, diagnostic tests, gamot, at doktor Professional Fees (PF).",
+    cebuano: "Gitakda sa balaod (RA 9994 / RA 10754) para sa lawak, laboratoryo, eksaminasyon, tambal, ug bayad sa doktor (PF).",
+    hil: "Ginapatuman sang layi (RA 9994 / RA 10754) sa kuwarto, laboratoryo, eksaminasyon, bulong, kag bayad sa doktor (PF).",
+    ilocano: "Kasapulan sigun iti linteg (RA 9994 / RA 10754) para iti kuarto, laboratorio, eksamen, agas, ken bayad iti doktor (PF).",
+    en: "Required by law (RA 9994 / RA 10754) for rooms, laboratory and diagnostic tests, medicines, and doctors’ professional fees (PF).",
+  },
+  pcsoGlTitle: {
+    taglish: "PCSO Guarantee Letter:",
+    cebuano: "PCSO Guarantee Letter:",
+    hil: "PCSO Guarantee Letter:",
+    ilocano: "PCSO Guarantee Letter:",
+    en: "PCSO Guarantee Letter:",
+  },
+  pcsoGlDesc: {
+    taglish: "Tanggap sa mga pribadong ospital na may aktibong MOA para sa chemo, dialysis, at operasyon.",
+    cebuano: "Dawaton para sa chemo, dialysis, ug operasyon sa mga pribadong ospital nga may aktibong MOA.",
+    hil: "Ginabaton para sa chemo, dialysis, kag operasyon sa mga pribado nga ospital nga may aktibo nga MOA.",
+    ilocano: "Maawat para iti chemo, dialysis, ken operasion kadagiti pribado nga ospital nga addaan aktibo a MOA.",
+    en: "Private hospitals with an active MOA accept it for chemotherapy, dialysis, and surgery.",
+  },
+  paceGlTitle: {
+    taglish: "PACe Malacañang & Senate GL:",
+    cebuano: "GL sa PACe Malacañang ug Senado:",
+    hil: "GL sang PACe Malacañang kag Senado:",
+    ilocano: "GL ti PACe Malacañang ken Senado:",
+    en: "PACe Malacañang & Senate GL:",
+  },
+  paceGlDesc: {
+    taglish: "Maaring mag-isyu ng Guarantee Letter para sa malalaking deficit (₱50k+) kung accredited ang pribadong pasilidad.",
+    cebuano: "Mahimong mag-isyu og Guarantee Letter para sa dakong kulang (₱50k+) kon akreditado ang pribadong pasilidad.",
+    hil: "Mahimo mag-isyu sang Guarantee Letter para sa daku nga kulang (₱50k+) kon akreditado ang pribado nga pasilidad.",
+    ilocano: "Mabalin a mangipaay iti Guarantee Letter para iti dakkel a kurang (₱50k+) no akreditado ti pribado a pasilidad.",
+    en: "They may issue a Guarantee Letter for large balances (₱50k+) if the private facility is accredited.",
+  },
+  dswdCashTitle: {
+    taglish: "DSWD AICS Direct Cash:",
+    cebuano: "Tabang nga Kuwarta sa DSWD AICS:",
+    hil: "Bulig nga Kuwarta sang DSWD AICS:",
+    ilocano: "Tulong a Kuarta ti DSWD AICS:",
+    en: "DSWD AICS Direct Cash:",
+  },
+  dswdCashDesc: {
+    taglish: "Outright cash para sa mga mamahaling gamot na kailangang bilhin sa labas na generic pharmacies.",
+    cebuano: "Direktang tabang para sa mahal nga tambal nga paliton sa generic nga botika sa gawas.",
+    hil: "Direkta nga bulig para sa mahal nga bulong nga kinahanglan baklon sa generic nga botika sa guwa.",
+    ilocano: "Direkta a tulong para iti nangina nga agas a masapul a gatangen iti generic a botika iti ruar.",
+    en: "Direct assistance for costly medicines that need to be bought at an outside generic pharmacy.",
+  },
+  detentionTitle: {
+    taglish: "Proteksyon sa ilalim ng RA 9439 (Anti-Hospital Detention Act)",
+    cebuano: "Proteksiyon Sumala sa RA 9439 (Anti-Hospital Detention Act)",
+    hil: "Proteksyon Suno sa RA 9439 (Anti-Hospital Detention Act)",
+    ilocano: "Proteksion Sigun iti RA 9439 (Anti-Hospital Detention Act)",
+    en: "Protection under RA 9439 (Anti-Hospital Detention Act)",
+  },
+  philippineTime: {
+    taglish: "Philippine Standard Time (GMT+8)",
+    cebuano: "Oras sa Pilipinas (GMT+8)",
+    hil: "Oras sa Pilipinas (GMT+8)",
+    ilocano: "Oras ti Pilipinas (GMT+8)",
+    en: "Philippine Standard Time (GMT+8)",
+  },
+  activeQueue: {
+    taglish: "Queue Active",
+    cebuano: "Abli ang Pila",
+    hil: "Abli ang Pila",
+    ilocano: "Lukat ti Pilia",
+    en: "Queue Active",
+  },
+  closedQueue: {
+    taglish: "Standby",
+    cebuano: "Hulat sa Pag-abli",
+    hil: "Hulat sa Pagbukas",
+    ilocano: "Aguray iti Pannakalukat",
+    en: "Standby",
+  },
+  loading: {
+    taglish: "Loading...",
+    cebuano: "Nag-load...",
+    hil: "Nagakarga...",
+    ilocano: "Agkarkarga...",
+    en: "Loading...",
+  },
+  singlePdf: {
+    taglish: "2.0MB Single-PDF Checklist",
+    cebuano: "Lista para sa Usa ka PDF nga Dili Molapas og 2.0MB",
+    hil: "Listahan para sa Isa ka PDF nga Indi Magsobra sa 2.0MB",
+    ilocano: "Listaan para iti Maysa a PDF a Di Lumabes iti 2.0MB",
+    en: "2.0MB Single-PDF Checklist",
+  },
+  abstract: {
+    taglish: "Original Medical Abstract (Signed with PRC License No.)",
+    cebuano: "Orihinal nga Medical Abstract (may Pirma ug PRC License No.)",
+    hil: "Orihinal nga Medical Abstract (may Pirma kag PRC License No.)",
+    ilocano: "Orihinal a Medical Abstract (Nakapirma ken Addaan PRC License No.)",
+    en: "Original Medical Abstract (Signed with PRC License No.)",
+  },
+  soa: {
+    taglish: "Statement of Account (Net of PhilHealth & Discounts)",
+    cebuano: "Statement of Account (Human sa Bawas sa PhilHealth ug Diskwento)",
+    hil: "Statement of Account (Pagkatapos sang Bawas sang PhilHealth kag Diskwento)",
+    ilocano: "Statement of Account (Kalpasan ti Maikkat iti PhilHealth ken Diskuento)",
+    en: "Statement of Account (Net of PhilHealth & Discounts)",
+  },
+  governmentId: {
+    taglish: "Valid Government ID ng Pasyente at Kinatawan",
+    cebuano: "Balidong ID sa Gobyerno sa Pasyente ug Representante",
+    hil: "Balido nga ID sang Gobyerno sang Pasyente kag Representante",
+    ilocano: "Balido nga ID ti Gobierno ti Pasiente ken Mangibagi",
+    en: "Valid Government IDs for the Patient and Representative",
+  },
+  authorization: {
+    taglish: "Signed Authorization Letter & Katunayan ng Relasyon",
+    cebuano: "Pinirmahang Authorization Letter ug Pamatuod sa Relasyon",
+    hil: "Ginpirmahan nga Authorization Letter kag Pamatuod sang Relasyon",
+    ilocano: "Napirmaan nga Authorization Letter ken Pammaneknek ti Pannakaikayamet",
+    en: "Signed Authorization Letter & Proof of Relationship",
+  },
+  cooldownLabel: {
+    taglish: "90-Day Cooldown Policy",
+    cebuano: "90 ka Adlaw nga Paghulat",
+    hil: "90 ka Adlaw nga Paghulat",
+    ilocano: "90 nga Aldaw a Panaguray",
+    en: "90-Day Cooldown Policy",
+  },
+  paceGuide: {
+    taglish: "Malacañang Transmittal Guide",
+    cebuano: "Giya sa Pagsumite sa Malacañang",
+    hil: "Giya sa Pagpasa sa Malacañang",
+    ilocano: "Giya iti Panangipasa iti Malacañang",
+    en: "Malacañang Transmittal Guide",
+  },
+  paceBill: {
+    taglish: "Bills ₱50,000+ / ICU / Implants",
+    cebuano: "Bayranan ₱50,000+ / ICU / Implants",
+    hil: "Balayran ₱50,000+ / ICU / Implants",
+    ilocano: "Bayadan ₱50,000+ / ICU / Implants",
+    en: "Bills ₱50,000+ / ICU / Implants",
+  },
+  targetExpense: {
+    taglish: "Target Expense:",
+    cebuano: "Gasto nga Gipangayuan og Tabang:",
+    hil: "Gasto nga Ginapangayuan sang Bulig:",
+    ilocano: "Gastos a Pagkiddawan iti Tulong:",
+    en: "Target Expense:",
+  },
+} satisfies Record<string, Record<Language, string>>;
 
 interface TriageStep3RoadmapProps {
   setBannerError: React.Dispatch<React.SetStateAction<string | null>>;
@@ -70,18 +973,14 @@ export function SpecialtyBenefitGuidanceCards({
   if (!cancerCase && !dialysisCase && !highCostTest) return null;
 
   return (
-    <div className="grid min-w-0 gap-3 md:grid-cols-2" aria-label="Condition-specific assistance guidance">
+    <div className="grid min-w-0 gap-3 md:grid-cols-2" aria-label={copy.conditionGuidance[language]}>
       {cancerCase && (
         <section className="min-w-0 rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-2">
           <h3 className="text-sm font-bold text-blue-950">PhilHealth Z-Benefit</h3>
           <p className="text-xs leading-relaxed text-blue-950">
-            {language === 'taglish'
-              ? matchedZBenefit
-                ? `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. Ipa-confirm sa contracted hospital ang eligibility at pre-authorization. Hindi cash grant ang package.`
-                : 'May Z Benefit packages para sa ilang cancer. Ipa-check sa treating team ang diagnosis, stage, contracted provider, at pre-authorization.'
-              : matchedZBenefit
-                ? `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. Ask a contracted hospital to confirm eligibility and pre-authorization. This is not a cash grant.`
-                : 'PhilHealth has Z Benefit packages for selected cancers. Ask the treating team to check the diagnosis, stage, contracted provider, and pre-authorization.'}
+            {matchedZBenefit
+              ? `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. ${copy.cancerMatched[language]}`
+              : copy.cancerUnmatched[language]}
           </p>
         </section>
       )}
@@ -90,13 +989,11 @@ export function SpecialtyBenefitGuidanceCards({
         <section className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/80 p-4 space-y-2">
           <h3 className="text-sm font-bold text-emerald-950">DOH Cancer Assistance Fund (CAF)</h3>
           <p className="text-xs leading-relaxed text-emerald-950">
-            {language === 'taglish'
-              ? `${CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel} para sa eligible na serbisyo. Ina-assess ito ng access site at nakadepende sa rules at pondong available.`
-              : `${CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel} for eligible services. An access site assesses each request under program rules and available funds.`}
+            {`${CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel} ${copy.caf[language]}`}
           </p>
           {accessSites.length > 0 && (
             <p className="text-xs leading-relaxed text-emerald-950">
-              {language === 'taglish' ? 'Mga site sa inyong rehiyon:' : 'Sites listed for your region:'}{' '}
+              {copy.regionalSites[language]}{' '}
               {accessSites.map((site) => site.hospitalName).join(', ')}
             </p>
           )}
@@ -106,14 +1003,12 @@ export function SpecialtyBenefitGuidanceCards({
             rel="noreferrer"
             className="min-h-[44px] w-fit inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-bold text-emerald-950 underline underline-offset-2 focus-ring"
           >
-            {language === 'taglish' ? 'Buksan ang DOH site locator' : 'Open the DOH site locator'}
+            {copy.dohLocator[language]}
             <ExternalLink className="h-4 w-4" aria-hidden="true" />
           </a>
           {accessSites.length === 0 && (
             <p className="text-xs leading-relaxed text-emerald-950">
-              {language === 'taglish'
-                ? 'Walang site sa napiling rehiyon sa snapshot na ito. I-confirm sa DOH locator ang pinakamalapit na kasalukuyang access site.'
-                : 'No site is listed for this region in this snapshot. Use the DOH locator to confirm the nearest current access site.'}
+              {copy.noCafSites[language]}
             </p>
           )}
         </section>
@@ -121,21 +1016,15 @@ export function SpecialtyBenefitGuidanceCards({
 
       {dialysisCase && (
         <section className="min-w-0 rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2">
-          <h3 className="text-sm font-bold text-amber-950">{language === 'taglish' ? 'PhilHealth Dialysis Benefits' : 'PhilHealth Dialysis Benefits'}</h3>
+          <h3 className="text-sm font-bold text-amber-950">{copy.dialysisBenefits[language]}</h3>
           <p className="text-xs leading-relaxed text-amber-950">
             {/peritoneal dialysis|\bcapd\b|\bapd\b|\bpd first\b/i.test(diagnosis)
-              ? language === 'taglish'
-                ? `Nag-iiba ang peritoneal dialysis package ayon sa edad at daily bag regimen. ${matchedZBenefit?.amountLabel || 'Ipa-confirm sa accredited provider ang rate.'} Ipa-itemize ang anumang hindi sakop.`
-                : `Peritoneal dialysis package rates vary by age and daily bag regimen. ${matchedZBenefit?.amountLabel || 'Ask an accredited provider to confirm the rate.'} Request an itemized list of any uncovered items.`
-              : language === 'taglish'
-                ? '₱6,350 bawat hemodialysis session, hanggang 156 sessions kada taon sa ilalim ng Circular 2024-0023. Ipa-confirm sa dialysis unit ang aprubadong limit at ang mga supply na kasama.'
-                : '₱6,350 per hemodialysis session, up to 156 sessions a year under Circular 2024-0023. Ask the dialysis unit to confirm the approved limit and which supplies are included.'}
+              ? `${copy.pdVariable[language]} ${matchedZBenefit?.amountLabel || copy.pdRate[language]} ${copy.pdItems[language]}`
+              : copy.hemodialysis[language]}
           </p>
           {!/peritoneal dialysis|\bcapd\b|\bapd\b|\bpd first\b/i.test(diagnosis) && (
             <p className="text-xs leading-relaxed text-amber-950">
-              {language === 'taglish'
-                ? 'Ipa-check kung may dokumentadong kakulangan sa EPO, dialyzer, iron sucrose, o iba pang reseta. Itanong sa Malasakit, PCSO, o DSWD kung may tulong para rito.'
-                : 'Ask whether prescribed EPO, dialyzer, iron sucrose, or other items leave a documented gap. Ask Malasakit, PCSO, or DSWD about help for the uncovered amount.'}
+              {copy.dialysisSupplies[language]}
             </p>
           )}
         </section>
@@ -143,11 +1032,9 @@ export function SpecialtyBenefitGuidanceCards({
 
       {highCostTest && (
         <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-          <h3 className="text-sm font-bold text-slate-900">{language === 'taglish' ? 'Outpatient test quotation' : 'Outpatient test quotations'}</h3>
+          <h3 className="text-sm font-bold text-slate-900">{copy.testQuotations[language]}</h3>
           <p className="text-xs leading-relaxed text-slate-700">
-            {language === 'taglish'
-              ? 'Para sa mamahaling outpatient CT, MRI, PET scan, o laboratory, itanong muna kung kailangan ng assistance office ang tatlong kasalukuyang written quotation. Nag-iiba ang checklist kada ahensya.'
-              : 'For high-cost outpatient CT, MRI, PET, or laboratory tests, ask the assistance office whether it requires three current written quotations. Checklists vary by agency.'}
+            {copy.testQuoteHint[language]}
           </p>
         </section>
       )}
@@ -298,7 +1185,18 @@ export function TriageStep3Roadmap({
     medicalCase.hospitalName || 'the hospital'
   } for ${medicalCase.diagnosis || 'medical condition'}. Our remaining balance after PhilHealth case rate deductions stands at ₱${medicalCase.netRemainingBalance.toLocaleString()}. Given our limited household financial resources, any assistance granted will go a long way in ensuring continued medical care. Thank you very much for your public service.`;
 
-  const justification = language === 'taglish' ? formalJustificationTl : formalJustificationEn;
+  const knownRelationship = RELATIONSHIP_OPTIONS.find((option) => option === representative.relationshipToPatient);
+  const regionalRelationship = (lang: 'cebuano' | 'hil' | 'ilocano', self: string, relative: string) => {
+    if (representative.isPatientHimself) return self;
+    if (knownRelationship === 'Iba pa / Other' || !representative.relationshipToPatient) return relative;
+    return knownRelationship ? getRelationshipLabel(knownRelationship, lang).toLowerCase() : representative.relationshipToPatient;
+  };
+  const remainingBalance = medicalCase.netRemainingBalance.toLocaleString();
+  const formalJustificationCeb = `Ako si ${representativeName}. Matinahurong nangayo ko og medikal nga tabang pinaagi sa Guarantee Letter (GL) gikan sa Senado sa Pilipinas para sa akong ${regionalRelationship('cebuano', 'kaugalingon', 'paryente')} nga si ${patientFullName}. Gitambalan siya karon sa ${medicalCase.hospitalName || 'ospital'} tungod sa ${medicalCase.diagnosis || 'sakit'}. Ang nahibiling bayranan human sa bawas sa PhilHealth kay mga ₱${remainingBalance}. Tungod sa kakulang sa kuwarta sa among pamilya, dakong tabang ang bisan unsang suporta nga ikahatag sa inyong opisina. Daghang salamat sa inyong pag-atiman.`;
+  const formalJustificationHil = `Ako si ${representativeName}. Matinahuron ako nga nagapangayo sang bulig medikal paagi sa Guarantee Letter (GL) halin sa Senado sang Pilipinas para sa akon ${regionalRelationship('hil', 'kaugalingon', 'paryente')} nga si ${patientFullName}. Ginabulong siya subong sa ${medicalCase.hospitalName || 'ospital'} tungod sa ${medicalCase.diagnosis || 'balatian'}. Ang nabilin nga balayran pagkatapos sang bawas sang PhilHealth mga ₱${remainingBalance}. Tungod sa kakulang sang kuwarta sang amon pamilya, daku nga bulig ang bisan ano nga suporta nga mahatag sang inyo opisina. Madamo gid nga salamat sa inyo pag-atipan.`;
+  const formalJustificationIlo = `Siak ni ${representativeName}. Sipapakumbaba nga agkiddawak iti tulong medikal babaen iti Guarantee Letter (GL) manipud iti Senado ti Pilipinas para iti ${regionalRelationship('ilocano', 'bagik', 'kabagiak')} a ni ${patientFullName}. Agpapaagas ita iti ${medicalCase.hospitalName || 'ospital'} gapu iti ${medicalCase.diagnosis || 'sakit'}. Ti nabati a bayadan kalpasan ti maikkat ti PhilHealth ket agarup ₱${remainingBalance}. Gapu iti kurang a kuarta ti pamiliami, dakkel a tulong ti aniaman a suporta a mabalin nga ited ti opisinayo. Agyamankami unay iti panangaywanyo.`;
+
+  const justification = { taglish: formalJustificationTl, cebuano: formalJustificationCeb, hil: formalJustificationHil, ilocano: formalJustificationIlo, en: formalJustificationEn }[language];
 
   const copyJustification = () => {
     navigator.clipboard.writeText(justification);
@@ -336,30 +1234,30 @@ export function TriageStep3Roadmap({
   const bridgeCards = (
     <div className="grid min-w-0 gap-4 lg:grid-cols-2">
       {shouldShowBurialGuide(medicalCase) && <CrossPillarBridgeCard pillar="worker"
-        title={language === 'taglish' ? 'Tulong sa Libing (SSS / GSIS / ECC Funeral Aid)' : 'Funeral assistance (SSS / GSIS / ECC)'}
-        description={language === 'taglish' ? 'Suriin ang posibleng funeral claim ng miyembro o pensioner. Ang ECC benefit ay para lamang sa compensable na work-related death; ahensya ang magpapatunay ng claim.' : 'Review possible funeral claims for a member or pensioner. ECC funeral assistance requires a compensable work-related death; agencies confirm each claim.'}
-        benefit={language === 'taglish' ? 'SSS: ₱20k-₱60k kung may 36+ hulog; hiwalay na EC: ₱30k kung compensable' : 'SSS: ₱20k-₱60k with 36+ contributions; separate EC: ₱30k if compensable'}
+        title={copy.funeralTitle[language]}
+        description={copy.funeralSummary[language]}
+        benefit={copy.funeralBenefit[language]}
         href="/manggagawa?scenario=funeral&bridge=1" context={sharedFamilyContext} language={language} />}
       {isMedicalSicknessCase && <CrossPillarBridgeCard pillar="worker"
-        title={language === 'taglish' ? 'SSS Sickness Benefit at ECC Medical Reimbursement' : 'SSS sickness benefit and EC medical reimbursement'}
-        description={language === 'taglish' ? 'Kung hindi makapagtrabaho dahil sa pagkakasakit o injury, maaaring magtanong tungkol sa SSS sickness claim. Ang EC reimbursement ay para sa kwalipikadong work-related na kaso at aprubadong gastos.' : 'If illness or injury prevents work, ask about an SSS sickness claim. EC medical reimbursement applies to qualifying work-related cases and approved expenses.'}
-        benefit={language === 'taglish' ? 'Hanggang 120 araw sa isang taon sa SSS; may qualifying rules' : 'Up to 120 days per calendar year under SSS rules'}
+        title={copy.sicknessTitle[language]}
+        description={copy.sicknessSummary[language]}
+        benefit={copy.sicknessBenefit[language]}
         href="/manggagawa?scenario=sickness&bridge=1" context={sharedFamilyContext} language={language} />}
       {patient.isOFWOrDependent && <CrossPillarBridgeCard pillar="worker"
-        title={language === 'taglish' ? 'OWWA Welfare Assistance Program (WAP)' : 'OWWA Welfare Assistance Program (WAP)'}
-        description={language === 'taglish' ? 'Magtanong sa OWWA Regional Welfare Office tungkol sa kasalukuyang tulong para sa kwalipikadong OFW member o dependent.' : 'Ask the OWWA Regional Welfare Office about current support for a qualified OFW member or dependent.'}
-        benefit={language === 'taglish' ? 'Assessment, membership, at kasalukuyang patakaran ng OWWA ang susundin' : 'OWWA assessment, membership, and current rules apply'}
+        title={'OWWA Welfare Assistance Program (WAP)'}
+        description={copy.owwaSummary[language]}
+        benefit={copy.owwaBenefit[language]}
         href="/manggagawa?scenario=sickness&bridge=1" context={sharedFamilyContext} language={language} />}
       {showEducationBridge && <CrossPillarBridgeCard pillar="education"
         title={medicalCase.category === 'burial_funeral'
-          ? (language === 'taglish' ? 'Tulong sa Pag-aaral para sa mga Anak ng Pamilyang Nagluluksa' : 'Education support for children in a bereaved family')
-          : (language === 'taglish' ? 'Scholarship at Tuition Support para sa Pamilya' : 'Scholarships and tuition support for your family')}
+          ? copy.bereavedEducation[language]
+          : copy.scholarshipTitle[language]}
         description={medicalCase.category === 'burial_funeral'
-          ? (language === 'taglish' ? 'Kung aktibong OWWA member ang pumanaw, itanong ang ELAP para sa kwalipikadong dependent. Maaari ring magtanong sa DSWD tungkol sa educational assistance.' : 'If the deceased was an active OWWA member, ask about ELAP for qualified dependents. DSWD educational assistance may also be worth asking about.')
-          : (language === 'taglish' ? 'Suriin ang CHED TES, TDP, at Free Higher Education. May eligibility, school, funding, at slot requirements.' : 'Review CHED TES, TDP, and Free Higher Education. Eligibility, school, funding, and slot rules apply.')}
+          ? copy.bereavedSummary[language]
+          : copy.scholarshipSummary[language]}
         benefit={medicalCase.category === 'burial_funeral'
-          ? (language === 'taglish' ? 'OWWA ELAP: hanggang ₱10k bawat school year para sa qualified college dependent' : 'OWWA ELAP: up to ₱10k per school year for a qualified college dependent')
-          : (language === 'taglish' ? 'Posibleng tuition support o scholarship; ahensya at paaralan ang magkukumpirma' : 'Possible tuition support or scholarship; agencies and schools confirm eligibility')}
+          ? copy.bereavedBenefit[language]
+          : copy.scholarshipBenefit[language]}
         href="/edukasyon?bridge=1" context={sharedFamilyContext} language={language} />}
     </div>
   );
@@ -373,7 +1271,7 @@ export function TriageStep3Roadmap({
       className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring press-feedback w-full sm:w-auto"
     >
       <ArrowLeft className="w-4 h-4" />
-      <span>{language === 'taglish' ? 'Baguhin ang Datos' : 'Edit Details'}</span>
+      <span>{copy.edit[language]}</span>
     </button>
   );
 
@@ -402,7 +1300,7 @@ export function TriageStep3Roadmap({
               <div>
                 <div className="flex flex-wrap items-center gap-2 mb-2">
                   <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-950 border border-emerald-200 inline-block">
-                    OPTIMIZED SEQUENCE READY
+                    {copy.sequenceReady[language]}
                   </span>
                   <button
                     type="button"
@@ -410,7 +1308,7 @@ export function TriageStep3Roadmap({
                     className="min-h-[44px] px-3 py-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-950 font-bold text-xs border border-blue-200 shadow-2xs inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-ring"
                   >
                     <Layers className="w-3.5 h-3.5 text-blue-900" aria-hidden="true" />
-                    <span>{language === 'taglish' ? 'Tingnan ang Visual Infographic' : 'View Visual Infographic'}</span>
+                    <span>{copy.infographic[language]}</span>
                   </button>
                   <button
                     type="button"
@@ -418,29 +1316,23 @@ export function TriageStep3Roadmap({
                     className="min-h-[44px] px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-950 font-bold text-xs border border-emerald-200 shadow-2xs inline-flex items-center gap-1.5 transition-colors cursor-pointer focus-ring"
                   >
                     <Building2 className="w-4 h-4 text-emerald-800" aria-hidden="true" />
-                    <span>{language === 'taglish' ? 'Buksan ang LGU & Congressional Assistant' : 'Open LGU & Congressional Assistant'}</span>
+                    <span>{copy.lguAssistant[language]}</span>
                   </button>
                 </div>
                 <h2 className="text-2xl font-bold tracking-tight text-slate-900">
                   {medicalCase.hospitalType === 'private'
                     ? medicalCase.privateStrategy === 'transfer_referral'
-                      ? 'Emergency-to-Public Transfer Protocol (Zero-Bankruptcy Route)'
-                      : (language === 'taglish'
-                          ? 'Private Hospital Credit & Collection Roadmap (35%–70% Bawas)'
-                          : 'Private Hospital Credit & Collection Roadmap (35%–70% Reduction)')
-                    : (language === 'taglish'
-                        ? 'Ang Inyong Public Hospital Zero-Billing Roadmap'
-                        : 'Your Public Hospital Zero-Billing Roadmap')}
+                      ? copy.transferHeading[language]
+                      : copy.privateRoadmap[language]
+                    : copy.publicRoadmap[language]}
                 </h2>
                 <p className="text-sm text-slate-600 max-w-2xl mt-1 leading-relaxed">
-                  {language === 'taglish'
-                    ? triageResult.recommendedOrderSummaryTl
-                    : triageResult.recommendedOrderSummaryEn}
+                  {engineCopy[language] === 'tl' ? triageResult.recommendedOrderSummaryTl : triageResult.recommendedOrderSummaryEn}
                 </p>
               </div>
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 shrink-0">
                 <div className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Estimated Bill Reduction
+                  {copy.estimate[language]}
                 </div>
                 <div className="tabular-nums text-lg font-bold text-emerald-800 mt-0.5">
                   {triageResult.estimatedCoverageRange}
@@ -452,9 +1344,7 @@ export function TriageStep3Roadmap({
             <div className="pt-5 border-t border-[#E2DFD6] space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                  {language === 'taglish'
-                    ? 'Tamang Pagkasunod-sunod ng Paglapit (5-Pillar Aid Stacking):'
-                    : 'Official Assistance Stacking Sequence (5 Pillars):'}
+                  {copy.sequenceHeading[language]}
                 </span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -466,9 +1356,7 @@ export function TriageStep3Roadmap({
                     <span className="text-xs font-bold text-slate-900">PhilHealth</span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                    {language === 'taglish'
-                      ? 'Unang bawas sa billing desk bago ang lahat.'
-                      : 'Mandatory first deduction at billing desk.'}
+                    {copy.philhealthSequence[language]}
                   </p>
                 </div>
 
@@ -477,12 +1365,10 @@ export function TriageStep3Roadmap({
                     <span className="w-6 h-6 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                       2
                     </span>
-                    <span className="text-xs font-bold text-slate-900">Senior/PWD 20%</span>
+                    <span className="text-xs font-bold text-slate-900">{copy.seniorPwd[language]}</span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                    {language === 'taglish'
-                      ? 'Diskwento sa doctor fee at gamot (RA 9994/10754).'
-                      : '20% off + VAT free on medicines & MD fees.'}
+                    {copy.discountSequence[language]}
                   </p>
                 </div>
 
@@ -494,9 +1380,7 @@ export function TriageStep3Roadmap({
                     <span className="text-xs font-bold text-slate-900">Malasakit Center</span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                    {language === 'taglish'
-                      ? 'In-hospital desk (DOH MAIP) para sa ward at gamot.'
-                      : 'In-hospital DOH MAIP desk for ward & meds.'}
+                    {copy.malasakitSequence[language]}
                   </p>
                 </div>
 
@@ -508,9 +1392,7 @@ export function TriageStep3Roadmap({
                     <span className="text-xs font-bold text-slate-900">PCSO / PACe</span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                    {language === 'taglish'
-                      ? 'GL para sa malaking bill (₱50k+), chemo, o implants.'
-                      : 'GL for catastrophic bill (₱50k+), chemo, or implants.'}
+                    {copy.glSequence[language]}
                   </p>
                 </div>
 
@@ -519,12 +1401,10 @@ export function TriageStep3Roadmap({
                     <span className="w-6 h-6 rounded-full bg-blue-900 text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
                       5
                     </span>
-                    <span className="text-xs font-bold text-slate-900">DSWD AICS (Cash)</span>
+                    <span className="text-xs font-bold text-slate-900">{copy.cashLabel[language]}</span>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed font-normal">
-                    {language === 'taglish'
-                      ? 'Cash aid sa gamot sa labas, pamasahe, o libing.'
-                      : 'Outright cash for outside pharmacy & travel.'}
+                    {copy.cashSequence[language]}
                   </p>
                 </div>
               </div>
@@ -544,14 +1424,10 @@ export function TriageStep3Roadmap({
                 <ShieldCheck className="w-5 h-5 text-blue-900 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <span className="font-bold uppercase tracking-wider text-blue-900 block text-xs">
-                    {language === 'taglish'
-                      ? triageResult.admissionStatusGuidance.titleTl
-                      : triageResult.admissionStatusGuidance.titleEn}
+                    {engineCopy[language] === 'tl' ? triageResult.admissionStatusGuidance.titleTl : triageResult.admissionStatusGuidance.titleEn}
                   </span>
                   <p className="leading-relaxed font-medium">
-                    {language === 'taglish'
-                      ? triageResult.admissionStatusGuidance.adviceTl
-                      : triageResult.admissionStatusGuidance.adviceEn}
+                    {engineCopy[language] === 'tl' ? triageResult.admissionStatusGuidance.adviceTl : triageResult.admissionStatusGuidance.adviceEn}
                   </p>
                 </div>
               </div>
@@ -579,7 +1455,7 @@ export function TriageStep3Roadmap({
                       type="button"
                       onClick={() => setRoadmapSearchQuery('')}
                       className="absolute right-0.5 top-1/2 -translate-y-1/2 min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-slate-600 hover:text-slate-900 rounded-lg focus-ring cursor-pointer"
-                      aria-label="Clear search"
+                      aria-label={copy.clearSearch[language]}
                     >
                       ✕
                     </button>
@@ -590,15 +1466,15 @@ export function TriageStep3Roadmap({
               {/* 1-Tap Quick Filter Chips for Non-Tech & Senior Users */}
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
                 <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
-                  {language === 'taglish' ? 'Mabilisang Salain:' : 'Quick Filters:'}
+                  {copy.filters[language]}
                 </span>
                 {[
-                  { label: 'Lahat', query: '' },
+                  { label: copy.filterAll[language], query: '' },
                   { label: 'PhilHealth', query: 'PhilHealth' },
                   { label: 'Malasakit', query: 'Malasakit' },
                   { label: 'PCSO', query: 'PCSO' },
-                  { label: 'Senado', query: 'Senado' },
-                  { label: 'DSWD (Gamot)', query: 'DSWD' },
+                  { label: copy.filterSenate[language], query: 'Senado' },
+                  { label: copy.filterDswd[language], query: 'DSWD' },
                   { label: 'PACe', query: 'PACe' },
                 ].map((chip) => {
                   const isActive =
@@ -625,9 +1501,7 @@ export function TriageStep3Roadmap({
             {/* Critical Warnings if any */}
             {triageResult.criticalWarningsEn.length > 0 && (
               <div className="border-t border-slate-200 pt-3 space-y-2">
-                {(language === 'taglish'
-                  ? triageResult.criticalWarningsTl
-                  : triageResult.criticalWarningsEn
+                {(engineCopy[language] === 'tl' ? triageResult.criticalWarningsTl : triageResult.criticalWarningsEn
                 ).map((w, idx) => (
                   <div
                     key={idx}
@@ -654,10 +1528,10 @@ export function TriageStep3Roadmap({
                     <div>
                       <div className="flex items-center gap-2">
                         <h3 className="text-base font-bold text-slate-900">
-                          {language === 'taglish' ? 'In-Situ Malasakit Center Desk' : 'In-Situ Malasakit Center Desk'}
+                          {copy.onsiteDesk[language]}
                         </h3>
                         <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-950 border border-emerald-300">
-                          Matched Facility
+                          {copy.matchedFacility[language]}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 font-medium">
@@ -680,7 +1554,7 @@ export function TriageStep3Roadmap({
 
                   <div className="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1">
                     <span className="font-bold text-slate-900 block text-xs">
-                      {language === 'taglish' ? 'Oras ng Operasyon:' : 'Operating Hours:'}
+                      {copy.hours[language]}
                     </span>
                     <div className="flex items-center gap-1.5 text-slate-600">
                       <Clock className="w-3.5 h-3.5 text-blue-900 shrink-0" />
@@ -696,9 +1570,7 @@ export function TriageStep3Roadmap({
                   >
                     <Phone className="w-4 h-4" />
                     <span>
-                      {language === 'taglish'
-                        ? `Tawagan ang Desk: ${matchedMalasakitCenter.contactNumber}`
-                        : `Call Desk: ${matchedMalasakitCenter.contactNumber}`}
+                      {`${copy.callDesk[language]} ${matchedMalasakitCenter.contactNumber}`}
                     </span>
                   </a>
 
@@ -710,12 +1582,12 @@ export function TriageStep3Roadmap({
                     {copiedCenterPhone ? (
                       <>
                         <Check className="w-4 h-4 text-emerald-600" />
-                        <span>{language === 'taglish' ? 'Na-kopya na!' : 'Copied!'}</span>
+                        <span>{copy.copied[language]}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-4 h-4 text-slate-600" />
-                        <span>{language === 'taglish' ? 'Kopyahin ang Telepono' : 'Copy Phone Number'}</span>
+                        <span>{copy.copyPhone[language]}</span>
                       </>
                     )}
                   </button>
@@ -726,7 +1598,7 @@ export function TriageStep3Roadmap({
                     className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-blue-900 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                   >
                     <Printer className="w-4 h-4 text-blue-900" />
-                    <span>{language === 'taglish' ? 'I-print ang Malasakit Form' : 'Print Malasakit Form'}</span>
+                    <span>{copy.printMalasakit[language]}</span>
                   </button>
                 </div>
               </div>
@@ -735,9 +1607,13 @@ export function TriageStep3Roadmap({
                 <div className="flex items-center gap-2">
                   <Building className="w-4 h-4 text-slate-500 shrink-0" />
                   <span>
-                    {language === 'taglish'
-                      ? `Magtungo sa Medical Social Services ng ${medicalCase.hospitalName || 'ospital'} para sa DOH-MAIP zero-billing evaluation.`
-                      : `Visit the Medical Social Services of ${medicalCase.hospitalName || 'the hospital'} for DOH-MAIP zero-billing evaluation.`}
+                    {({
+                       taglish: `Magtungo sa Medical Social Services ng ${medicalCase.hospitalName || 'ospital'} para sa DOH-MAIP zero-billing evaluation.`,
+                       cebuano: `Adto sa Medical Social Services sa ${medicalCase.hospitalName || 'ospital'} aron masusi sa DOH-MAIP kon mahimong walay mabiling bayranan.`,
+                       hil: `Kadto sa Medical Social Services sang ${medicalCase.hospitalName || 'ospital'} agod mausisa sang DOH-MAIP kon mahimo nga wala sing mabilin nga balayran.`,
+                       ilocano: `Mapan iti Medical Social Services ti ${medicalCase.hospitalName || 'ospital'} tapno sukimaten ti DOH-MAIP no mabalin nga awan ti mabati a bayadan.`,
+                       en: `Visit the Medical Social Services of ${medicalCase.hospitalName || 'the hospital'} for DOH-MAIP zero-billing evaluation.`,
+                     } satisfies Record<Language, string>)[language]}
                   </span>
                 </div>
                 <button
@@ -745,7 +1621,7 @@ export function TriageStep3Roadmap({
                   onClick={() => onNavigateToTab('malasakit')}
                   className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring shrink-0 self-start sm:self-auto"
                 >
-                  <span>{language === 'taglish' ? 'Direktoryo ng Malasakit' : 'Malasakit Directory'}</span>
+                  <span>{copy.malasakitDirectory[language]}</span>
                   <ChevronRight className="w-4 h-4" />
                 </button>
               </div>
@@ -756,18 +1632,14 @@ export function TriageStep3Roadmap({
               <div className="border-b border-slate-200 pb-3">
                 <div className="flex items-center gap-2">
                   <h3 className="text-lg font-bold text-slate-900">
-                    {language === 'taglish'
-                      ? '5-Stage Inter-Hospital Transfer Playbook (Zero-Bankruptcy Route)'
-                      : '5-Stage Inter-Hospital Transfer Playbook (Zero-Bankruptcy Route)'}
+                    {transferPlaybookCopy.title[language]}
                   </h3>
                   <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-950 border border-emerald-300">
-                    Protocol Playbook
+                    {copy.protocol[language]}
                   </span>
                 </div>
                 <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  {language === 'taglish'
-                    ? 'Hakbang-hakbang na gabay para sa ligtas at legal na paglipat mula pribado patungo sa pampublikong specialty hospital upang maiwasan ang nakalulubog na utang sa ICU.'
-                    : 'Step-by-step clinical and administrative roadmap for emergency inter-hospital transfer to public tertiary centers to halt runaway private debt.'}
+                  {transferPlaybookCopy.description[language]}
                 </p>
               </div>
 
@@ -779,13 +1651,11 @@ export function TriageStep3Roadmap({
                       1
                     </span>
                     <h4 className="text-sm font-bold text-slate-900">
-                      Stage 1: Clinical Stabilization Clearance (RA 8344 / RA 10932)
+                      {transferPlaybookCopy.stabilizationTitle[language]}
                     </h4>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed pl-8">
-                    {language === 'taglish'
-                      ? 'Ayon sa batas (RA 8344 na inamyendahan ng RA 10932), bawal tanggihan o harangin ang pasyente para sa emergency stabilization kahit walang paunang deposito. Humingi sa attending physician ng "Fit to Transfer" certification bago mag-arrange ng biyahe.'
-                      : 'Under RA 8344 (amended by RA 10932), medical facilities cannot refuse emergency stabilization or demand deposits. Ensure the attending physician formally issues a "Fit to Transfer" certification prior to transit.'}
+                    {transferPlaybookCopy.stabilization[language]}
                   </p>
                 </div>
 
@@ -796,13 +1666,11 @@ export function TriageStep3Roadmap({
                       2
                     </span>
                     <h4 className="text-sm font-bold text-slate-900">
-                      Stage 2: Complete Clinical Records & Itemized SOA
+                      {transferPlaybookCopy.recordsTitle[language]}
                     </h4>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed pl-8">
-                    {language === 'taglish'
-                      ? 'Kunin agad sa billing at medical records ang certified preliminary Statement of Account (SOA), Medical/Clinical Abstract na pirmado ng doktor (may PRC License No.), at kumpletong kopya ng lab/imaging results.'
-                      : 'Secure certified preliminary Statement of Account (SOA), doctor-signed Clinical Abstract with PRC license, and complete diagnostic/imaging results from medical records.'}
+                    {transferPlaybookCopy.records[language]}
                   </p>
                 </div>
 
@@ -823,17 +1691,11 @@ export function TriageStep3Roadmap({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1 pl-8">
-                    {[
-                      { name: 'Philippine General Hospital (PGH)', phone: '(02) 8554-8400', desc: 'Apex Tertiary / Indigent Ward' },
-                      { name: 'Philippine Heart Center (PHC)', phone: '(02) 8925-2401', desc: 'Cardiovascular Surgery & ICU' },
-                      { name: 'National Kidney & Transplant Inst. (NKTI)', phone: '(02) 8981-0300', desc: 'Dialysis & Renal Emergency' },
-                      { name: 'Lung Center of the Philippines (LCP)', phone: '(02) 8924-6101', desc: 'Critical Respiratory Care' },
-                      { name: 'Philippine Children’s Medical Center (PCMC)', phone: '(02) 8588-9900', desc: 'Pediatric ICU & Surgery' },
-                    ].map((target, idx) => (
+                    {transferReferralHospitals.map((target, idx) => (
                       <div key={idx} className="p-3 bg-white rounded-xl border border-slate-200 space-y-1.5 flex flex-col justify-between">
                         <div>
                           <div className="font-bold text-xs text-slate-900 leading-tight">{target.name}</div>
-                          <div className="text-xs text-slate-500 font-normal">{target.desc}</div>
+                          <div className="text-xs text-slate-500 font-normal">{target.description[language]}</div>
                           <div className="text-xs font-mono font-bold text-blue-900 mt-1">{target.phone}</div>
                         </div>
                         <div className="pt-1 flex items-center gap-1.5">
@@ -842,7 +1704,7 @@ export function TriageStep3Roadmap({
                             className="min-h-[44px] h-11 px-3 py-2 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer focus-ring flex-1"
                           >
                             <Phone className="w-3.5 h-3.5 text-blue-900" />
-                            <span>Tumawag</span>
+                            <span>{transferPlaybookCopy.call[language]}</span>
                           </a>
                         </div>
                       </div>
@@ -857,13 +1719,11 @@ export function TriageStep3Roadmap({
                       4
                     </span>
                     <h4 className="text-sm font-bold text-slate-900">
-                      Stage 4: Settle Private Hospital via RA 9439 Promissory Note + Dispatch Ambulance
+                      {transferPlaybookCopy.transportTitle[language]}
                     </h4>
                   </div>
                   <p className="text-xs text-slate-600 leading-relaxed pl-8">
-                    {language === 'taglish'
-                      ? 'Kung may natitirang utang sa pribado bago lumabas, mag-execute ng Promissory Note alinsunod sa RA 9439 upang payagang makaalis. Makipag-ugnayan sa City/Municipal DRRMO o Philippine Red Cross para sa libreng transfer ambulance na may paramedic support.'
-                      : 'Execute an RA 9439 Promissory Note for any unsettled private bill to authorize release. Coordinate with your City/Municipal DRRMO or Philippine Red Cross for a paramedic-equipped transfer ambulance.'}
+                    {transferPlaybookCopy.transport[language]}
                   </p>
                 </div>
 
@@ -874,13 +1734,11 @@ export function TriageStep3Roadmap({
                       5
                     </span>
                     <h4 className="text-sm font-bold text-emerald-950">
-                      Stage 5: Immediate Registration at Public DOH Malasakit Desk for 100% Zero-Billing
+                      {transferPlaybookCopy.registerTitle[language]}
                     </h4>
                   </div>
                   <p className="text-xs text-slate-700 leading-relaxed pl-8">
-                    {language === 'taglish'
-                      ? 'Pagdating sa pampublikong pasilidad, mag-admit sa charity ward at mag-report agad sa in-hospital Malasakit Center desk dala ang Barangay Indigency. Dito gagamitin ang DOH-MAIP at PCSO allocations para maging 100% Zero-Billing ang lahat ng susunod na gamutan.'
-                      : 'Upon admission to the public facility, present your Barangay Indigency at the in-hospital Malasakit Center desk to activate DOH-MAIP and PCSO allocations for 100% Zero-Billing.'}
+                    {transferPlaybookCopy.register[language]}
                   </p>
                 </div>
               </div>
@@ -892,18 +1750,14 @@ export function TriageStep3Roadmap({
                 <div>
                   <div className="flex items-center gap-2">
                     <h3 className="text-lg font-bold text-slate-900">
-                      {language === 'taglish'
-                        ? "Gabay sa Pribadong Ospital (What's In & What's Out)"
-                        : "Private Hospital Guide (What's In & What's Out)"}
+                      {copy.privateGuide[language]}
                     </h3>
                     <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-blue-100 text-blue-950 border border-blue-200">
                       RA 11463 & RA 9439
                     </span>
                   </div>
                   <p className="text-xs text-slate-600 mt-0.5">
-                    {language === 'taglish'
-                      ? 'Alamin ang inyong mga legal na karapatan at mga limitasyon sa pagsingil sa pribadong ospital.'
-                      : 'Understand your statutory entitlements and billing limitations inside private healthcare facilities.'}
+                    {copy.privateGuideDescription[language]}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -913,7 +1767,7 @@ export function TriageStep3Roadmap({
                     className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                   >
                     <Ambulance className="w-4 h-4 text-emerald-700" />
-                    <span>{language === 'taglish' ? 'Transfer Playbook' : 'Transfer Playbook'}</span>
+                    <span>{copy.transferGuide[language]}</span>
                   </button>
                   <button
                     type="button"
@@ -921,7 +1775,7 @@ export function TriageStep3Roadmap({
                     className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-blue-900 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                   >
                     <Printer className="w-4 h-4 text-blue-900" />
-                    <span>{language === 'taglish' ? 'I-print ang Forms' : 'Print Forms'}</span>
+                    <span>{copy.print[language]}</span>
                   </button>
                 </div>
               </div>
@@ -931,25 +1785,25 @@ export function TriageStep3Roadmap({
                 <div className="p-4 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2.5">
                   <div className="flex items-center gap-2 text-rose-900 font-bold text-xs uppercase tracking-wider">
                     <span className="w-5 h-5 rounded-full bg-rose-200 text-rose-800 flex items-center justify-center text-xs">✕</span>
-                    <span>{language === 'taglish' ? 'Hindi Saklaw sa Pribado' : "What's NOT Covered"}</span>
+                    <span>{copy.notCovered[language]}</span>
                   </div>
                   <ul className="text-xs text-slate-700 space-y-2 leading-relaxed">
                     <li className="flex items-start gap-2">
                       <span className="text-rose-600 font-bold shrink-0">•</span>
                       <span>
-                        <strong>Walang Malasakit Center desk sa pribado:</strong> Ayon sa RA 11463, eksklusibo lamang ang mga Malasakit Center desks sa mga pampublikong ospital ng DOH at LGU.
+                        <strong>{copy.noDeskTitle[language]}</strong> {copy.noDeskDesc[language]}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="text-rose-600 font-bold shrink-0">•</span>
                       <span>
-                        <strong>Walang No-Balance-Billing (NBB):</strong> Hindi mandatory ang zero balance sa private rooms (semi-private, private, suite) o private accommodations.
+                        <strong>{copy.noNbbTitle[language]}</strong> {copy.noNbbDesc[language]}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="text-rose-600 font-bold shrink-0">•</span>
                       <span>
-                        <strong>Hiwalay ang singil ng doktor (PF):</strong> Ang Professional Fees ng mga private attending physician ay hiwalay sa hospital bill at madalas hindi sakop ng government GLs maliban kung may espesyal na waiver.
+                        <strong>{copy.professionalFeesTitle[language]}</strong> {copy.professionalFeesDesc[language]}
                       </span>
                     </li>
                   </ul>
@@ -959,37 +1813,37 @@ export function TriageStep3Roadmap({
                 <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2.5">
                   <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs uppercase tracking-wider">
                     <span className="w-5 h-5 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center text-xs">✓</span>
-                    <span>{language === 'taglish' ? 'May Karapatan Ka sa Batas' : "Your Statutory Rights (What's In)"}</span>
+                    <span>{copy.rights[language]}</span>
                   </div>
                   <ul className="text-xs text-slate-700 space-y-2 leading-relaxed">
                     <li className="flex items-start gap-2">
                       <span className="tabular-nums text-emerald-700 font-bold shrink-0">•</span>
                       <span>
-                        <strong>PhilHealth Case Rates:</strong> Awtomatikong statutory deduction sa bill bago kwentahin ang anumang diskwento o bayarin.
+                        <strong>{copy.caseRatesTitle[language]}</strong> {copy.caseRatesDesc[language]}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="tabular-nums text-emerald-700 font-bold shrink-0">•</span>
                       <span>
-                        <strong>Senior/PWD 20% + 12% VAT Exemption:</strong> MANDATORY BY LAW (RA 9994 / RA 10754) sa room, laboratory, diagnostic tests, gamot, at doktor Professional Fees (PF).
+                        <strong>{copy.seniorDiscountTitle[language]}</strong> {copy.seniorDiscountDesc[language]}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="tabular-nums text-emerald-700 font-bold shrink-0">•</span>
                       <span>
-                        <strong>PCSO Guarantee Letter:</strong> Tanggap sa mga pribadong ospital na may aktibong MOA para sa chemo, dialysis, at operasyon.
+                        <strong>{copy.pcsoGlTitle[language]}</strong> {copy.pcsoGlDesc[language]}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="tabular-nums text-emerald-700 font-bold shrink-0">•</span>
                       <span>
-                        <strong>PACe Malacañang & Senate GL:</strong> Maaring mag-isyu ng Guarantee Letter para sa malalaking deficit (₱50k+) kung accredited ang pribadong pasilidad.
+                        <strong>{copy.paceGlTitle[language]}</strong> {copy.paceGlDesc[language]}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="tabular-nums text-emerald-700 font-bold shrink-0">•</span>
                       <span>
-                        <strong>DSWD AICS Direct Cash:</strong> Outright cash para sa mga mamahaling gamot na kailangang bilhin sa labas na generic pharmacies.
+                        <strong>{copy.dswdCashTitle[language]}</strong> {copy.dswdCashDesc[language]}
                       </span>
                     </li>
                   </ul>
@@ -1001,19 +1855,17 @@ export function TriageStep3Roadmap({
                 <ShieldCheck className="w-5 h-5 text-blue-900 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <span className="font-bold uppercase tracking-wider text-blue-900 block text-xs">
-                    Proteksyon sa ilalim ng RA 9439 (Anti-Hospital Detention Act)
+                    {copy.detentionTitle[language]}
                   </span>
                   <p className="leading-relaxed">
-                    {language === 'taglish'
-                      ? 'Ipinagbabawal ng batas ang pagharang o pag-detain sa pasyente, o pagtangging maglabas ng medical certificate at discharge slip dahil sa hindi pa nababayarang bill. May legal na karapatan ang pasyente (lalo na sa non-private ward/bed) na makalabas sa pamamagitan ng paglagda sa isang Promissory Note na may kaukulang guarantor o mortgage/collateral.'
-                      : 'Under RA 9439 (Anti-Hospital Detention Act), it is strictly illegal for hospitals to detain patients or withhold medical/discharge clearances due to unpaid balances. Patients admitted in non-private accommodations are legally entitled to execute a Promissory Note secured by a co-maker/guarantor or collateral.'}
+                    {copy.detentionDescription[language]}
                   </p>
                 </div>
               </div>
             </div>
           )}
 
-          <PrintablePacketCallout language={language} title={language === 'taglish' ? 'Kailangan ng Pisikal na Papel sa Social Worker Desk?' : 'Physical Forms Needed at the Hospital Desk?'} description={language === 'taglish' ? 'I-print ang pre-filled na Malasakit Unified Intake Sheet at DSWD AICS Certificate of Eligibility para may dalang kumpletong papel sa social worker.' : 'Download and print pre-filled Malasakit Unified Intake Sheets and DSWD AICS Certificates ready for social worker desks.'} buttonLabel={language === 'taglish' ? 'Mag-print ng Malasakit & DSWD Forms' : 'Print Malasakit & DSWD Forms (PDF)'} onPrint={() => onNavigateToTab('print_forms')} />
+          <PrintablePacketCallout language={language} title={copy.packetTitle[language]} description={copy.packetDescription[language]} buttonLabel={copy.printPacket[language]} onPrint={() => onNavigateToTab('print_forms')} />
 
           {/* Stacking Steps List with Consolidated Agency Trackers */}
           <div className="space-y-4">
@@ -1035,21 +1887,23 @@ export function TriageStep3Roadmap({
                 return (
                   <div className="p-8 text-center bg-white rounded-2xl border border-[#E2DFD6] space-y-2">
                     <p className="text-sm font-bold text-slate-800">
-                      {language === 'taglish'
-                        ? `Walang nakitang tulong para sa "${roadmapSearchQuery}"`
-                        : `No assistance steps found matching "${roadmapSearchQuery}"`}
+                      {({
+                         taglish: `Walang nakitang tulong para sa "${roadmapSearchQuery}"`,
+                         cebuano: `Walay nakit-ang lakang sa tabang para sa "${roadmapSearchQuery}"`,
+                         hil: `Wala sing nakita nga tikang sa bulig para sa "${roadmapSearchQuery}"`,
+                         ilocano: `Awan ti nasarakan a tukad ti tulong para iti "${roadmapSearchQuery}"`,
+                         en: `No assistance steps found matching "${roadmapSearchQuery}"`,
+                       } satisfies Record<Language, string>)[language]}
                     </p>
                     <p className="text-xs text-slate-500">
-                      {language === 'taglish'
-                        ? 'Subukang mag-search gamit ang ibang salita (hal. PhilHealth, PCSO, Malasakit, DSWD, gamot).'
-                        : 'Try searching for other terms like PhilHealth, PCSO, Malasakit, DSWD, or medicines.'}
+                      {copy.searchHint[language]}
                     </p>
                     <button
                       type="button"
                       onClick={() => setRoadmapSearchQuery('')}
                       className="mt-2 text-xs font-bold text-blue-900 underline cursor-pointer"
                     >
-                      {language === 'taglish' ? 'Ipakita ang lahat ng hakbang' : 'Show all steps'}
+                      {copy.showAll[language]}
                     </button>
                   </div>
                 );
@@ -1070,7 +1924,7 @@ export function TriageStep3Roadmap({
                         {step.agencyName}
                       </span>
                       <h3 className="text-base font-bold text-slate-900 mt-1">
-                        {language === 'taglish' ? step.actionTitleTl : step.actionTitleEn}
+                        {engineCopy[language] === 'tl' ? step.actionTitleTl : step.actionTitleEn}
                       </h3>
                     </div>
                   </div>
@@ -1083,7 +1937,7 @@ export function TriageStep3Roadmap({
                 </div>
 
                 <p className="text-sm text-slate-600 leading-relaxed pl-11 font-normal">
-                  {language === 'taglish' ? step.explanationTl : step.explanationEn}
+                  {engineCopy[language] === 'tl' ? step.explanationTl : step.explanationEn}
                 </p>
 
                 {/* Consolidated Tracker: PCSO 7:00 AM Queue Window & 2.0MB Single-PDF Checklist */}
@@ -1093,7 +1947,7 @@ export function TriageStep3Roadmap({
                       <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
                         <div className="flex items-center justify-between">
                           <div className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                            Philippine Standard Time (GMT+8)
+                            {copy.philippineTime[language]}
                           </div>
                           <span
                             className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
@@ -1102,30 +1956,26 @@ export function TriageStep3Roadmap({
                                 : 'bg-amber-100 text-amber-950 border-amber-300'
                             }`}
                           >
-                            {isMorningQueueWindow ? 'Queue Active' : 'Standby'}
+                            {isMorningQueueWindow ? copy.activeQueue[language] : copy.closedQueue[language]}
                           </span>
                         </div>
-                        <div className="text-xl font-bold text-slate-900 mt-1">{phTime || 'Loading...'}</div>
+                        <div className="text-xl font-bold text-slate-900 mt-1">{phTime || copy.loading[language]}</div>
                         <p className="text-xs text-slate-600 mt-1 leading-relaxed font-normal">
                           {isMorningQueueWindow
-                            ? (language === 'taglish'
-                                ? 'Bukas ang online submission portal ngayon hanggang 12:00 PM.'
-                                : 'Online submission portal is open today until 12:00 PM.')
-                            : (language === 'taglish'
-                                ? 'Lunes hanggang Biyernes, 7:00 AM - 12:00 PM ang filing window.'
-                                : 'Weekdays 7:00 AM - 12:00 PM online submission window.')}
+                            ? copy.pcsoOpen[language]
+                            : copy.pcsoHours[language]}
                         </p>
                       </div>
 
                       <div className="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-1.5">
                         <div className="text-xs font-bold uppercase tracking-wider text-emerald-950">
-                          2.0MB Single-PDF Checklist
+                          {copy.singlePdf[language]}
                         </div>
                         <ul className="text-xs text-slate-700 space-y-1 list-disc list-inside font-normal">
-                          <li>Original Medical Abstract (Signed with PRC License No.)</li>
-                          <li>Statement of Account (Net of PhilHealth & Discounts)</li>
-                          <li>Valid Government ID ng Pasyente at Kinatawan</li>
-                          <li>Signed Authorization Letter & Katunayan ng Relasyon</li>
+                          <li>{copy.abstract[language]}</li>
+                          <li>{copy.soa[language]}</li>
+                          <li>{copy.governmentId[language]}</li>
+                          <li>{copy.authorization[language]}</li>
                         </ul>
                       </div>
                     </div>
@@ -1139,10 +1989,10 @@ export function TriageStep3Roadmap({
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-bold uppercase tracking-wider text-slate-700">
-                            {language === 'taglish' ? 'Pre-Formatted na Sulat ng Kahilingan:' : 'Pre-Formatted Justification Letter:'}
+                            {copy.requestLetter[language]}
                           </span>
                           <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-950 border border-blue-200">
-                            90-Day Cooldown Policy
+                            {copy.cooldownLabel[language]}
                           </span>
                         </div>
                         <button
@@ -1153,12 +2003,12 @@ export function TriageStep3Roadmap({
                           {copiedJustification ? (
                             <>
                               <Check className="w-4 h-4 text-emerald-600" />
-                              <span>{language === 'taglish' ? 'Na-kopya na!' : 'Copied!'}</span>
+                              <span>{copy.copied[language]}</span>
                             </>
                           ) : (
                             <>
                               <Copy className="w-4 h-4 text-slate-600" />
-                              <span>{language === 'taglish' ? 'Kopyahin ang Sulat' : 'Copy Letter'}</span>
+                              <span>{copy.copyLetter[language]}</span>
                             </>
                           )}
                         </button>
@@ -1167,9 +2017,7 @@ export function TriageStep3Roadmap({
                         &ldquo;{justification}&rdquo;
                       </p>
                       <p className="text-xs text-slate-600 font-normal">
-                        {language === 'taglish'
-                          ? 'Tandaan: Ang tulong medikal sa pamamagitan ng Guarantee Letter ay maaari lamang ma-avail kada 90 araw para sa parehong pasyente.'
-                          : 'Note: Senate medical assistance Guarantee Letters require a 90-day cooldown between requests for the same patient.'}
+                        {copy.cooldownHint[language]}
                       </p>
                     </div>
                   </div>
@@ -1182,16 +2030,14 @@ export function TriageStep3Roadmap({
                       <div className="flex items-center gap-2">
                         <Landmark className="w-4 h-4 text-blue-900" />
                         <span className="text-xs font-bold uppercase tracking-wider text-slate-900">
-                          Malacañang Transmittal Guide
+                          {copy.paceGuide[language]}
                         </span>
                         <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white text-slate-800 border border-[#E2DFD6]">
-                          Bills ₱50,000+ / ICU / Implants
+                          {copy.paceBill[language]}
                         </span>
                       </div>
                       <p className="text-xs text-slate-700 leading-relaxed font-normal">
-                        {language === 'taglish'
-                          ? 'Tanggapan ng Pangulo (Malacañang) para sa malalaking deficit sa operasyon at ICU na lumagpas sa limit ng Malasakit at PCSO. Ipadala ang requirements sa pace@op.gov.ph o dalhin sa Malacañang PACe Desk.'
-                          : 'Office of the President (Malacañang) lifeline for catastrophic surgical deficits and ICU balances exceeding Malasakit and PCSO limits. Submit to pace@op.gov.ph or at the Malacañang PACe Desk.'}
+                        {copy.paceHint[language]}
                       </p>
                     </div>
                   </div>
@@ -1200,7 +2046,7 @@ export function TriageStep3Roadmap({
                 {/* Target Expense & Standardized Action Launchers */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mt-4 pt-3 border-t border-slate-200 pl-11">
                   <div className="text-xs text-slate-600">
-                    <span className="font-bold text-slate-800">Target Expense:</span>{' '}
+                    <span className="font-bold text-slate-800">{copy.targetExpense[language]}</span>{' '}
                     {step.targetExpense}
                   </div>
 
@@ -1214,7 +2060,7 @@ export function TriageStep3Roadmap({
                           className="min-h-[44px] h-11 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                         >
                           <HeartHandshake className="w-4 h-4" />
-                          <span>{language === 'taglish' ? 'Buksan ang PCSO Assistant' : 'Open PCSO Assistant'}</span>
+                          <span>{copy.pcsoAssistant[language]}</span>
                           <ChevronRight className="w-4 h-4" />
                         </button>
                         <a
@@ -1223,7 +2069,7 @@ export function TriageStep3Roadmap({
                           rel="noopener noreferrer"
                           className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                         >
-                          <span>{language === 'taglish' ? 'Buksan ang external portal (pcso.gov.ph)' : 'Open external portal (pcso.gov.ph)'}</span>
+                          <span>{copy.pcsoPortal[language]}</span>
                           <ExternalLink className="w-4 h-4 text-slate-600" />
                         </a>
                       </>
@@ -1238,7 +2084,7 @@ export function TriageStep3Roadmap({
                           className="min-h-[44px] h-11 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                         >
                           <ShieldCheck className="w-4 h-4" />
-                          <span>{language === 'taglish' ? 'Buksan ang Senate Helper' : 'Open Senate Helper'}</span>
+                          <span>{copy.senateHelper[language]}</span>
                           <ChevronRight className="w-4 h-4" />
                         </button>
                         <a
@@ -1247,7 +2093,7 @@ export function TriageStep3Roadmap({
                           rel="noopener noreferrer"
                           className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                         >
-                          <span>{language === 'taglish' ? 'Buksan ang external portal (assist.senate.gov.ph)' : 'Open external portal (assist.senate.gov.ph)'}</span>
+                          <span>{copy.senatePortal[language]}</span>
                           <ExternalLink className="w-4 h-4 text-slate-600" />
                         </a>
                       </>
@@ -1262,14 +2108,14 @@ export function TriageStep3Roadmap({
                           className="min-h-[44px] h-11 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                         >
                           <Landmark className="w-4 h-4 text-amber-300" />
-                          <span>{language === 'taglish' ? 'Buksan ang PACe Toolkit' : 'Open PACe Toolkit'}</span>
+                          <span>{copy.paceTools[language]}</span>
                           <ChevronRight className="w-4 h-4" />
                         </button>
                         <a
                           href="mailto:pace@op.gov.ph"
                           className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                         >
-                          <span>{language === 'taglish' ? 'Email sa pace@op.gov.ph' : 'Email pace@op.gov.ph'}</span>
+                          <span>{copy.paceEmail[language]}</span>
                           <ExternalLink className="w-4 h-4 text-slate-600" />
                         </a>
                       </>
@@ -1284,14 +2130,14 @@ export function TriageStep3Roadmap({
                           className="min-h-[44px] h-11 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                         >
                           <Printer className="w-4 h-4" />
-                          <span>{language === 'taglish' ? 'Mag-print ng Forms' : 'Print Forms'}</span>
+                          <span>{copy.print[language]}</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => onNavigateToTab('malasakit')}
                           className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                         >
-                          <span>{language === 'taglish' ? 'Tingnan ang Direktoryo ng Malasakit' : 'Browse Malasakit Desks'}</span>
+                          <span>{copy.browseDesks[language]}</span>
                           <ChevronRight className="w-4 h-4" />
                         </button>
                       </>
@@ -1305,7 +2151,7 @@ export function TriageStep3Roadmap({
                         className="min-h-[44px] h-11 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring"
                       >
                         <Printer className="w-4 h-4" />
-                        <span>{language === 'taglish' ? 'Mag-print ng DSWD Forms' : 'Print DSWD Forms'}</span>
+                        <span>{copy.printDswd[language]}</span>
                       </button>
                     )}
                   </div>
@@ -1323,15 +2169,11 @@ export function TriageStep3Roadmap({
                   <div className="flex items-center gap-2">
                     <FileText className="w-5 h-5 text-blue-600 shrink-0" />
                     <h3 className="text-base sm:text-lg font-bold text-slate-900">
-                      {language === 'taglish'
-                        ? 'Listahan ng mga Kailangang Dokumento'
-                        : 'Required Documents Checklist'}
+                      {copy.documentsHeading[language]}
                     </h3>
                   </div>
                   <p className="text-xs text-slate-600 max-w-2xl">
-                    {language === 'taglish'
-                      ? 'Ihanda at i-scan ang mga dokumentong ito upang mabilis na maaprubahan ang inyong mga Guarantee Letter sa bawat ahensya.'
-                      : 'Prepare and scan these documents to expedite Guarantee Letter processing across all assigned agencies.'}
+                    {copy.documentsHint[language]}
                   </p>
                 </div>
               </div>
@@ -1343,8 +2185,9 @@ export function TriageStep3Roadmap({
                 {triageResult.allRequiredDocuments.map((docType) => {
                   const slot = DOCUMENT_SLOTS.find((s) => s.type === docType);
                   const isUploaded = documents.some((d) => d.docType === docType);
-                  const title = language === 'taglish' ? slot?.labelTl || docType : slot?.labelEn || docType;
-                  const helper = language === 'taglish' ? slot?.helperTl : slot?.helperEn;
+                  const regionalDocument = regionalDocuments[docType]?.[language];
+                  const title = regionalDocument?.[0] ?? (engineCopy[language] === 'tl' ? slot?.labelTl : slot?.labelEn) ?? docType;
+                  const helper = regionalDocument?.[1] ?? (engineCopy[language] === 'tl' ? slot?.helperTl : slot?.helperEn);
 
                   return (
                     <div
@@ -1377,8 +2220,8 @@ export function TriageStep3Roadmap({
                             }`}
                           >
                             {isUploaded
-                              ? (language === 'taglish' ? 'Handa na' : 'Ready')
-                              : (language === 'taglish' ? 'Kailangan' : 'Required')}
+                              ? copy.ready[language]
+                              : copy.required[language]}
                           </span>
                         </div>
                         {helper && (
@@ -1405,7 +2248,7 @@ export function TriageStep3Roadmap({
                 className="min-h-[44px] h-11 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring w-full sm:w-auto"
               >
                 <Printer className="w-4 h-4" />
-                <span>{language === 'taglish' ? 'I-print ang mga Form (PDF)' : 'Print Forms (PDF)'}</span>
+                <span>{copy.printPdf[language]}</span>
               </button>
 
               <button
@@ -1413,7 +2256,7 @@ export function TriageStep3Roadmap({
                 onClick={() => onNavigateToTab('vault')}
                 className="min-h-[44px] h-11 px-4 py-2.5 rounded-xl bg-white hover:bg-stone-50 text-slate-800 border border-[#E2DFD6] font-semibold text-xs sm:text-sm shadow-2xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring w-full sm:w-auto"
               >
-                <span>Document Vault (&lt;2MB)</span>
+                <span>{t.navVault}</span>
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>

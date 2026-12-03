@@ -1,4 +1,4 @@
-import type { Language } from './i18n.ts';
+import type { Language, LocalizedMap } from './i18n.ts';
 import type { WorkerWorksheetFields } from './storage.ts';
 import type { WorkerCalculationResult, WorkerProfileInput } from '../types/worker.ts';
 
@@ -173,20 +173,28 @@ const copy = {
     date: 'Petsa',
     disclaimer: 'Pagarigan para iti panagsagana. Kitaen dagiti detalye sakbay nga ipatulod. Masapul pay a mapasingked dagiti pattapatta a gatad.',
   },
-} as const satisfies Record<Language, unknown>;
+} as const satisfies LocalizedMap<unknown>;
+const copyByLanguage: LocalizedMap<(typeof copy)[keyof typeof copy]> = copy;
+
+const localeByLanguage: LocalizedMap<string> = {
+  taglish: 'fil-PH',
+  cebuano: 'ceb-PH',
+  ilocano: 'ilo-PH',
+  en: 'en-PH',
+};
 
 export function getWorkerJobLossCopy(language: Language) {
-  const { playbookTitle, guidance, remittanceTitle, title, copyButton, copied, manual, manualLabel, openPacket, wipeBlocked, labels, unpaid } = copy[language];
-  const locale = { taglish: 'fil-PH', cebuano: 'ceb-PH', ilocano: 'ilo-PH', en: 'en-PH' }[language];
+  const { playbookTitle, guidance, remittanceTitle, title, copyButton, copied, manual, manualLabel, openPacket, wipeBlocked, labels, unpaid } = copyByLanguage[language] ?? copyByLanguage.taglish;
+  const locale = localeByLanguage[language] ?? localeByLanguage.taglish;
   return { playbookTitle, guidance, remittanceTitle, title, copyButton, copied, manual, manualLabel, openPacket, wipeBlocked, locale, labels, unpaid };
 }
 
 export function getJobLoss72HourSteps(language: Language) {
-  return copy[language].timeline.map(([title, detail], index) => ({ hours: phases[index], title, detail }));
+  return (copyByLanguage[language] ?? copyByLanguage.taglish).timeline.map(([title, detail], index) => ({ hours: phases[index], title, detail }));
 }
 
 export function getUnremittedContributionsGuide(language: Language) {
-  return copy[language].remittance.map(([title, detail], index) => ({
+  return (copyByLanguage[language] ?? copyByLanguage.taglish).remittance.map(([title, detail], index) => ({
     title, detail, offices: index === 2 ? contributionOffices : [],
   }));
 }
@@ -205,7 +213,7 @@ const senaEstimateRows = [
 export function getHrDemandLetterContent(
   profile: WorkerProfileInput, worksheet: WorkerWorksheetFields, result: WorkerCalculationResult, language: Language,
 ) {
-  const text = copy[language];
+  const text = copyByLanguage[language] ?? copyByLanguage.taglish;
   const claims = result.wageClaims;
   const fields = [
     worksheet.worksheetName, worksheet.worksheetEmployer, worksheet.worksheetEmployerAddress,

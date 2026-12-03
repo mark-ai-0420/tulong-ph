@@ -31,6 +31,7 @@ import { PisonetPrivacyDialog } from '@/components/shared/PisonetPrivacyDialog';
 const compactLanguageNames: Record<Language, string> = {
   taglish: 'Taglish',
   cebuano: 'Bisaya',
+  hil: 'Ilonggo',
   ilocano: 'Ilocano',
   en: 'English',
 };

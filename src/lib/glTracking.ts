@@ -46,6 +46,12 @@ export function lguLetterBalanceDisclosure(
       : `Ang nahibiling bayronon sa ospital human sa mga na-record nga bawas kay ${deficit}.`;
   }
 
+  if (language === 'hil') {
+    return granted > 0
+      ? `Ang nabilin nga bayranan pagkatapos ibuhin ang mga nalista nga aprubado nga GL amo ang ${deficit}. Ginlista na kag ginbuhin sa pagkalkulo sang nabilin nga bayranan ang ${formatCurrency(granted)} nga kabug-usan sang bulig halin sa mga Guarantee Letter nga una nga gin-aprubahan sang iban nga ahensya.`
+      : `Ang bilog nga nabilin nga bayranan sa ospital pagkatapos sang mga nalista nga buhin amo ang ${deficit}.`;
+  }
+
   if (language === 'ilocano') {
     return granted > 0
       ? `Ti nabati a kulang ti bayad kalpasan nga naikkat dagiti nairekord a naaprubahan a GL ket ${deficit}. Nairekord ken naikuyog iti panangkwenta ti naudi a kulang ti naipalubos a Guarantee Letter manipud iti sabali nga ahensia a gatadna ket ${formatCurrency(granted)}.`
@@ -63,6 +69,7 @@ export function reapplicationReminderText(daysLeft: number, language: Language):
     switch (language) {
       case 'taglish': return 'Natapos ang reminder; kumpirmahin sa ahensya bago mag-reapply';
       case 'cebuano': return 'Human na ang pahinumdom. Palihog kumpirmaha sa ahensiya sa dili pa mag-aplay pag-usab.';
+      case 'hil': return 'Tapos na ang tion sang pahinumdom. Palihog kumpirmaha sa ahensya antes mag-aplay liwat.';
       case 'ilocano': return 'Nalpasen ti palagip. Pangngaasi a kumpirmaem iti ahensia sakbay ti panagaplay manen.';
       case 'en': return 'Reminder reached: confirm reapplication with agency';
     }
@@ -71,6 +78,7 @@ export function reapplicationReminderText(daysLeft: number, language: Language):
   switch (language) {
     case 'taglish': return `Re-apply sa ${days} araw`;
     case 'cebuano': return `Pag-aplay pag-usab human sa ${days} ka adlaw`;
+    case 'hil': return `Mag-aplay liwat pagligad sang ${days} ka adlaw`;
     case 'ilocano': return `Agaplay manen kalpasan ti ${days} nga aldaw`;
     case 'en': return `Reapply in ${days} days`;
   }

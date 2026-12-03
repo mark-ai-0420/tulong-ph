@@ -42,11 +42,85 @@ import {
 import { getProvince } from '@/lib/data/phLocations';
 import type { StoredDocument } from '@/types/assistance';
 import type { WorkerProfileInput } from '@/types/worker';
-import { getNextLanguage } from '@/lib/i18n';
+import { getNextLanguage, translations } from '@/lib/i18n';
 import type { Language } from '@/lib/i18n';
 import type { WorkerWorksheetSelection } from '@/lib/pdfGenerator';
 
 type LocatedWorkerProfile = WorkerProfileInput & { province?: string; cityMunicipality?: string; barangay?: string; region?: string; hasDisabilityOrDependent?: boolean };
+
+const copy: Record<Language, {
+  title: string;
+  dismiss: string;
+  disclaimer: string;
+  badge: string;
+  accent: string;
+  subtitle: string;
+  loading: string;
+  sessionReadError: string;
+  sessionSaveError: string;
+  bridgeNotice: (source: string) => string;
+}> = {
+  taglish: {
+    title: 'Gabay sa',
+    dismiss: 'Isara',
+    disclaimer: 'Disclaimer: Ang TulongPH ay isang independiyenteng civic utility at hindi ahensya ng gobyerno. Gabay lamang ang benefit, loan at livelihood estimates; ang kaukulang ahensya at employer ang nagpapatunay ng eligibility, records at final amount alinsunod sa kanilang opisyal na proseso.',
+    badge: 'Gabay sa Manggagawa at Benepisyo',
+    accent: 'Manggagawa at Benepisyo',
+    subtitle: 'Alamin ang benepisyo, loan options, hiwalay na EC claims at karapatan sa trabaho. Ahensya ang magpapatunay ng eligibility at final amount.',
+    loading: 'Binubuksan ang local session...',
+    sessionReadError: 'Hindi mabuksan ang local save. Maaari pa ring magkompyut; i-print bago umalis.',
+    sessionSaveError: 'Hindi na-save sa device. I-print ang worksheet bago umalis.',
+    bridgeNotice: (source: string) => `Na-prefill ang lokasyon at sektor ng iyong pamilya mula sa ${source}. Nasa device lang ang shared context.`,
+  },
+  cebuano: {
+    title: 'Giya sa',
+    dismiss: 'Isira',
+    disclaimer: 'Pahimangno: Ang TulongPH usa ka independente nga gamit para sa publiko ug dili ahensiya sa gobyerno. Giya ra ang banabana sa benepisyo, pautang ug panginabuhian. Ang angay nga ahensiya ug amo ang mokumpirma sa kwalipikasyon, rekord ug katapusang kantidad subay sa ilang opisyal nga proseso.',
+    badge: 'Giya sa Mamumuo ug Benepisyo',
+    accent: 'Mamumuo ug Benepisyo',
+    subtitle: 'Hibaloi ang mga benepisyo, kapilian sa pautang, lahi nga mga EC claim ug katungod sa trabaho. Ang ahensiya ang mokumpirma sa kwalipikasyon ug katapusang kantidad.',
+    loading: 'Giablihan ang natipig sa aparato...',
+    sessionReadError: 'Dili maablihan ang natipig sa aparato. Makakuwenta gihapon ka. I-print una sa dili pa mobiya.',
+    sessionSaveError: 'Wala matipig sa aparato. I-print ang worksheet sa dili pa mobiya.',
+    bridgeNotice: (source: string) => `Gipuno daan ang lokasyon ug sektor sa imong pamilya gikan sa ${source}. Sa aparato ra kini gitipigan.`,
+  },
+  hil: {
+    title: 'Giya sa',
+    dismiss: 'Isira',
+    disclaimer: 'Pahibalo: Ang TulongPH isa ka independente nga gamit para sa publiko kag indi ahensya sang gobyerno. Giya lang ang ginabanta nga benepisyo, pautang kag bulig sa pangabuhian. Ang nagakaigo nga ahensya kag amo ang nagapamatuod sang kwalipikasyon, rekord kag katapusan nga kantidad suno sa ila opisyal nga proseso.',
+    badge: 'Giya sa mga Mamumugon kag Benepisyo',
+    accent: 'Mga Mamumugon kag Benepisyo',
+    subtitle: 'Hibalua ang mga benepisyo, mga mapilian nga pautang, separado nga mga EC claim kag mga kinamatarong sa trabaho. Ang ahensya ang magapamatuod sang kwalipikasyon kag katapusan nga kantidad.',
+    loading: 'Ginabuksan ang natago sa aparato...',
+    sessionReadError: 'Indi mabuksan ang natago sa aparato. Makakwenta ka pa. I-print antes maghalin.',
+    sessionSaveError: 'Wala natago sa aparato. I-print ang worksheet antes maghalin.',
+    bridgeNotice: (source: string) => `Ginpuno na ang lokasyon kag sektor sang imo pamilya halin sa ${source}. Sa sini lang nga aparato ini ginatago.`,
+  },
+  ilocano: {
+    title: 'Giya iti',
+    dismiss: 'Irikep',
+    disclaimer: 'Pakaammo: Ti TulongPH ket nawaya a ramit para iti publiko ken saan nga ahensia ti gobyerno. Giya laeng ti pattapatta a benepisio, bulod ken tulong iti pangbiag. Dagiti umiso nga ahensia ken employer ti mangpatalged iti kualipikasion, rekord ken maudi a gatad sigun iti opisial a proseso.',
+    badge: 'Giya iti Mangmangged ken Benepisio',
+    accent: 'Mangmangged ken Benepisio',
+    subtitle: 'Ammoen dagiti benepisio, pagpili a bulod, naisina nga EC claim ken karbengan iti trabaho. Ti ahensia ti mangpatalged iti kualipikasion ken maudi a gatad.',
+    loading: 'Malukluktan ti naidulin iti device...',
+    sessionReadError: 'Saan a maluktan ti naidulin iti device. Mabalin ka pay nga agkuenta. I-print sakbay a pumanaw.',
+    sessionSaveError: 'Saan a naidulin iti device. I-print ti worksheet sakbay a pumanaw.',
+    bridgeNotice: (source: string) => `Naikabilen ti lokasion ken sektor ti pamilyam manipud iti ${source}. Iti laeng device mo a naidulin daytoy.`,
+  },
+  en: {
+    title: 'Your guide to',
+    dismiss: 'Dismiss',
+    disclaimer: 'Disclaimer: TulongPH is an independent civic utility and not a government agency. Benefit, loan and livelihood estimates are guidance; the relevant agencies and employers confirm eligibility, records and final amounts through their official processes.',
+    badge: 'Worker Benefits Guide',
+    accent: 'Workers and Benefits',
+    subtitle: 'Explore benefits, loan options, separate EC claims and worker rights. Agencies confirm eligibility and final amounts.',
+    loading: 'Loading local session...',
+    sessionReadError: 'The saved session could not be opened. You can still use the calculator. Print before leaving.',
+    sessionSaveError: 'Could not save to this device. Print the worksheet before leaving.',
+    bridgeNotice: (source: string) => `Your family location and sector details were prefilled from ${source}. Shared context stays on this device.`,
+  },
+};
 
 export default function WorkerPage() {
   const [profile, setProfile] = useState<LocatedWorkerProfile>({ ...defaultWorkerProfile, region: '', hasDisabilityOrDependent: false });
@@ -56,7 +130,7 @@ export default function WorkerPage() {
   const [initialWorksheet, setInitialWorksheet] = useState<WorkerWorksheetSelection>();
   const [language, setLanguage] = useState<Language>('taglish');
   const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<'documentsReadError' | 'familySaveError' | 'documentsSaveError' | 'sessionReadError' | 'sessionSaveError' | ''>('');
   const [privacyOpen, setPrivacyOpen] = useState(false);
   const [wiping, setWiping] = useState(false);
   const [wipeError, setWipeError] = useState('');
@@ -66,6 +140,10 @@ export default function WorkerPage() {
   const [bridgeNotice, setBridgeNotice] = useState(false);
   const [bridgeSource, setBridgeSource] = useState('medical');
   const [activeBridgeOverride, setActiveBridgeOverride] = useState(false);
+  const t = translations[language];
+  const text = copy[language];
+  const bridgeLabel = bridgeSource === 'medical' ? t.navPillarMedical
+    : bridgeSource === 'worker' ? t.navPillarWorker : t.navPillarEducation;
 
   useEffect(() => {
     const reset = () => {
@@ -117,7 +195,7 @@ export default function WorkerPage() {
           loadWorkerSession().catch(() => { throw new Error('worker-session'); }),
           loadSharedFamilyContext().catch(() => null),
           loadDocuments().catch(() => {
-            if (active) setError('Hindi mabasa ang saved documents. Maaari kang magpatuloy; maaaring i-upload muli ang mga ito.');
+            if (active) setError('documentsReadError');
             return [];
           }),
         ]);
@@ -170,12 +248,12 @@ export default function WorkerPage() {
         if (queryScenario) clean.scenario = queryScenario;
         setProfile(clean);
         if ((shared && JSON.stringify(clean) !== JSON.stringify(beforeMerge)) || queryScenario) {
-          void saveWorkerSession({ ...clean, ...normalizeWorkerWorksheetFields(saved) }).catch(() => setError('Hindi na-save sa device ang family details. Maaari ka pa ring magpatuloy at mag-print.'));
+          void saveWorkerSession({ ...clean, ...normalizeWorkerWorksheetFields(saved) }).catch(() => setError('familySaveError'));
         }
         if (active && getWipeGeneration() === generation) setLoaded(true);
       } catch {
         if (active) {
-          setError('Hindi mabuksan ang local save. Maaari pa ring magkompyut; i-print bago umalis.');
+          setError('sessionReadError');
           setLoaded(true);
         }
       }
@@ -204,7 +282,7 @@ export default function WorkerPage() {
     const prev = profile;
     const updated = { ...profile, ...next };
     setProfile(updated);
-    void saveWorkerSession({ ...updated, ...worksheet }).catch(() => setError('Hindi na-save sa device. I-print ang worksheet bago umalis.'));
+    void saveWorkerSession({ ...updated, ...worksheet }).catch(() => setError('sessionSaveError'));
 
     if (!isWipingInProgress() && !isWipeFailedFrozen()) {
       const patch: Partial<SharedFamilyContext> = {};
@@ -238,12 +316,12 @@ export default function WorkerPage() {
     if (!loaded || writesDisabled || manualWipe.current || isWipingInProgress() || isWipeFailedFrozen()) return;
     const safe = normalizeWorkerWorksheetFields(next);
     setWorksheet(safe);
-    void saveWorkerSession({ ...profile, ...safe }).catch(() => setError('Hindi na-save sa device. I-print ang worksheet bago umalis.'));
+    void saveWorkerSession({ ...profile, ...safe }).catch(() => setError('sessionSaveError'));
   }
   function updateDocuments(next: StoredDocument[]) {
     if (!loaded || writesDisabled || manualWipe.current || isWipingInProgress() || isWipeFailedFrozen()) return;
     setDocuments(next);
-    void saveDocuments(next).catch(() => setError('Hindi na-save sa device ang mga dokumento. Panatilihing bukas ang page o i-download ang mga file.'));
+    void saveDocuments(next).catch(() => setError('documentsSaveError'));
   }
   async function wipe() {
     if (manualWipe.current) return;
@@ -256,7 +334,7 @@ export default function WorkerPage() {
     setTab('triage');
     setInitialWorksheet(undefined);
     try { await clearAllUserData(); }
-    catch { manualWipe.current = false; setWiping(false); setWipeError(language === 'taglish' ? 'Hindi kumpleto ang pagbura. Subukan muli; huwag iwan ang shared computer habang may saved data.' : 'Clearing is incomplete. Retry before leaving this shared computer.'); }
+    catch { manualWipe.current = false; setWiping(false); setWipeError(t.wipeIncomplete); }
   }
   return <CivicPageShell className="worker-page" navigation={
     <Navbar currentTab={tab} onTabChange={handleTabChange} language={language} onToggleLanguage={() => {
@@ -264,20 +342,20 @@ export default function WorkerPage() {
       setLanguage(next);
       localStorage.setItem('tulong_lang', next);
     }} readyDocCount={documents.filter((document) => document.isCompliantUnder2MB).length} onOpenPrivacyModal={() => setPrivacyOpen(true)} isManualWipePending={() => manualWipe.current} />
-  } footer={<CivicFooter language={language} onTabChange={handleTabChange} onOpenPrivacyModal={() => setPrivacyOpen(true)} disclaimer={language === 'taglish' ? 'Disclaimer: Ang TulongPH ay isang independiyenteng civic utility at hindi ahensya ng gobyerno. Gabay lamang ang benefit, loan at livelihood estimates; ang kaukulang ahensya at employer ang nagpapatunay ng eligibility, records at final amount alinsunod sa kanilang opisyal na proseso.' : 'Disclaimer: TulongPH is an independent civic utility and not a government agency. Benefit, loan and livelihood estimates are guidance; the relevant agencies and employers confirm eligibility, records and final amounts through their official processes.'} />}
+  } footer={<CivicFooter language={language} onTabChange={handleTabChange} onOpenPrivacyModal={() => setPrivacyOpen(true)} disclaimer={text.disclaimer} />}
     overlays={<PisonetPrivacyDialog open={privacyOpen} busy={wiping} cancelDisabled={writesDisabled} error={wipeError} language={language} titleId="worker-wipe-title" descriptionId="worker-wipe-desc" confirmAriaLabel={language === 'taglish' ? 'Oo, Burahin Lahat' : undefined} onCancel={() => setPrivacyOpen(false)} onConfirm={wipe} />}>
     {privacyToast && <CivicStatusBanner language={language} onDismiss={() => setPrivacyToast(false)} />}
     {bridgeNotice && <div role="status" className="mb-4 flex min-w-0 flex-col gap-3 rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 text-sm text-slate-900 sm:flex-row sm:items-center sm:justify-between">
-      <p className="min-w-0 break-words">{language === 'taglish' ? `Na-prefill ang lokasyon at sektor ng iyong pamilya mula sa ${bridgeSource === 'medical' ? 'Ospital Triage' : bridgeSource === 'education' ? 'Edukasyon at Scholarship' : 'Manggagawa at Benepisyo'}. Nasa device lang ang shared context.` : `Your family location and sector details were prefilled from ${bridgeSource === 'medical' ? 'Hospital Triage' : bridgeSource === 'education' ? 'Education and Scholarship' : 'Worker Benefits'}. Shared context stays on this device.`}</p>
+      <p className="min-w-0 break-words">{text.bridgeNotice(bridgeLabel)}</p>
       <button type="button" onClick={() => setBridgeNotice(false)} className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg border border-[#E2DFD6] bg-white px-3 py-2 font-semibold text-slate-800 focus-ring">
-        {language === 'taglish' ? 'Isara' : 'Dismiss'}<X aria-hidden="true" className="h-4 w-4" />
+        {text.dismiss}<X aria-hidden="true" className="h-4 w-4" />
       </button>
     </div>}
-    {tab === 'triage' && <CivicHeroBanner language={language} badge={language === 'taglish' ? 'Gabay sa Manggagawa at Benepisyo' : 'Worker Benefits Guide'} title={language === 'taglish' ? 'Gabay sa' : 'Your guide to'} accent={language === 'taglish' ? 'Manggagawa at Benepisyo' : 'Workers and Benefits'}
-      subtitle={language === 'taglish' ? 'Alamin ang benepisyo, loan options, hiwalay na EC claims at karapatan sa trabaho. Ahensya ang magpapatunay ng eligibility at final amount.' : 'Explore benefits, loan options, separate EC claims and worker rights. Agencies confirm eligibility and final amounts.'}
+    {tab === 'triage' && <CivicHeroBanner language={language} badge={text.badge} title={text.title} accent={text.accent}
+      subtitle={text.subtitle}
       onStart={() => { const target = document.getElementById('worker-wizard'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}
       onPrint={() => handleTabChange('print_forms')} onDirectory={() => handleTabChange('directory')} />}
-    {error && <p role="alert" className="border border-amber-300 bg-amber-50 rounded-xl p-4 print:hidden">{error}</p>}
-    {!loaded ? <p role="status">{language === 'taglish' ? 'Binubuksan ang local session...' : 'Loading local session...'}</p> : writesDisabled ? <p role="status">{language === 'taglish' ? 'Nakahinto muna ang pag-save habang ina-update ang saved data.' : 'Saving is paused while saved data is being updated.'}</p> : tab === 'triage' ? <div id="worker-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><WorkerWizard language={language} profile={profile} onChange={update} onOpenPrintWorksheet={openPrintWorksheet} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} worksheet={worksheet} onWorksheetChange={updateWorksheet} /></div> : tab === 'print_forms' ? <WorkerPrintView initialWorksheet={initialWorksheet} profile={profile} language={language} worksheet={worksheet} onWorksheetChange={updateWorksheet} documents={documents} onUpdateDocuments={updateDocuments} /> : <WorkerDirectoryView language={language} region={profile.region} province={profile.province} />}
+    {error && <p role="alert" className="border border-amber-300 bg-amber-50 rounded-xl p-4 print:hidden">{error === 'sessionReadError' || error === 'sessionSaveError' ? text[error] : t[error]}</p>}
+    {!loaded ? <p role="status">{text.loading}</p> : writesDisabled ? <p role="status">{t.savingPaused}</p> : tab === 'triage' ? <div id="worker-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><WorkerWizard language={language} profile={profile} onChange={update} onOpenPrintWorksheet={openPrintWorksheet} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} worksheet={worksheet} onWorksheetChange={updateWorksheet} /></div> : tab === 'print_forms' ? <WorkerPrintView initialWorksheet={initialWorksheet} profile={profile} language={language} worksheet={worksheet} onWorksheetChange={updateWorksheet} documents={documents} onUpdateDocuments={updateDocuments} /> : <WorkerDirectoryView language={language} region={profile.region} province={profile.province} />}
   </CivicPageShell>;
 }

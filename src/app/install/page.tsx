@@ -16,7 +16,7 @@ import {
 import { CivicPageShell } from '@/components/shared/CivicPageShell';
 import { subscribeToInstallPrompt, takeInstallPrompt } from '@/components/shared/ServiceWorkerRegistration';
 import type { BeforeInstallPromptEvent } from '@/components/shared/ServiceWorkerRegistration';
-import { getNextLanguage, isLanguage, supportedLanguages } from '@/lib/i18n';
+import { getHtmlLang, getNextLanguage, isLanguage, supportedLanguages } from '@/lib/i18n';
 import type { Language } from '@/lib/i18n';
 import { encodeQrVersion3M } from '@/lib/qrCode';
 import { downloadQrPosterPdf, QR_POSTER_URL } from '@/lib/pdf/qrPosterPdfBuilder';
@@ -44,12 +44,21 @@ const posterUiCopy: Record<Language, {
   },
   cebuano: {
     title: 'I-download ang A4 QR Poster (Para sa Barangay, Ospital, o Pisonet)',
-    body: 'Usa ka panid nga low-ink black-and-white A4 PDF poster nga mahimong i-print offline ug ipapilit sa pisonet, barangay hall, SK desk, o duol sa hospital billing window.',
+    body: 'Usa ka panid nga itom ug puti nga A4 PDF poster nga tipid sa tinta. Mahimong i-print bisan walay internet ug ipapilit sa pisonet, barangay hall, SK desk o duol sa billing sa ospital.',
     svgAriaLabel: `QR code padulong sa ${QR_POSTER_URL}`,
     downloadLabel: 'I-download ang A4 QR Poster (PDF)',
-    wipeError: 'Gipugngan ang pag-download samtang naay nagpadayon o wala mahuman nga privacy wipe.',
+    wipeError: 'Gipahunong ang pag-download samtang nagpadayon o wala pa mahuman ang pagpapha sa datos.',
     genericError: 'Wala mahimo ang A4 QR Poster PDF. Sulayi pag-usab.',
-    footerNote: 'Libre. Walay Login. Mogana Offline. Walay Fixer.',
+    footerNote: 'Libre. Walay login. Magamit bisan walay internet. Walay fixer.',
+  },
+  hil: {
+    title: 'I-download ang A4 nga QR Poster (Para sa Barangay, Ospital ukon Pisonet)',
+    body: 'Isa ka pahina nga A4 PDF poster nga itom kag puti kag tipid sa tinta. Mahimo ini i-print bisan wala sing internet kag ipapilit sa pisonet, barangay hall, SK desk ukon malapit sa billing sang ospital.',
+    svgAriaLabel: `QR code pakadto sa ${QR_POSTER_URL}`,
+    downloadLabel: 'I-download ang A4 nga QR Poster (PDF)',
+    wipeError: 'Ginapundo ang pag-download samtang nagapadayon ukon wala pa matapos ang pagpanas sang datos.',
+    genericError: 'Wala nahimo ang A4 nga QR Poster PDF. Tilawi liwat.',
+    footerNote: 'Libre. Wala sing login. Magamit bisan wala sing internet. Wala sing fixer.',
   },
   ilocano: {
     title: 'I-download ti A4 QR Poster (Para iti Barangay, Ospital, wenno Pisonet)',
@@ -159,16 +168,16 @@ const copy: Record<Language, {
     benefits: [
       { title: 'Giya bisan huyang ang signal', body: 'Ablihi ang calculator, checklist, ug direktoryo bisan huyang o walay signal human ma-load ang app.' },
       { title: 'Walay app store o account', body: 'Dili kinahanglan mag-download sa Google Play o App Store, maghimo og account, o mo-login.' },
-      { title: 'Sa imong device ra ang mga rekord', body: 'Magpabilin sa imong device ang imong gisulod nga impormasyon ug mga dokumento.' },
+      { title: 'Sa imong aparato ra ang mga rekord', body: 'Magpabilin sa imong aparato ang imong gisulod nga impormasyon ug mga dokumento.' },
     ],
-    installed: 'Na-install na ang TulongPH niini nga device.',
+    installed: 'Na-install na ang TulongPH niining aparato.',
     installNow: 'I-install Karon',
     installAccepted: 'Gisugdan ang pag-install sa TulongPH.',
     installDismissed: 'Wala madayon ang pag-install. Sunda ang mga lakang sa ubos bisan kanus-a.',
     browserWarningTitle: 'Naa ka sa Facebook, Messenger, o Instagram browser?',
     browserWarningBody: 'Ablihi una ang menu (⋮ o ⋯), pilia ang “Open in browser,” “Open in Chrome,” o “Open in Safari,” ug sunda ang giya didto.',
-    browserTip: 'Kung wala makita ang opsyon sa pag-install, ablihi kini nga panid sa Chrome o Safari.',
-    platformSelector: 'Pilia ang giya para sa imong device',
+    browserTip: 'Kon dili makita ang kapilian sa pag-install, ablihi kini nga panid sa Chrome o Safari.',
+    platformSelector: 'Pilia ang giya para sa imong aparato',
     allPlatforms: 'Tanang giya',
     androidTab: 'Android',
     iosTab: 'iPhone / iPad',
@@ -192,9 +201,54 @@ const copy: Record<Language, {
       'Pilia ang “Add” sa taas nga tuo. Makita na ang TulongPH sa Home Screen.',
     ],
     publicComputerTitle: 'Naggamit ka og pisonet o pampublikong computer?',
-    publicComputerBody: 'Ayaw i-install ang TulongPH sa shared terminal. Papasa ang profile ug mga dokumento sa dili pa mobiya.',
-    privacyLink: 'Basaha ang Data Privacy Charter',
+    publicComputerBody: 'Ayaw i-install ang TulongPH sa computer nga gigamit sa uban. Papasa ang profile ug mga dokumento sa dili pa mobiya.',
+    privacyLink: 'Basaha ang Patakaran sa Pribasiya sa Datos',
     footerHome: 'Giya sa Tabang',
+  },
+  hil: {
+    returnLabel: '← Balik sa Giya sa Bulig',
+    title: 'I-install ang TulongPH sa imo telepono',
+    intro: 'Idugang ang TulongPH sa Home Screen para mabuksan dayon ang giya bisan mahina ang signal sa ospital.',
+    benefitsTitle: 'Ngaa i-install ang TulongPH?',
+    benefits: [
+      { title: 'Giya bisan mahina ang signal', body: 'Kon nabuksan na ang app, magamit ang calculator, checklist kag direktoryo bisan mahina ukon wala sing signal.' },
+      { title: 'Wala sing kinahanglan nga app store ukon account', body: 'Indi kinahanglan mag-download sa Google Play ukon App Store, maghimo sang account ukon mag-login.' },
+      { title: 'Sa imo aparato lang ang mga rekord', body: 'Sa imo aparato lang nagapabilin ang impormasyon kag mga dokumento nga ginsulod mo.' },
+    ],
+    installed: 'Naka-install na ang TulongPH sa sini nga aparato.',
+    installNow: 'I-install Subong',
+    installAccepted: 'Nagsugod na ang pag-install sang TulongPH.',
+    installDismissed: 'Wala nadayon ang pag-install. Mahimo mo sundon ang mga tikang sa idalom bisan san-o.',
+    browserWarningTitle: 'Ara ka bala sa browser sang Facebook, Messenger ukon Instagram?',
+    browserWarningBody: 'Buksi anay ang menu (⋮ ukon ⋯). Pilia ang “Open in browser,” “Open in Chrome,” ukon “Open in Safari,” kag sunda ang giya didto.',
+    browserTip: 'Kon wala sing opsyon sa pag-install, buksi ini nga pahina sa Chrome ukon Safari.',
+    platformSelector: 'Pilia ang giya para sa imo aparato',
+    allPlatforms: 'Tanan nga giya',
+    androidTab: 'Android',
+    iosTab: 'iPhone / iPad',
+    androidTitle: 'Android · Google Chrome',
+    androidDescription: 'Sunda ang mga tikang sa Chrome sa imo Android nga telepono ukon tablet.',
+    androidOpenPrefix: 'Buksi ang ',
+    androidOpenSuffix: ' sa Google Chrome.',
+    androidSteps: [
+      'Pislita ang ⋮ nga menu sa tupad sang address bar.',
+      'Pilia ang “Install app” ukon “Add to Home screen.”',
+      'Pislita ang “Install” para madugang ang TulongPH sa Home Screen.',
+    ],
+    iosTitle: 'iPhone / iPad · Apple Safari',
+    iosDescription: 'Gamita ang Safari para madugang ang TulongPH sa Home Screen.',
+    iosSafariNotice: 'Kinahanglan ang Apple Safari. Buksi anay ang pahina sa Safari kon halin ka sa Facebook, Messenger, Instagram ukon iban nga browser.',
+    iosOpenPrefix: 'Buksi ang ',
+    iosOpenSuffix: ' gamit ang Apple Safari.',
+    iosSteps: [
+      'Pislita ang Share button (kahon nga may pana pasaka, ⎋).',
+      'I-scroll ang menu kag pislita ang “Add to Home Screen” (＋).',
+      'Pislita ang “Add” sa ibabaw sa tuo. Magaguwa ang TulongPH sa Home Screen.',
+    ],
+    publicComputerTitle: 'Nagausar ka bala sang pisonet ukon pampubliko nga computer?',
+    publicComputerBody: 'Indi pag-i-install ang TulongPH sa computer nga ginagamit man sang iban. Panasa ang profile kag mga dokumento antes maghalin.',
+    privacyLink: 'Basaha ang Patakaran sa Pribasiya sang Datos',
+    footerHome: 'Giya sa Bulig',
   },
   ilocano: {
     returnLabel: '← Agsubli iti TulongPH',
@@ -258,7 +312,7 @@ const copy: Record<Language, {
     browserWarningTitle: 'Are you using Facebook, Messenger, or Instagram’s browser?',
     browserWarningBody: 'Open the menu (⋮ or ⋯), choose “Open in browser,” “Open in Chrome,” or “Open in Safari,” then follow the guide there.',
     browserTip: 'If you do not see an install option, open this page in Chrome or Safari.',
-    platformSelector: 'Choose the guide for your device',
+    platformSelector: 'Choose your device',
     allPlatforms: 'All guides',
     androidTab: 'Android',
     iosTab: 'iPhone / iPad',
@@ -294,15 +348,18 @@ export default function InstallPage() {
   const [standalone, setStandalone] = useState(false);
   const [inAppBrowser, setInAppBrowser] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [installStatus, setInstallStatus] = useState('');
+  const [installStatus, setInstallStatus] = useState<'installAccepted' | 'installDismissed' | 'browserTip'>();
 
   useEffect(() => {
     const syncLanguage = () => {
       try {
         const saved = localStorage.getItem('tulong_lang');
-        setLanguage(isLanguage(saved) ? saved : 'taglish');
+        const restoredLanguage = isLanguage(saved) ? saved : 'taglish';
+        setLanguage(restoredLanguage);
+        document.documentElement.lang = getHtmlLang(restoredLanguage);
       } catch {
         setLanguage('taglish');
+        document.documentElement.lang = getHtmlLang('taglish');
       }
     };
     const onStorage = (event: StorageEvent) => {
@@ -352,26 +409,27 @@ export default function InstallPage() {
   const languageInfo = supportedLanguages.find(({ id }) => id === language) ?? supportedLanguages[0];
   const nextLanguageInfo = supportedLanguages.find(({ id }) => id === getNextLanguage(language)) ?? supportedLanguages[0];
   const text = copy[language];
-  const posterCopy = posterUiCopy[language] ?? posterUiCopy.taglish;
-  const [posterError, setPosterError] = useState('');
+  const posterCopy = posterUiCopy[language];
+  const [posterError, setPosterError] = useState<'wipeError' | 'genericError'>();
   const qrMatrix = useMemo(() => encodeQrVersion3M(INSTALL_URL), []);
 
   function handleDownloadPoster() {
-    setPosterError('');
+    setPosterError(undefined);
     if (isWipingInProgress() || isWipeFailedFrozen()) {
-      setPosterError(posterCopy.wipeError);
+      setPosterError('wipeError');
       return;
     }
     try {
       downloadQrPosterPdf(language);
     } catch {
-      setPosterError(posterCopy.genericError);
+      setPosterError('genericError');
     }
   }
 
   const changeLanguage = () => {
     const nextLanguage = getNextLanguage(language);
     setLanguage(nextLanguage);
+    document.documentElement.lang = getHtmlLang(nextLanguage);
     try {
       localStorage.setItem('tulong_lang', nextLanguage);
     } catch {
@@ -385,9 +443,9 @@ export default function InstallPage() {
     try {
       await prompt.prompt();
       const choice = await prompt.userChoice;
-      setInstallStatus(choice.outcome === 'accepted' ? text.installAccepted : text.installDismissed);
+      setInstallStatus(choice.outcome === 'accepted' ? 'installAccepted' : 'installDismissed');
     } catch {
-      setInstallStatus(text.browserTip);
+      setInstallStatus('browserTip');
     } finally {
       setInstallPrompt(null);
     }
@@ -461,7 +519,7 @@ export default function InstallPage() {
               <Download className="h-4 w-4" aria-hidden="true" />{text.installNow}
             </button>
           ) : null}
-          {installStatus && <p role="status" aria-live="polite" className="text-sm font-medium text-slate-700">{installStatus}</p>}
+          {installStatus && <p role="status" aria-live="polite" className="text-sm font-medium text-slate-700">{text[installStatus]}</p>}
         </div>
       </section>
 
@@ -489,7 +547,7 @@ export default function InstallPage() {
 
       <section aria-labelledby="install-guides-title" className="space-y-4">
         <div>
-          <h2 id="install-guides-title" className="text-xl font-bold text-slate-900">{language === 'en' ? 'Choose your device' : text.platformSelector}</h2>
+          <h2 id="install-guides-title" className="text-xl font-bold text-slate-900">{text.platformSelector}</h2>
           <p className="mt-1 text-sm text-slate-600">{text.browserTip}</p>
         </div>
         <div role="group" aria-label={text.platformSelector} className="flex flex-wrap gap-2">
@@ -597,7 +655,7 @@ export default function InstallPage() {
             </div>
             {posterError && (
               <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-semibold text-red-800">
-                {posterError}
+                {posterCopy[posterError]}
               </p>
             )}
           </div>

@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import type { Language } from '../i18n.ts';
+import type { Language, LocalizedMap } from '../i18n.ts';
 import { encodeQrVersion3M } from '../qrCode.ts';
 import { isWipeFailedFrozen, isWipingInProgress } from '../storage.ts';
 import { packetAscii } from './pdfPrimitives.ts';
@@ -17,7 +17,7 @@ interface PosterCopy {
   footerDisclaimer: string;
 }
 
-const POSTER_COPY: Record<Language, PosterCopy> = {
+const POSTER_COPY: LocalizedMap<PosterCopy> = {
   taglish: {
     badge: 'TULONGPH - LIBRENG GABAY SA AYUDA NG GOBYERNO',
     headline: 'Kailangan ng Tulong sa Ospital, Paaralan, o Trabaho?',

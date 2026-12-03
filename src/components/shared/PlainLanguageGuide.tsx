@@ -75,18 +75,18 @@ const copy: Record<Language, {
       education: {
         destination: 'Adto sa registrar o scholarship desk sa eskwelahan',
         papers: ['School ID o pamatuod nga naka-enroll', 'Pinakabag-ong grado o report card', 'Pamatuod sa kita o barangay indigency kon pangayoon'],
-        script: '“Mopadayon ko sa pag-eskwela. Unsang tuition help o scholarship ang abli para sa akong eskwelahan ug kurso?”',
+        script: '“Mopadayon ko sa pag-eskwela. Unsang tabang sa matrikula o scholarship ang abli para sa akong eskwelahan ug kurso?”',
       },
       worker: {
         destination: 'Sugdi sa SSS o Pag-IBIG branch, o opisyal nga member portal para sa imong loan o claim',
-        papers: ['Balidong ID ug SSS o Pag-IBIG number', 'Rekord sa hulog o payslip', 'Medical certificate, rekord sa employer, o loan disclosure sumala sa sitwasyon'],
+        papers: ['Balidong ID ug numero sa SSS o Pag-IBIG', 'Rekord sa hulog o payslip', 'Medical certificate, rekord sa employer, o loan disclosure sumala sa sitwasyon'],
         script: '“Palihog susiha ang akong mga hulog ug unsang claim o loan ang akong maandam.”',
       },
     },
     glossaryTerms: {
       medical: [
         ['Running Bill / SOA', 'Lista sa bayranan samtang na-admit o ang katapusang statement sa dili pa mouli.'],
-        ['Clinical Abstract', 'Mubo nga summary sa sakit, tambal, ug plano sa doktor nga gipirmahan niya.'],
+        ['Clinical Abstract', 'Mubo nga pagsaysay sa sakit, pagtambal ug plano sa pag-atiman nga gipirmahan sa doktor.'],
         ['Guarantee Letter / GL', 'Sulat nga nagpamatuod nga motabang ang ahensiya sa ospital kon maaprobahan.'],
         ['No Balance Billing / NBB', 'Lagda nga mahimong motabon sa bayranan sa kwalipikadong pasyente. Pangutana sa Malasakit o social service desk kon sakop ang inyong kaso.'],
         ['Barangay Indigency', 'Sertipiko gikan sa barangay bahin sa kahimtang sa pamilya; pangutana kon gikinahanglan.'],
@@ -95,14 +95,59 @@ const copy: Record<Language, {
         ['SUC / LUC', 'State university o lokal nga pampublikong unibersidad o kolehiyo.'],
         ['TES / TDP', 'Mga programa nga naghatag og tabang sa tuition o allowance sa pipila ka kwalipikadong college student.'],
         ['Barangay Indigency', 'Sertipiko gikan sa barangay bahin sa kahimtang sa pamilya; usahay pangayoon sa aplikasyon.'],
-        ['4Ps / Listahanan', 'Mga talaan sa programa sa sosyal nga tabang ug mga pamilyang giila nga nanginahanglan og suporta.'],
+        ['4Ps / Listahanan', 'Mga rekord sa programa sa tabang ug sa mga pamilyang giilang nanginahanglan og suporta.'],
       ],
       worker: [
         ['DOLE SEnA', 'Libre nga unang pakig-istorya nga tabangan sa DOLE aron sulayan og husay ang problema sa trabaho.'],
-        ['SSS MSC', 'Salary bracket nga gamiton sa SSS sa pipila ka kuwenta; mahimong lahi sa tinuod nga sweldo.'],
+        ['SSS MSC', 'Han-ay sa sweldo nga gamiton sa SSS sa pipila ka kuwenta. Mahimong lahi kini sa tinuod nga sweldo.'],
         ['ECC', 'Employees’ Compensation: benepisyo para sa kwalipikadong sakit o kadaot nga may kalabotan sa trabaho.'],
         ['Contingency semester', 'Panahon nga gigamit sa SSS isip basihan sa dili pa ang pagpanganak, sakit, o laing claim.'],
-        ['Authorized cause', 'Rason sa pagtangtang nga gitugot sa balaod, sama sa pagsira o pagmenos sa gasto sa kompanya.'],
+        ['Authorized cause', 'Rason sa pagtangtang sa trabaho nga gitugot sa balaod, sama sa pagsira o pagmenos sa gasto sa kompanya.'],
+      ],
+    },
+  },
+  hil: {
+    quickStart: 'Una nga Himuon Subong: Giya sa Tatlo ka Tikang',
+    glossary: 'Ano ang buot silingon sang sini nga mga tinaga? (Simple nga Paathag)',
+    actions: ['Diin Una Makadto', 'Ano nga mga Papeles ang Dal-on', 'Ano ang Ihambal sa Opisina'],
+    optional: 'Buksi ang simple nga mga paathag',
+    guides: {
+      medical: {
+        destination: 'Magkadto sa Medical Social Service desk',
+        papers: ['Pinakabag-o nga running bill ukon Statement of Account (SOA)', 'Clinical Abstract ukon sumaryo sang balatian nga ginpirmahan sang doktor', 'Rekord sang PhilHealth kag balido nga ID sang pasyente ukon representante'],
+        script: '“Mangayo kami kuntani sang bulig sa balayran. Diin namon mapasa ang bill kag sumaryo sang balatian para mausisa?”',
+      },
+      education: {
+        destination: 'Magkadto sa registrar ukon scholarship desk sang eskwelahan',
+        papers: ['School ID ukon pamatuod nga naka-enroll', 'Pinakabag-o nga grado ukon report card', 'Pamatuod sang kita ukon barangay indigency kon pangayuon'],
+        script: '“Mapadayon ako sa pag-eskwela. Ano nga bulig sa matrikula ukon scholarship ang bukas para sa akon eskwelahan kag kurso?”',
+      },
+      worker: {
+        destination: 'Magsugod sa sanga sang SSS ukon Pag-IBIG, ukon sa opisyal nga portal para sa imo loan ukon claim',
+        papers: ['Balido nga ID kag numero sang SSS ukon Pag-IBIG', 'Rekord sang hulog ukon payslip', 'Medical certificate, rekord sang amo ukon loan disclosure suno sa imo sitwasyon'],
+        script: '“Palihog usisaa ang akon mga hulog kag sugiri ako kon ano nga claim ukon loan ang mapreparar ko.”',
+      },
+    },
+    glossaryTerms: {
+      medical: [
+        ['Running Bill / SOA', 'Listahan sang singil samtang ara sa ospital, ukon katapusan nga listahan antes magpauli.'],
+        ['Clinical Abstract', 'Malip-ot nga sumaryo sang balatian, pagbulong kag plano sa pag-atipan nga ginpirmahan sang doktor.'],
+        ['Guarantee Letter / GL', 'Sulat nga nagasiling nga magabulig ang ahensya sa pagbayad sa ospital kon maaprubahan ang pangabay.'],
+        ['No Balance Billing / NBB', 'Patakaran nga mahimo magsakop sa balayran sang kwalipikado nga pasyente. Mamangkot sa Malasakit ukon social service desk kon sakop ang inyo kaso.'],
+        ['Barangay Indigency', 'Sertipiko halin sa barangay parte sa kahimtangan sang pamilya. Mamangkot kon kinahanglan ini.'],
+      ],
+      education: [
+        ['SUC / LUC', 'Pampubliko nga unibersidad ukon kolehiyo nga ginadumalahan sang estado ukon lokal nga gobyerno.'],
+        ['TES / TDP', 'Mga programa nga nagahatag sang bulig sa matrikula ukon allowance sa pila ka kwalipikado nga estudyante sa kolehiyo.'],
+        ['Barangay Indigency', 'Sertipiko halin sa barangay parte sa kahimtangan sang pamilya nga mahimo pangayuon sa aplikasyon.'],
+        ['4Ps / Listahanan', 'Programa sang bulig kag listahan nga ginagamit sa pagkilala sang mga pamilya nga nagakinahanglan sang suporta.'],
+      ],
+      worker: [
+        ['DOLE SEnA', 'Libre nga una nga pag-istoryahanay sa bulig sang DOLE para masulbad ang problema sa trabaho.'],
+        ['SSS MSC', 'Han-ay sang sweldo nga ginagamit sang SSS sa pila ka pagkalkula. Mahimo ini maglain sa aktuwal nga sweldo.'],
+        ['ECC', 'Employees’ Compensation: benepisyo para sa kwalipikado nga balatian ukon pilas nga may kaangtanan sa trabaho.'],
+        ['Contingency semester', 'Panahon nga ginabasihan sang SSS antes sang pagpanganak, pagbalatian ukon iban nga claim.'],
+        ['Authorized cause', 'Rason sa pagtanggal sa trabaho nga ginatugutan sang layi, pareho sang pagsira ukon pagpauntat sang iban nga gasto sang kompanya.'],
       ],
     },
   },
@@ -198,6 +243,104 @@ const copy: Record<Language, {
   },
 };
 
+const actionCopy: Record<Language, {
+  privateDesk: string;
+  malasakitDesk: string;
+  atOrganization: string;
+  nextTreatment: string;
+  wageDesk: string;
+  wagePapers: string[];
+  wageScript: string;
+  livelihoodDesk: string;
+  livelihoodPapers: string[];
+  livelihoodScript: string;
+  loanDesk: string;
+  pensionDesk: (agency: string) => string;
+  pensionPapers: (agency: string) => string[];
+  claimDesk: (agency: string) => string;
+}> = {
+  taglish: {
+    privateDesk: 'Magsimula sa billing at social service desk',
+    malasakitDesk: 'Magsimula sa Malasakit Center desk',
+    atOrganization: 'sa',
+    nextTreatment: ' at dalhin ang iskedyul ng susunod na gamutan',
+    wageDesk: 'Magsimula sa pinakamalapit na DOLE SEnA desk',
+    wagePapers: ['Petsa ng trabaho at detalye ng employer', 'Payslip, time record, o kontrata', 'Nakasulat na listahan ng hindi nabayarang sahod o final pay'],
+    wageScript: 'Hindi pa po bayad ang sahod o final pay ko. Paano po magsimula sa libreng SEnA?',
+    livelihoodDesk: 'Magsimula sa Public Employment Service Office (PESO) o DOLE field office sa lugar mo',
+    livelihoodPapers: ['Valid ID', 'Maikling plano sa kabuhayan o negosyo', 'Tantiyang gastos o presyo ng kailangang gamit kung mayroon'],
+    livelihoodScript: 'Anong tulong pangkabuhayan ang mayroon dito, at ano ang ihahanda ko para mag-apply?',
+    loanDesk: 'Itanong sa SSS, GSIS, o Pag-IBIG kung aling loan ang tugma sa record mo',
+    pensionDesk: (agency) => `Itanong sa ${agency} ang pension record at sa Pag-IBIG ang MP2 savings`,
+    pensionPapers: (agency) => ['Valid ID', `Rekord ng hulog sa ${agency}`, 'Detalye ng Pag-IBIG MP2 account o passbook kung mayroon'],
+    claimDesk: (agency) => `Itanong sa ${agency} ang tungkol sa claim at mga rekord na kailangan`,
+  },
+  cebuano: {
+    privateDesk: 'Sugdi sa billing ug social service desk',
+    malasakitDesk: 'Sugdi sa Malasakit Center desk',
+    atOrganization: 'sa',
+    nextTreatment: ' ug dad-a ang iskedyul sa sunod nga pagtambal',
+    wageDesk: 'Sugdi sa labing duol nga DOLE SEnA desk',
+    wagePapers: ['Mga petsa sa trabaho ug ngalan sa employer', 'Payslip, time record, o kontrata', 'Lista sa wala mabayri nga sweldo o final pay'],
+    wageScript: 'Wala pa nabayri ang akong sweldo o final pay. Unsaon nako pagsugod sa libre nga SEnA?',
+    livelihoodDesk: 'Sugdi sa inyong Public Employment Service Office (PESO) o DOLE field office',
+    livelihoodPapers: ['Balidong ID', 'Mubo nga plano sa panginabuhian o negosyo', 'Gibanabanang gasto o presyo sa mga gamit, kon anaa'],
+    livelihoodScript: 'Unsang tabang sa panginabuhian ang anaa dinhi, ug unsay akong andamon sa pag-apply?',
+    loanDesk: 'Pangutana sa SSS, GSIS, o Pag-IBIG kon unsang loan ang angay sa imong rekord',
+    pensionDesk: (agency) => `Pangutana sa ${agency} bahin sa imong rekord sa pensiyon ug sa Pag-IBIG bahin sa tinigom sa MP2`,
+    pensionPapers: (agency) => ['Balidong ID', `Rekord sa hulog sa ${agency}`, 'Detalye sa Pag-IBIG MP2 account o passbook, kon anaa'],
+    claimDesk: (agency) => `Pangutana sa ${agency} bahin sa claim ug mga rekord nga gikinahanglan`,
+  },
+  hil: {
+    privateDesk: 'Sugdi sa billing kag social service desk',
+    malasakitDesk: 'Sugdi sa Malasakit Center desk',
+    atOrganization: 'sa',
+    nextTreatment: ' kag dal-a ang iskedyul sang masunod nga pagbulong',
+    wageDesk: 'Sugdi sa pinakamalapit nga DOLE SEnA desk',
+    wagePapers: ['Mga petsa sang pagtrabaho kag detalye sang amo', 'Payslip, rekord sang oras ukon kontrata', 'Sinulat nga listahan sang wala mabayri nga sweldo ukon final pay'],
+    wageScript: 'Wala pa nabayri ang akon sweldo ukon final pay. Paano ako makasugod sang libre nga SEnA?',
+    livelihoodDesk: 'Sugdi sa lokal nga Public Employment Service Office (PESO) ukon DOLE field office',
+    livelihoodPapers: ['Balido nga ID', 'Malip-ot nga plano sa pangabuhian ukon negosyo', 'Ginabanta nga gasto ukon presyo sang mga kinahanglan nga gamit, kon may ara'],
+    livelihoodScript: 'Ano nga bulig sa pangabuhian ang ara diri kag ano ang preparahon ko para makaaplay?',
+    loanDesk: 'Mamangkot sa SSS, GSIS ukon Pag-IBIG kon ano nga loan ang nagaigo sa imo rekord',
+    pensionDesk: (agency) => `Mamangkot sa ${agency} parte sa imo rekord sang pensyon kag sa Pag-IBIG parte sa MP2 nga tinipigan`,
+    pensionPapers: (agency) => ['Balido nga ID', `Rekord sang hulog sa ${agency}`, 'Detalye sang Pag-IBIG MP2 account ukon passbook, kon may ara'],
+    claimDesk: (agency) => `Mamangkot sa ${agency} parte sa claim kag sa mga rekord nga kinahanglan`,
+  },
+  ilocano: {
+    privateDesk: 'Rugian iti billing ken social service desk',
+    malasakitDesk: 'Rugian iti Malasakit Center desk',
+    atOrganization: 'iti',
+    nextTreatment: ' ken dalusen ti sumaruno a iskedyul ti panagagas',
+    wageDesk: 'Rugian iti asideg a DOLE SEnA desk',
+    wagePapers: ['Petsa ti panagtrabaho ken nagan ti employer', 'Payslip, time record, wenno kontrata', 'Listaan ti saan a nabayadan a sueldo wenno final pay'],
+    wageScript: 'Saan pay a nabayadan ti sueldo wenno final pay ko. Kasano ti panagrugi iti libre a SEnA?',
+    livelihoodDesk: 'Rugian iti Public Employment Service Office (PESO) wenno DOLE field office iti lugarmo',
+    livelihoodPapers: ['Umiso nga ID', 'Ababa a plano ti pangbiag wenno negosyo', 'Pagarup a gastos wenno presyo dagiti kasapulan a gamit, no adda'],
+    livelihoodScript: 'Ania a tulong iti pangbiag ti adda ditoy, ken ania ti isaganaak no ag-aplayak?',
+    loanDesk: 'Damagem iti SSS, GSIS, wenno Pag-IBIG no ania a loan ti maiyataday iti rekordmo',
+    pensionDesk: (agency) => `Damagen iti ${agency} maipapan iti rekord ti pensiyon ken iti Pag-IBIG maipapan iti MP2 savings`,
+    pensionPapers: (agency) => ['Umiso nga ID', `Rekord ti kontribusion iti ${agency}`, 'Detalye ti Pag-IBIG MP2 account wenno passbook, no adda'],
+    claimDesk: (agency) => `Damagem iti ${agency} maipapan iti claim ken dagiti kasapulan a rekord`,
+  },
+  en: {
+    privateDesk: 'Start at the billing and social service desks',
+    malasakitDesk: 'Start at the Malasakit Center desk',
+    atOrganization: 'at',
+    nextTreatment: ' and bring the next treatment schedule',
+    wageDesk: 'Start at the nearest DOLE Single Entry Assistance (SEnA) desk',
+    wagePapers: ['Employment dates and employer details', 'Payslips, time records, or contract', 'A written list of unpaid wages or final pay'],
+    wageScript: 'My wages or final pay have not been paid. How can I start a free SEnA request?',
+    livelihoodDesk: 'Start at your local Public Employment Service Office (PESO) or DOLE field office',
+    livelihoodPapers: ['Valid ID', 'A short livelihood or business plan', 'Estimated costs or price quotes for needed tools, if available'],
+    livelihoodScript: 'What livelihood help is available here, and what should I prepare to apply?',
+    loanDesk: 'Ask SSS, GSIS, or Pag-IBIG which loan fits your membership record',
+    pensionDesk: (agency) => `Ask ${agency} about your pension record and Pag-IBIG about MP2 savings`,
+    pensionPapers: (agency) => ['Valid ID', `${agency} contribution record`, 'Pag-IBIG MP2 account details or passbook, if available'],
+    claimDesk: (agency) => `Ask ${agency} about the claim and the records it needs`,
+  },
+};
+
 interface QuickStartActionCardProps {
   pillar: Pillar;
   language: Language;
@@ -210,36 +353,37 @@ interface QuickStartActionCardProps {
 
 export function QuickStartActionCard({ pillar, language, scenario, sector, organizationName, isPrivateHospital, hasMalasakitCenter }: QuickStartActionCardProps) {
   const text = copy[language];
+  const actions = actionCopy[language];
   const guide = text.guides[pillar];
   let destination = guide.destination;
   let papers = guide.papers;
   let script = guide.script;
   if (pillar === 'medical') {
-    if (isPrivateHospital) destination = language === 'en' ? 'Start at the billing and social service desks' : language === 'cebuano' ? 'Sugdi sa billing ug social service desk' : language === 'ilocano' ? 'Rugian iti billing ken social service desk' : 'Magsimula sa billing at social service desk';
-    else if (hasMalasakitCenter) destination = language === 'en' ? 'Start at the Malasakit Center desk' : language === 'cebuano' ? 'Sugdi sa Malasakit Center desk' : language === 'ilocano' ? 'Rugian iti Malasakit Center desk' : 'Magsimula sa Malasakit Center desk';
-    if (organizationName) destination += language === 'en' ? ` at ${organizationName}` : ` sa ${organizationName}`;
-    if (scenario === 'dialysis' || scenario === 'chemotherapy') destination += language === 'en' ? ' and bring the next treatment schedule' : language === 'cebuano' ? ' ug dad-a ang iskedyul sa sunod nga tambal' : language === 'ilocano' ? ' ken dalusen ti sumaruno a iskedyul ti panagagas' : ' at dalhin ang iskedyul ng susunod na gamutan';
+    if (isPrivateHospital) destination = actions.privateDesk;
+    else if (hasMalasakitCenter) destination = actions.malasakitDesk;
+    if (organizationName) destination += ` ${actions.atOrganization} ${organizationName}`;
+    if (scenario === 'dialysis' || scenario === 'chemotherapy') destination += actions.nextTreatment;
   }
   if (pillar === 'education' && organizationName) destination += `: ${organizationName}`;
   if (pillar === 'worker' && scenario === 'wages') {
-    destination = language === 'en' ? 'Start at the nearest DOLE Single Entry Assistance (SEnA) desk' : language === 'cebuano' ? 'Sugdi sa pinakaduol nga DOLE SEnA desk' : language === 'ilocano' ? 'Rugian iti asideg a DOLE SEnA desk' : 'Magsimula sa pinakamalapit na DOLE SEnA desk';
-    papers = language === 'en' ? ['Employment dates and employer details', 'Payslips, time records, or contract', 'A written list of unpaid wages or final pay'] : language === 'cebuano' ? ['Mga petsa sa trabaho ug ngalan sa employer', 'Payslip, time record, o kontrata', 'Lista sa wala mabayri nga sweldo o final pay'] : language === 'ilocano' ? ['Petsa ti panagtrabaho ken nagan ti employer', 'Payslip, time record, wenno kontrata', 'Listaan ti saan a nabayadan a sueldo wenno final pay'] : ['Petsa ng trabaho at detalye ng employer', 'Payslip, time record, o kontrata', 'Nakasulat na listahan ng hindi nabayarang sahod o final pay'];
-    script = language === 'en' ? 'My wages or final pay have not been paid. How can I start a free SEnA request?' : language === 'cebuano' ? 'Wala pa nabayri ang akong sweldo o final pay. Unsaon nako pagsugod sa libre nga SEnA?' : language === 'ilocano' ? 'Saan pay a nabayadan ti sueldo wenno final pay ko. Kasano ti panagrugi iti libre a SEnA?' : 'Hindi pa po bayad ang sahod o final pay ko. Paano po magsimula sa libreng SEnA?';
+    destination = actions.wageDesk;
+    papers = actions.wagePapers;
+    script = actions.wageScript;
   }
   if (pillar === 'worker' && scenario === 'livelihood') {
-    destination = language === 'en' ? 'Start at your local Public Employment Service Office (PESO) or DOLE field office' : language === 'cebuano' ? 'Sugdi sa inyong Public Employment Service Office (PESO) o DOLE field office' : language === 'ilocano' ? 'Rugian iti Public Employment Service Office (PESO) wenno DOLE field office iti lugarmo' : 'Magsimula sa Public Employment Service Office (PESO) o DOLE field office sa lugar mo';
-    papers = language === 'en' ? ['Valid ID', 'A short livelihood or business plan', 'Estimated costs or price quotes for needed tools, if available'] : language === 'cebuano' ? ['Balidong ID', 'Mubo nga plano sa panginabuhian o negosyo', 'Gibanabanang gasto o presyo sa mga gamit, kon anaa'] : language === 'ilocano' ? ['Umiso nga ID', 'Ababa a plano ti pangbiag wenno negosyo', 'Pagarup a gastos wenno presyo dagiti kasapulan a gamit, no adda'] : ['Valid ID', 'Maikling plano sa kabuhayan o negosyo', 'Tantiyang gastos o presyo ng kailangang gamit kung mayroon'];
-    script = language === 'en' ? 'What livelihood help is available here, and what should I prepare to apply?' : language === 'cebuano' ? 'Unsang tabang sa panginabuhian ang anaa dinhi, ug unsay akong andamon sa pag-apply?' : language === 'ilocano' ? 'Ania a tulong iti pangbiag ti adda ditoy, ken ania ti isaganaak no ag-aplayak?' : 'Anong tulong pangkabuhayan ang mayroon dito, at ano ang ihahanda ko para mag-apply?';
+    destination = actions.livelihoodDesk;
+    papers = actions.livelihoodPapers;
+    script = actions.livelihoodScript;
   }
-  if (pillar === 'worker' && scenario === 'loans') destination = language === 'en' ? 'Ask SSS, GSIS, or Pag-IBIG which loan fits your membership record' : language === 'cebuano' ? 'Pangutana sa SSS, GSIS, o Pag-IBIG kon unsang loan ang angay sa imong rekord' : language === 'ilocano' ? 'Damagem iti SSS, GSIS, wenno Pag-IBIG no ania a loan ti maiyataday iti rekordmo' : 'Itanong sa SSS, GSIS, o Pag-IBIG kung aling loan ang tugma sa record mo';
+  if (pillar === 'worker' && scenario === 'loans') destination = actions.loanDesk;
   if (pillar === 'worker' && scenario === 'pension_savings') {
     const agency = sector === 'government' ? 'GSIS' : 'SSS';
-    destination = language === 'en' ? `Ask ${agency} about your pension record and Pag-IBIG about MP2 savings` : language === 'cebuano' ? `Pangutana sa ${agency} bahin sa pension record ug sa Pag-IBIG bahin sa MP2 savings` : language === 'ilocano' ? `Damagen iti ${agency} maipapan iti rekord ti pensiyon ken iti Pag-IBIG maipapan iti MP2 savings` : `Itanong sa ${agency} ang pension record at sa Pag-IBIG ang MP2 savings`;
-    papers = language === 'en' ? ['Valid ID', `${agency} contribution record`, 'Pag-IBIG MP2 account details or passbook, if available'] : language === 'cebuano' ? ['Balidong ID', `Rekord sa hulog sa ${agency}`, 'Detalye sa Pag-IBIG MP2 account o passbook, kon anaa'] : language === 'ilocano' ? ['Umiso nga ID', `Rekord ti kontribusion iti ${agency}`, 'Detalye ti Pag-IBIG MP2 account wenno passbook, no adda'] : ['Valid ID', `Rekord ng hulog sa ${agency}`, 'Detalye ng Pag-IBIG MP2 account o passbook kung mayroon'];
+    destination = actions.pensionDesk(agency);
+    papers = actions.pensionPapers(agency);
   }
   if (pillar === 'worker' && scenario !== 'wages' && scenario !== 'livelihood' && scenario !== 'loans' && scenario !== 'pension_savings') {
     const agency = sector === 'government' ? 'GSIS' : 'SSS';
-    destination = language === 'en' ? `Ask ${agency} about the claim and the records it needs` : language === 'cebuano' ? `Pangutana sa ${agency} bahin sa claim ug mga rekord nga gikinahanglan` : language === 'ilocano' ? `Damagem iti ${agency} maipapan iti claim ken dagiti kasapulan a rekord` : `Itanong sa ${agency} ang tungkol sa claim at mga rekord na kailangan`;
+    destination = actions.claimDesk(agency);
   }
 
   return <section aria-labelledby={`quick-start-${pillar}`} className="rounded-2xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 sm:p-5 space-y-4">

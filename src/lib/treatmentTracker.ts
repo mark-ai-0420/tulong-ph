@@ -1,4 +1,4 @@
-import type { Language } from '@/types/assistance';
+import type { LocalizedMap } from '@/lib/i18n';
 
 export type TreatmentCategory = 'hemodialysis' | 'peritoneal_dialysis' | 'chemotherapy';
 
@@ -31,10 +31,10 @@ export interface TreatmentQuotaCalculation {
   isGlExpiringSoon: boolean;
   isGlExpired: boolean;
   alertAdvice: {
-    lowQuota: Record<Language, string>;
-    exhausted: Record<Language, string>;
-    glExpiringSoon: Record<Language, string>;
-    glExpired: Record<Language, string>;
+    lowQuota: LocalizedMap<string>;
+    exhausted: LocalizedMap<string>;
+    glExpiringSoon: LocalizedMap<string>;
+    glExpired: LocalizedMap<string>;
   };
 }
 

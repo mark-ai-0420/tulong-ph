@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import type { Language } from '@/lib/i18n';
 import { getWipeGeneration, isWipeFailedFrozen, isWipingInProgress } from '@/lib/storage';
 
 function isWipeBlockingWorksheet() {
@@ -9,9 +10,10 @@ export function canUseWorksheet(generation: number) {
   return generation === getWipeGeneration() && !isWipeBlockingWorksheet();
 }
 
-export const worksheetPrivacyNotice = {
+export const worksheetPrivacyNotice: Record<Language, string> = {
   taglish: 'Nakatago ang worksheet habang nakahinto ang paggamit ng saved data para sa privacy.',
   cebuano: 'Gitago ang worksheet samtang gipahunong ang paggamit sa na-save nga datos aron mapanalipdan ang pribasiya.',
+  hil: 'Ginatago ang worksheet samtang ginapundo ang paggamit sang natago nga datos para sa imo pribasiya.',
   ilocano: 'Nailemmeng ti worksheet bayat a naisardeng ti panagusar iti naidulin a datos para iti kinapribado.',
   en: 'The worksheet is hidden while access to saved data is paused for privacy.',
 };

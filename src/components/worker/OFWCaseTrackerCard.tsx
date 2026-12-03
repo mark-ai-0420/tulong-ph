@@ -2,7 +2,7 @@
 
 import { Check, Clipboard, FileText, Phone } from 'lucide-react';
 import { useId, useState } from 'react';
-import type { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 import {
   calculateOFWEntitlements,
   OFW_CASE_MILESTONES,
@@ -75,27 +75,28 @@ const copy = {
     hotline: 'Call the DMW/OWWA 24/7 Public Assistance Desk', call: 'Call 1348', letter: 'Formal notice to local agency', letterHint: 'Fill in the name and agency above before copying the draft.', copy: 'Copy letter', copied: 'Letter copied.', copyFailed: 'Could not copy. Select and copy the draft manually.',
     current: 'Current step', missing: 'Not provided', saved: 'This data stays in this browser. Avoid saving sensitive details on a shared computer.',
   },
-} satisfies Record<Language, Record<string, string | string[]>>;
+} satisfies LocalizedMap<Record<string, string | string[]>>;
+const copyByLanguage: LocalizedMap<typeof copy.taglish> = copy;
 
-const caseTypes: Record<Language, Record<OFWCaseType, string>> = {
+const caseTypes: LocalizedMap<Record<OFWCaseType, string>> = {
   taglish: { repatriation: 'Repatriation', unpaid_salaries: 'Unpaid salaries', maltreatment: 'Maltreatment', medical_emergency: 'Medical emergency', seafarer_disability: 'Seafarer disability' },
   cebuano: { repatriation: 'Pagpauli', unpaid_salaries: 'Wala mabayri nga sweldo', maltreatment: 'Pagmaltrato', medical_emergency: 'Medical emergency', seafarer_disability: 'Kakulangan sa seafarer' },
   ilocano: { repatriation: 'Panagawid', unpaid_salaries: 'Sahod a saan a nabayadan', maltreatment: 'Panangmaltrato', medical_emergency: 'Emergency medikal', seafarer_disability: 'Disability ti seafarer' },
   en: { repatriation: 'Repatriation', unpaid_salaries: 'Unpaid salaries', maltreatment: 'Maltreatment', medical_emergency: 'Medical emergency', seafarer_disability: 'Seafarer disability' },
 };
-const contractStatuses: Record<Language, Record<OFWContractStatus, string>> = {
+const contractStatuses: LocalizedMap<Record<OFWContractStatus, string>> = {
   taglish: { verified_dmw: 'Verified by DMW', unverified_direct_hire: 'Unverified direct hire', tourist_irregular: 'Tourist or irregular status', expired: 'Expired' },
   cebuano: { verified_dmw: 'Gikumpirma sa DMW', unverified_direct_hire: 'Wala gikumpirma nga direct hire', tourist_irregular: 'Tourist o irregular nga kahimtang', expired: 'Expired' },
   ilocano: { verified_dmw: 'Napaneknekan ti DMW', unverified_direct_hire: 'Saan a napaneknekan a direct hire', tourist_irregular: 'Tourist wenno irregular a kasasaad', expired: 'Nagpaso' },
   en: { verified_dmw: 'Verified by DMW', unverified_direct_hire: 'Unverified direct hire', tourist_irregular: 'Tourist or irregular status', expired: 'Expired' },
 };
-const owwaStatuses: Record<Language, Record<OFWOwwaStatus, string>> = {
+const owwaStatuses: LocalizedMap<Record<OFWOwwaStatus, string>> = {
   taglish: { active: 'Active', inactive: 'Inactive', undocumented_non_member: 'Undocumented non-member' },
   cebuano: { active: 'Aktibo', inactive: 'Dili aktibo', undocumented_non_member: 'Walay dokumento ug dili miyembro' },
   ilocano: { active: 'Aktibo', inactive: 'Saan nga aktibo', undocumented_non_member: 'Awan dokumento ken saan a miembro' },
   en: { active: 'Active', inactive: 'Inactive', undocumented_non_member: 'Undocumented non-member' },
 };
-const milestones: Record<Language, Record<OFWCaseMilestone, string>> = {
+const milestones: LocalizedMap<Record<OFWCaseMilestone, string>> = {
   taglish: { reported: 'Naitala', agency_contacted: 'Nakontak ang agency', mwo_case_opened: 'Nabuksan ang MWO case', assistance_approved: 'Naaprubahan ang tulong', repatriated: 'Nakauwi na', settled: 'Naayos na' },
   cebuano: { reported: 'Narekord', agency_contacted: 'Nakontak ang agency', mwo_case_opened: 'Giablihan ang MWO case', assistance_approved: 'Gi-aprubahan ang tabang', repatriated: 'Nauli na', settled: 'Nasulbad na' },
   ilocano: { reported: 'Nairekord', agency_contacted: 'Nakontak ti agency', mwo_case_opened: 'Nalukatan ti MWO case', assistance_approved: 'Naaprobaran ti tulong', repatriated: 'Nakadanon iti pagtaengan', settled: 'Naurnos ti kaso' },
@@ -109,7 +110,7 @@ function makeAgencyLetter(record: OFWCaseRecord, language: Language): string {
   const name = record.ofwName || '____________________________';
   const employer = record.foreignEmployer || '____________________________';
   const location = record.countryOrVessel || '____________________________';
-  const caseName = caseTypes[language][record.caseType];
+  const caseName = (caseTypes[language] ?? caseTypes.taglish)[record.caseType];
   if (language === 'cebuano') return `Petsa: ____________________\n\nNgadto sa: ${agency}\n\nSubject: Pormal nga pahibalo ug hangyo og tabang\n\nAko si ${name}, bahin sa akong trabaho sa ${employer} sa ${location}. Nagsulat ko bahin sa ${caseName}. Palihog kumpirmahi sa pagsulat ang pagdawat niini ug ipahibalo ang mga lakang nga inyong buhaton. Palihog tabangi ang pagkoordinar sa DMW/MWO ug pagpreserbar sa may kalabotan nga rekord ug ebidensya.\n\nAng pahibalo sa posibleng responsibilidad ubos sa RA 8042/10022 dili pinal nga legal nga konklusyon. Palihog ipasusi ang mga kamatuoran ug kontrata sa DMW o NLRC.\n\nMatinahuron,\n${name}\n\nContact: ____________________`;
   if (language === 'ilocano') return `Petsa: ____________________\n\nPara iti: ${agency}\n\nSubject: Pormal a pannakaaammo ken kiddaw a tulong\n\nSiak ni ${name}, a nagtrabaho iti babaen ni ${employer} idiay ${location}. Agsurat ak maipanggep iti ${caseName}. Pangngaasiyo ta pasingkedan iti surat ti panangawat iti daytoy ken ibaga dagiti addang nga aramidenyo. Tulonganyo ti panagkoordinar iti DMW/MWO ken ti panangsalaknib kadagiti rekord ken pammaneknek a mainaig.\n\nTi pannakaaammo maipanggep iti mabalin a responsabilidad iti babaen ti RA 8042/10022 ket saan a pinal a legal a konklusyon. Ipaamiris dagiti kinapudno ken kontrata iti DMW wenno NLRC.\n\nAgyamanak,\n${name}\n\nContact: ____________________`;
   if (language === 'en') return `Date: ____________________\n\nTo: ${agency}\n\nSubject: Formal notice and request for assistance\n\nI am ${name}, in connection with my employment with ${employer} in ${location}. I am writing about ${caseName}. Please confirm receipt in writing and advise what steps your agency will take. Please assist with coordination with DMW/MWO and preserve relevant records and evidence.\n\nThis notice of possible responsibility under RA 8042/10022 is not a final legal conclusion. Please have DMW or NLRC assess the facts and contract.\n\nSincerely,\n${name}\n\nContact: ____________________`;
@@ -124,11 +125,15 @@ interface Props {
 }
 
 export function OFWCaseTrackerCard({ record, onChange, language = 'taglish', readOnly = false }: Props) {
-  const text = copy[language];
+  const text = copyByLanguage[language] ?? copyByLanguage.taglish;
   const id = useId().replaceAll(':', '');
   const [copyStatus, setCopyStatus] = useState('');
   const entitlements = calculateOFWEntitlements(record);
-  const advice = entitlements.advice[language];
+  const advice = entitlements.advice[language] ?? entitlements.advice.taglish;
+  const caseLabels = caseTypes[language] ?? caseTypes.taglish;
+  const contractLabels = contractStatuses[language] ?? contractStatuses.taglish;
+  const owwaLabels = owwaStatuses[language] ?? owwaStatuses.taglish;
+  const milestoneLabels = milestones[language] ?? milestones.taglish;
   const checkedCount = checklistKeys.filter(key => record.checklist[key]).length;
   const fieldClass = 'min-h-[44px] w-full rounded-xl border border-[#C9C5B8] bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900';
   const fieldLabel = 'block text-sm font-semibold text-slate-800';
@@ -151,8 +156,8 @@ export function OFWCaseTrackerCard({ record, onChange, language = 'taglish', rea
   const detailValues: [string, string][] = [
     [text.name, record.ofwName], [text.category, record.category === 'sea_based' ? text.sea : text.land],
     [text.country, record.countryOrVessel], [text.employer, record.foreignEmployer], [text.agency, record.localAgency],
-    [text.caseType, caseTypes[language][record.caseType]], [text.contract, contractStatuses[language][record.contractStatus]],
-    [text.owwa, owwaStatuses[language][record.owwaStatus]], [text.dmwNumber, record.caseNumberDMW ?? ''],
+    [text.caseType, caseLabels[record.caseType]], [text.contract, contractLabels[record.contractStatus]],
+    [text.owwa, owwaLabels[record.owwaStatus]], [text.dmwNumber, record.caseNumberDMW ?? ''],
     [text.mwoNumber, record.caseNumberMWO ?? ''],
   ];
   if (record.owwaStatus === 'inactive') {
@@ -166,7 +171,7 @@ export function OFWCaseTrackerCard({ record, onChange, language = 'taglish', rea
         <h2 id={`${id}-title`} className="mt-1 text-xl font-bold text-slate-900">{text.title}</h2>
         <p className="mt-1 max-w-3xl text-sm leading-relaxed text-slate-600">{text.description}</p>
       </div>
-      <span className="inline-flex min-h-[36px] items-center rounded-full border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-950">{caseTypes[language][record.caseType]}</span>
+      <span className="inline-flex min-h-[36px] items-center rounded-full border border-blue-200 bg-blue-50 px-3 text-sm font-semibold text-blue-950">{caseLabels[record.caseType]}</span>
     </header>
 
     {readOnly ? <dl className="grid gap-x-4 gap-y-3 border-y border-[#E2DFD6] py-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -187,14 +192,14 @@ export function OFWCaseTrackerCard({ record, onChange, language = 'taglish', rea
     </div>}
 
     <div className="mt-5">
-      <div className="mb-2 flex items-center justify-between gap-3"><h3 className="font-bold text-slate-900">{text.progress}</h3><span className="text-sm text-slate-600">{text.current}: {milestones[language][record.currentMilestone]}</span></div>
+      <div className="mb-2 flex items-center justify-between gap-3"><h3 className="font-bold text-slate-900">{text.progress}</h3><span className="text-sm text-slate-600">{text.current}: {milestoneLabels[record.currentMilestone]}</span></div>
       <ol className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3" aria-label={text.progress}>
         {OFW_CASE_MILESTONES.map((milestone, index) => {
           const reached = index <= currentIndex;
-          const content = <><span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${reached ? 'border-emerald-800 bg-emerald-800 text-white' : 'border-slate-400 bg-white text-slate-600'}`}>{index < currentIndex ? <Check className="h-4 w-4" /> : index + 1}</span><span className="text-left text-sm font-semibold">{milestones[language][milestone]}</span></>;
+          const content = <><span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border ${reached ? 'border-emerald-800 bg-emerald-800 text-white' : 'border-slate-400 bg-white text-slate-600'}`}>{index < currentIndex ? <Check className="h-4 w-4" /> : index + 1}</span><span className="text-left text-sm font-semibold">{milestoneLabels[milestone]}</span></>;
           return <li key={milestone}>
             {readOnly ? <div aria-current={milestone === record.currentMilestone ? 'step' : undefined} className={`flex min-h-[44px] items-center gap-2 rounded-xl border px-3 ${milestone === record.currentMilestone ? 'border-blue-900 bg-blue-50 text-slate-950' : 'border-[#E2DFD6] text-slate-700'}`}>{content}</div>
-              : <button type="button" aria-current={milestone === record.currentMilestone ? 'step' : undefined} onClick={() => onChange(updateCaseMilestone(record, milestone, { title: milestones[language][milestone], agencyOrDesk: record.localAgency || undefined }))} className={`flex min-h-[44px] w-full items-center gap-2 rounded-xl border px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900 ${milestone === record.currentMilestone ? 'border-blue-900 bg-blue-50 text-slate-950' : 'border-[#E2DFD6] text-slate-700 hover:bg-[#FAF9F5]'}`}>{content}</button>}
+              : <button type="button" aria-current={milestone === record.currentMilestone ? 'step' : undefined} onClick={() => onChange(updateCaseMilestone(record, milestone, { title: milestoneLabels[milestone], agencyOrDesk: record.localAgency || undefined }))} className={`flex min-h-[44px] w-full items-center gap-2 rounded-xl border px-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-900 ${milestone === record.currentMilestone ? 'border-blue-900 bg-blue-50 text-slate-950' : 'border-[#E2DFD6] text-slate-700 hover:bg-[#FAF9F5]'}`}>{content}</button>}
           </li>;
         })}
       </ol>

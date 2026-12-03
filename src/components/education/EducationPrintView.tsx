@@ -9,7 +9,7 @@ import { canUseWorksheet, sharePdfOrText, useWorksheetPrivacy, worksheetPrivacyN
 import { LocationHierarchyFields } from '@/components/shared/LocationHierarchyFields';
 import { EducationSchoolAutocomplete } from './EducationSchoolAutocomplete';
 import type { StudentEducationProfile } from '@/types/education';
-import type { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 import type { StoredDocument } from '@/types/assistance';
 import { evaluateEducationAssistance } from '@/lib/educationEngine';
 import { generateEducationPacketPdf, savePdfDocument, type EducationWorksheetSelection } from '@/lib/pdfGenerator';
@@ -102,6 +102,7 @@ const jobseekerPrintCopy = {
     failed: 'PDF generation failed. You can still print the worksheet.',
   },
 };
+const jobseekerCopyByLanguage: LocalizedMap<typeof jobseekerPrintCopy.taglish> = jobseekerPrintCopy;
 
 export function EducationPrintView({
   profile,
@@ -114,7 +115,7 @@ export function EducationPrintView({
 }: Props) {
   const [selection, setSelection] = useState<EducationWorksheetSelection>(initialWorksheet);
   const isJobseeker = selection === 'first_time_jobseeker';
-  const jobseekerCopy = jobseekerPrintCopy[language];
+  const jobseekerCopy = jobseekerCopyByLanguage[language] ?? jobseekerCopyByLanguage.taglish;
   const worksheet = isJobseeker ? getFirstTimeJobseekerWorksheetContent(profile, language) : null;
   const [recipient, setRecipient] = useState('CHED / UniFAST Scholarship Coordinator');
   const [busy, setBusy] = useState(false);

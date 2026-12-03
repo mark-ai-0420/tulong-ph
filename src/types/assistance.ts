@@ -1,4 +1,4 @@
-export type Language = 'taglish' | 'cebuano' | 'ilocano' | 'en';
+export type { Language } from '@/lib/i18n';
 
 export type EmergencyCategory =
   | 'hospitalization'
