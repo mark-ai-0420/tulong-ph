@@ -402,8 +402,8 @@ export function TriageStep1Patient({
                     }`}
                   >
                     {RELATIONSHIP_OPTIONS.map((opt) => (
-                      <option key={getRelationshipLabel(opt, language)} value={opt}>
-                        {opt}
+                      <option key={opt} value={opt}>
+                        {getRelationshipLabel(opt, language)}
                       </option>
                     ))}
                   </select>
