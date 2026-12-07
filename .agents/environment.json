@@ -1,0 +1,3 @@
+{
+  "install": "if [ -x /usr/bin/google-chrome ] && [ -f \"$HOME/.bashrc\" ]; then sed -i '/case \\$- in/,/esac/d' \"$HOME/.bashrc\" 2>/dev/null || true; grep -qxF 'export CHROME_PATH=/usr/bin/google-chrome' \"$HOME/.bashrc\" || echo 'export CHROME_PATH=/usr/bin/google-chrome' >> \"$HOME/.bashrc\"; fi && pnpm install --frozen-lockfile && pnpm exec next typegen"
+}
