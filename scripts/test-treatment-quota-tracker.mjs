@@ -171,7 +171,7 @@ function getElements(node) {
   return [node, ...getElements(node.props?.children)];
 }
 
-async function renderTrackerCard({ savedTracker, medicalCase, language = 'en', readOnly = false }) {
+async function renderTrackerCard({ savedTracker, medicalCase, language = 'en', readOnly = false, todayIso }) {
   const source = await readFile(new URL('../src/components/triage/TreatmentQuotaTrackerCard.tsx', import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, {
     compilerOptions: {
@@ -204,7 +204,7 @@ async function renderTrackerCard({ savedTracker, medicalCase, language = 'en', r
     'lucide-react': icons,
     '@/lib/treatmentTracker': {
       addSessionEntry,
-      calculateTreatmentQuota,
+      calculateTreatmentQuota: tracker => calculateTreatmentQuota(tracker, todayIso),
       createDefaultTreatmentTracker,
       removeSessionEntry,
       resetCalendarYear,
@@ -241,6 +241,27 @@ async function renderTrackerCard({ savedTracker, medicalCase, language = 'en', r
   await new Promise(resolve => setImmediate(resolve));
   return { ...render(), writes, render: () => render().tree };
 }
+
+test('treatment quota card uses Taglish for Hiligaynon and Waray in all four alert branches', async () => {
+  const todayIso = '2026-01-01';
+  const cases = [
+    { sessionsCompleted: 150, glValidUntil: '2026-01-04', alerts: ['lowQuota', 'glExpiringSoon'] },
+    { sessionsCompleted: 156, glValidUntil: '2025-12-31', alerts: ['exhausted', 'glExpired'] },
+  ];
+  for (const { alerts, ...overrides } of cases) {
+    const savedTracker = { ...createDefaultTreatmentTracker('hemodialysis', 2026), ...overrides };
+    const fixture = { savedTracker, medicalCase: { category: 'dialysis' }, todayIso };
+    const taglish = await renderTrackerCard({ ...fixture, language: 'taglish' });
+    const advice = calculateTreatmentQuota(savedTracker, todayIso).alertAdvice;
+    const expectedAlerts = alerts.map(key => advice[key].taglish);
+    for (const language of ['hil', 'war']) {
+      const card = await renderTrackerCard({ ...fixture, language });
+      const renderedAlerts = getElements(card.tree).filter(element => element.props.role === 'alert');
+      assert.deepEqual(renderedAlerts.map(getTextContent), expectedAlerts, language);
+      assert.equal(JSON.stringify(card.tree), JSON.stringify(taglish.tree), language);
+    }
+  }
+});
 
 test('saved tracker adapts to the treatment category requested by the active case', async () => {
   const saved = {

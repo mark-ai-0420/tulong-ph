@@ -10,7 +10,7 @@ import {
   type TherapeuticCategory,
   type GenericMedicineItem,
 } from '@/lib/data/genericPrescriptionGuide';
-import type { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 
 interface GenericPrescriptionGuideCardProps {
   language: Language;
@@ -31,7 +31,7 @@ const CATEGORY_ORDER: TherapeuticCategory[] = [
   'other',
 ];
 
-const COPY: Record<Language, {
+const COPY: LocalizedMap<{
   title: string;
   intro: string;
   searchLabel: string;
@@ -215,7 +215,7 @@ const COPY: Record<Language, {
 };
 
 export const GenericPrescriptionChecklistPrintView: React.FC<GenericPrescriptionChecklistPrintViewProps> = ({ language }) => {
-  const copy = COPY[language];
+  const copy = COPY[language] ?? COPY.taglish;
   const checklist = getPrescriptionChecklist(language);
 
   return (
@@ -241,7 +241,7 @@ export const GenericPrescriptionChecklistPrintView: React.FC<GenericPrescription
 };
 
 export const GenericPrescriptionGuideCard: React.FC<GenericPrescriptionGuideCardProps> = ({ language }) => {
-  const copy = COPY[language];
+  const copy = COPY[language] ?? COPY.taglish;
   const checklist = getPrescriptionChecklist(language);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<TherapeuticCategory | 'all'>('all');

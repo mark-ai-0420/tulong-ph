@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowRight, BriefcaseBusiness, GraduationCap, HeartPulse } from 'lucide-react';
 import { saveSharedFamilyContext, type SharedFamilyContext } from '@/lib/storage';
-import type { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 
 const pillars = {
   medical: { label: 'Kalusugan at Ospital', Icon: HeartPulse },
@@ -22,14 +22,14 @@ interface Props {
   language?: Language;
 }
 
-const bridgeErrorMessages: Record<Language, string> = {
+const bridgeErrorMessages: LocalizedMap<string> = {
   taglish: 'Hindi nailipat ang detalye ng pamilya sa device dahil may nagaganap na wipe o restore. Subukan muli.',
   cebuano: 'Wala mabalhin ang detalye sa pamilya sa device tungod kay naay nagpadayon nga wipe o restore. Sulayi pag-usab.',
   ilocano: 'Saan a naiyakar ti detalye ti pamilia iti device gapu ta adda agdama a wipe wenno restore. Padasem manen.',
   en: 'Family details could not be transferred on this device right now. Please try again.',
 };
 
-const bridgeCtaLabels: Record<Language, { busy: string; idle: string }> = {
+const bridgeCtaLabels: LocalizedMap<{ busy: string; idle: string }> = {
   taglish: { busy: 'Sine-save ang detalye...', idle: 'Buksan at ilipat ang lokasyon at sektor' },
   cebuano: { busy: 'Gi-save ang detalye...', idle: 'Ablihi ug ibalhin ang lokasyon ug sektor' },
   ilocano: { busy: 'Mai-save ti detalye...', idle: 'Luktanna ken iyakar ti lokasion ken sektor' },

@@ -55,8 +55,82 @@ import { getNextLanguage, Language, translations } from '@/lib/i18n';
 import { X, Layers } from 'lucide-react';
 import { StackingInfographic } from '@/components/StackingInfographic';
 
+const copy: Record<Language, {
+  disclaimer: string;
+  infographic: string;
+  infographicIntro: string;
+  restorePaused: string;
+  bridgeNotice: string;
+  title: string;
+  accent: string;
+  start: string;
+}> = {
+  taglish: {
+    disclaimer: 'Disclaimer: Ang TulongPH ay isang independiyenteng civic utility at hindi ahensya ng gobyerno. Ang tulong pinansyal at mga Guarantee Letter ay eksklusibong ipinagkakaloob ng mga opisyal na hospital social workers (MSWD), DOH, DSWD, PCSO, at Senado alinsunod sa kanilang opisyal na proseso.',
+    infographic: '5-Hakbang Aid Infographic',
+    infographicIntro: 'Independiyenteng gabay ng TulongPH sa karaniwang sinusunod ng billing at MSWD ng ospital, depende sa pagsusuri ng inyong kaso.',
+    restorePaused: 'Nakahinto muna ang pag-save habang nire-restore ang backup.',
+    bridgeNotice: 'Na-load mula sa family context ang lokasyon at detalye ng sektor. Pakisuri bago magpatuloy.',
+    title: 'Huwag mawalan ng pag-asa.',
+    accent: 'May tulong ang gobyerno.',
+    start: 'Simulan ang Pagtutuos',
+  },
+  cebuano: {
+    disclaimer: 'Pahimangno: Ang TulongPH usa ka independente nga gamit para sa publiko ug dili ahensiya sa gobyerno. Ang opisyal nga hospital social workers (MSWD), DOH, DSWD, PCSO ug Senado ra ang motimbang ug mohatag og pinansiyal nga tabang ug mga Guarantee Letter subay sa ilang proseso.',
+    infographic: 'Lima ka Lakang sa Pagpangayo og Tabang',
+    infographicIntro: 'Independiyenteng giya sa TulongPH sa kasagarang han-ay nga gisunod sa billing ug MSWD sa ospital, depende sa pagsusi sa inyong kaso.',
+    restorePaused: 'Gipahunong una ang pagtipig samtang gibalik ang backup.',
+    bridgeNotice: 'Gikuha sa rekord sa pamilya ang lokasyon ug detalye sa sektor. Palihog susiha sa dili pa mopadayon.',
+    title: 'Ayaw kawad-i og paglaom.',
+    accent: 'Adunay tabang gikan sa gobyerno.',
+    start: 'Sugdi ang Pagkuwenta',
+  },
+  hil: {
+    disclaimer: 'Pahibalo: Ang TulongPH isa ka independente nga gamit para sa publiko kag indi ahensya sang gobyerno. Ang opisyal nga hospital social workers (MSWD), DOH, DSWD, PCSO kag Senado lang ang nagasusi kag nagahatag sang pinansyal nga bulig kag mga Guarantee Letter suno sa ila opisyal nga proseso.',
+    infographic: 'Lima ka Tikang sa Pagpangayo sang Bulig',
+    infographicIntro: 'Independiyente nga giya sang TulongPH sa masami nga ginasunod sang billing kag MSWD sang ospital, depende sa pag-usisa sang inyo kaso.',
+    restorePaused: 'Ginapundo anay ang pagtipig samtang ginabalik ang backup.',
+    bridgeNotice: 'Ginkuha sa rekord sang pamilya ang lokasyon kag mga detalye sang sektor. Palihog usisaa antes magpadayon.',
+    title: 'Indi madulaan sang paglaum.',
+    accent: 'May bulig halin sa gobyerno.',
+    start: 'Sugdi ang Pagkwenta',
+  },
+  war: {
+    disclaimer: 'Pahibaro: An TulongPH usa nga independyente nga gamit para ha publiko ngan diri ahensya han gobyerno. An mga opisyal nga social worker han ospital (MSWD), DOH, DSWD, PCSO ngan Senado la an nagsususi ngan naghahatag hin pinansyal nga bulig ngan Guarantee Letter sumala han ira proseso.',
+    infographic: 'Lima nga Lakang ha Paghangyo hin Bulig',
+    infographicIntro: 'Independyente nga giya han TulongPH ha kasagaran nga ginsusunod han billing ngan MSWD han ospital, depende ha pagsusi han iyo kaso.',
+    restorePaused: 'Ginpaundang anay an pagtipig samtang iginbabalik an backup.',
+    bridgeNotice: 'Ginkuha ha rekord han pamilya an lokasyon ngan mga detalye han sektor. Alayon, usisaha antes magpadayon.',
+    title: 'Ayaw kawad-i hin paglaom.',
+    accent: 'May bulig tikang ha gobyerno.',
+    start: 'Tikangi an Pagkwenta',
+  },
+  ilocano: {
+    disclaimer: 'Pakaammo: Ti TulongPH ket nawaya a ramit para iti publiko ken saan nga ahensia ti gobyerno. Dagiti opisial a hospital social worker (MSWD), DOH, DSWD, PCSO ken Senado laeng ti mangamiris ken mangted iti pinansial a tulong ken Guarantee Letter sigun iti opisial a proseso.',
+    infographic: 'Lima nga Addang iti Panagkiddaw iti Tulong',
+    infographicIntro: 'Nawaya a giya ti TulongPH iti gagangay a suroten ti billing ken MSWD ti ospital, depende iti panagsukimat iti kasoyo.',
+    restorePaused: 'Naisardeng ti panagidulin bayat a maisubli ti backup.',
+    bridgeNotice: 'Naala iti rekord ti pamilya ti lokasion ken detalye ti sektor. Pangngaasi a kitaen sakbay nga itultuloy.',
+    title: 'Dika maawanan iti namnama.',
+    accent: 'Adda tulong ti gobyerno.',
+    start: 'Rugian ti Panagkuenta',
+  },
+  en: {
+    disclaimer: 'Disclaimer: TulongPH is an independent civic utility and not a government agency. Financial aid and Guarantee Letters are evaluated and granted exclusively by official hospital social workers (MSWD), DOH, DSWD, PCSO, and the Senate.',
+    infographic: '5-Step Aid Infographic',
+    infographicIntro: 'An independent TulongPH guide to the sequence hospital billing and MSWD desks commonly follow, subject to assessment of your case.',
+    restorePaused: 'Saving is paused while a backup is being restored.',
+    bridgeNotice: 'Location and sector details were loaded from family context. Please review them before continuing.',
+    title: 'Never face a medical crisis alone.',
+    accent: 'Government aid is available.',
+    start: 'Start Triage',
+  },
+};
+
 export default function Home() {
   const [language, setLanguage] = useState<Language>('taglish');
+  const t = translations[language];
+  const text = copy[language];
   const [currentTab, setCurrentTab] = useState<string>('triage');
   const [initialPrintForm, setInitialPrintForm] = useState<MedicalPrintableForm>();
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
@@ -290,11 +364,10 @@ export default function Home() {
     } catch {
       manualWipe.current = false;
       setWiping(false);
-      setWipeError(language === 'taglish' ? 'Hindi kumpleto ang pagbura. Subukan muli; huwag iwan ang shared computer habang may saved data.' : 'Clearing is incomplete. Retry before leaving this shared computer.');
+      setWipeError(t.wipeIncomplete);
     }
   };
 
-  const t = translations[language];
   const readyDocsCount = documents.filter((d) => d.isCompliantUnder2MB).length;
 
   return (
@@ -303,9 +376,7 @@ export default function Home() {
         onToggleLanguage={handleToggleLanguage} readyDocCount={readyDocsCount}
         onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)} isManualWipePending={() => manualWipe.current}
       />} footer={<CivicFooter language={language} onTabChange={handleTabChange} onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)}
-        disclaimer={language === 'taglish'
-          ? 'Disclaimer: Ang TulongPH ay isang independiyenteng civic utility at hindi ahensya ng gobyerno. Ang tulong pinansyal at mga Guarantee Letter ay eksklusibong ipinagkakaloob ng mga opisyal na hospital social workers (MSWD), DOH, DSWD, PCSO, at Senado alinsunod sa kanilang opisyal na proseso.'
-          : 'Disclaimer: TulongPH is an independent civic utility and not a government agency. Financial aid and Guarantee Letters are evaluated and granted exclusively by official hospital social workers (MSWD), DOH, DSWD, PCSO, and the Senate.'}
+        disclaimer={text.disclaimer}
       />} overlays={<>
         <PisonetPrivacyDialog open={isPrivacyModalOpen} busy={wiping} cancelDisabled={writesFrozen} error={wipeError} language={language}
           titleId="privacy-modal-title" descriptionId="privacy-modal-desc"
@@ -315,18 +386,17 @@ export default function Home() {
         open={isInfographicModalOpen}
         onClose={() => setIsInfographicModalOpen(false)}
         titleId="infographic-modal-title"
+        descriptionId="infographic-modal-desc"
         className="fixed inset-0 m-auto w-[calc(100%_-_24px)] max-w-4xl max-h-[90dvh] rounded-2xl border border-[#E2DFD6] bg-white p-0 text-slate-900 shadow-xl backdrop:bg-slate-900/70 overflow-hidden"
       >
         <div className="flex flex-col max-h-[90dvh]">
           <div className="flex items-center justify-between p-4 sm:p-5 border-b border-[#E2DFD6] bg-[#FAF9F5]">
             <div>
               <h2 id="infographic-modal-title" className="text-base sm:text-lg font-bold text-slate-900">
-                {language === 'taglish' ? '5-Hakbang Aid Infographic' : '5-Step Aid Infographic'}
+                {text.infographic}
               </h2>
-              <p className="text-xs text-slate-600">
-                {language === 'taglish'
-                  ? 'Tamang pagkakasunod-sunod ng PhilHealth, Malasakit, PCSO, PACe, at DSWD'
-                  : 'Proper sequencing of PhilHealth, Malasakit, PCSO, PACe, and DSWD assistance'}
+              <p id="infographic-modal-desc" className="text-xs text-slate-600">
+                {text.infographicIntro}
               </p>
             </div>
             <button
@@ -363,23 +433,21 @@ export default function Home() {
       </>}>
       {privacyToast && <CivicStatusBanner language={language} onDismiss={() => setPrivacyToast(false)} />}
       {backupRestorePending && <p role="status" className="mb-4 rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 text-sm text-slate-900">
-        {language === 'taglish' ? 'Nakahinto muna ang pag-save habang nire-restore ang backup.' : 'Saving is paused while a backup is being restored.'}
+        {text.restorePaused}
       </p>}
       {bridgeNotice && <div role="status" className="mb-4 flex items-center gap-3 rounded-2xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] px-4 py-3 text-sm text-slate-900">
-        <p className="flex-1">{language === 'taglish'
-          ? 'Na-load mula sa family context ang lokasyon at detalye ng sektor. Pakisuri bago magpatuloy.'
-          : 'Location and sector details were loaded from family context. Please review them before continuing.'}</p>
-        <button type="button" onClick={() => setBridgeNotice(false)} aria-label={language === 'taglish' ? 'Isara ang abiso' : 'Dismiss notice'} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl hover:bg-white focus-ring">
+        <p className="flex-1">{text.bridgeNotice}</p>
+        <button type="button" onClick={() => setBridgeNotice(false)} aria-label={t.dismissNotice} className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl hover:bg-white focus-ring">
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>}
       {currentTab === 'triage' && <CivicHeroBanner language={language} badge={t.badgeOfficialData}
-        title={language === 'taglish' ? 'Huwag mawalan ng pag-asa.' : 'Never face a medical crisis alone.'}
-        accent={language === 'taglish' ? 'May tulong ang gobyerno.' : 'Government aid is available.'}
-        subtitle={t.appSubtitle} startHref="#triage-wizard-root" startLabel={language === 'taglish' ? 'Simulan ang Pagtutuos' : 'Start Triage'}
+        title={text.title}
+        accent={text.accent}
+        subtitle={t.appSubtitle} startHref="#triage-wizard-root" startLabel={text.start}
         onStart={() => { const target = document.getElementById('triage-wizard-root'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}
         onPrint={() => handleTabChange('print_forms')} thirdIcon={Layers}
-        thirdLabel={language === 'taglish' ? '5-Hakbang Aid Infographic' : '5-Step Aid Infographic'} onThird={() => setIsInfographicModalOpen(true)} />}
+        thirdLabel={text.infographic} onThird={() => setIsInfographicModalOpen(true)} />}
 
         {/* View Switcher Container hosting the 3 consolidated tabs */}
         <div

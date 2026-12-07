@@ -5,6 +5,145 @@ import { PatientProfile, RepresentativeProfile } from '@/types/assistance';
 
 import { Language, translations } from '@/lib/i18n';
 
+const copy = {
+  representativeDetails: {
+    taglish: 'Detalye ng Kinatawan / Kamag-anak',
+    cebuano: "Detalye sa Representante o Paryente",
+    hil: "Detalye sang Representante ukon Paryente",
+    war: "Detalye han Representante o Paryente",
+    ilocano: "Detalye ti Mangibagi wenno Kabagian",
+    en: "Representative's Details",
+  },
+  representativeName: {
+    taglish: 'Pangalan ng Kinatawan',
+    cebuano: "Tibuok Ngalan sa Representante",
+    hil: "Bug-os nga Ngalan sang Representante",
+    war: "Bug-os nga Ngaran han Representante",
+    ilocano: "Kompleto a Nagan ti Mangibagi",
+    en: "Representative's Full Name",
+  },
+  specifyRelationship: {
+    taglish: 'Pakitukoy ang relasyon:',
+    cebuano: "Isulti unsay relasyon:",
+    hil: "Isulat kon ano ang relasyon:",
+    war: "Isurat kon ano an relasyon:",
+    ilocano: "Ibaga ti pannakaikayamet:",
+    en: 'Specify relation:',
+  },
+  relationshipExample: {
+    taglish: 'Hal. Kinakapatid, Kapitbahay, Legal Guardian',
+    cebuano: "Pananglitan, silingan, igsoon sa pag-amuma, legal nga tig-atiman",
+    hil: "Halimbawa, kaingod, utod sa pag-atipan, legal nga manug-atipan",
+    war: "Pananglitan, amyaw, nag-aataman, o legal nga parabantay",
+    ilocano: "Kas pagarigan, kaarruba, legal a mangaywan, mangtaraken",
+    en: 'e.g. Legal Guardian, Neighbor, Foster Parent',
+  },
+  patientDetails: {
+    taglish: 'Detalye ng Pasyente',
+    cebuano: "Detalye sa Pasyente",
+    hil: "Detalye sang Pasyente",
+    war: "Detalye han Pasyente",
+    ilocano: "Detalye ti Pasiente",
+    en: "Patient's Demographics",
+  },
+  phonePrefix: {
+    taglish: 'Dapat magsimula sa 09',
+    cebuano: "Kinahanglang magsugod sa 09",
+    hil: "Dapat magsugod sa 09",
+    war: "Kinahanglan magtikang ha 09",
+    ilocano: "Masapul a mangrugi iti 09",
+    en: 'Must start with 09',
+  },
+  pinHint: {
+    taglish: '12 digits (opsyonal kung wala pa)',
+    cebuano: "12 ka numero (opsyonal)",
+    hil: "12 ka numero (kon may ara)",
+    war: "12 nga numero (kon may-ada)",
+    ilocano: "12 a digito (opsional)",
+    en: '12 digits (optional)',
+  },
+  eligibilityHeading: {
+    taglish: 'Mga Espesyal na Kwalipikasyon (Mag-check ng angkop):',
+    cebuano: "Mga Kwalipikasyon (markahi ang angay):",
+    hil: "Mga Kwalipikasyon (markahi ang nagakaigo):",
+    war: "Mga Kwalipikasyon (markahi an angay):",
+    ilocano: "Dagiti Kualipikasion (markaan ti maitutop):",
+    en: 'Special Categories & Eligibility Boosters:',
+  },
+  discountHint: {
+    taglish: '20% diskwento + 12% VAT exemption',
+    cebuano: "20% nga diskwento ug 12% nga eksemsiyon sa VAT",
+    hil: "20% nga diskwento kag 12% nga eksemsiyon sa VAT",
+    war: "20% nga diskwento ngan 12% nga eksemsiyon ha VAT",
+    ilocano: "20% a diskuento ken 12% nga eksemsion iti VAT",
+    en: '20% discount + VAT exempt',
+  },
+  pwdHint: {
+    taglish: 'May ID mula sa PDAO / LGU',
+    cebuano: "Adunay ID gikan sa PDAO / LGU",
+    hil: "May ID halin sa PDAO / LGU",
+    war: "May ID tikang ha PDAO / LGU",
+    ilocano: "Addaan iti balido nga ID ti PDAO / LGU",
+    en: 'With valid PDAO ID',
+  },
+  householdHint: {
+    taglish: 'Kasapi sa Pantawid Pamilya',
+    cebuano: "Miyembro sa Pantawid Pamilya",
+    hil: "Miembro sang Pantawid Pamilya",
+    war: "Miyembro han Pantawid Pamilya",
+    ilocano: "Miembro ti Pantawid Pamilya",
+    en: 'Pantawid Pamilya member',
+  },
+  ofwHint: {
+    taglish: 'May DMW/OWWA medical aid',
+    cebuano: "Posibleng medikal nga tabang gikan sa DMW/OWWA",
+    hil: "Posible nga bulig medikal halin sa DMW/OWWA",
+    war: "Posible nga bulig medikal tikang ha DMW/OWWA",
+    ilocano: "Posible a tulong medikal manipud iti DMW/OWWA",
+    en: 'Eligible for DMW/OWWA aid',
+  },
+  soloParent: {
+    taglish: 'Solo parent ang pasyente',
+    cebuano: "Solo parent ang pasyente",
+    hil: "Solo parent ang pasyente",
+    war: "Solo parent an pasyente",
+    ilocano: "Solo parent ti pasiente",
+    en: 'Patient is a solo parent',
+  },
+  soloParentHint: {
+    taglish: 'Maaaring may dagdag na education aid',
+    cebuano: "Mahimong may dugang nga tabang sa pag-eskwela",
+    hil: "Mahimo nga may dugang nga bulig sa pag-eskwela",
+    war: "Posible nga may dugang nga bulig ha pag-eskwela",
+    ilocano: "Mabalin nga adda pay tulong iti panagadal",
+    en: 'May help identify education aid',
+  },
+  next: {
+    taglish: 'Susunod: Detalye ng Ospital',
+    cebuano: "Sunod: Detalye sa Ospital",
+    hil: "Sunod: Detalye sang Ospital",
+    war: "Sunod: Detalye han Ospital",
+    ilocano: "Sumaruno: Detalye ti Ospital",
+    en: 'Next: Hospital & Case',
+  },
+  example: {
+    taglish: "Hal.",
+    cebuano: "Pananglitan:",
+    hil: "Halimbawa:",
+    war: "Pananglitan:",
+    ilocano: "Kas pagarigan:",
+    en: "e.g.",
+  },
+  senior: {
+    taglish: "Senior (RA 9994)",
+    cebuano: "Senior Citizen (RA 9994)",
+    hil: "Senior Citizen (RA 9994)",
+    war: "Senior Citizen (RA 9994)",
+    ilocano: "Senior Citizen (RA 9994)",
+    en: "Senior (RA 9994)",
+  },
+} satisfies Record<string, Record<Language, string>>;
+
 interface TriageStep1PatientProps {
   calculatedAge: number | undefined;
   patient: PatientProfile;
@@ -39,6 +178,82 @@ export const RELATIONSHIP_OPTIONS = [
   'Kinatawan / Legal Guardian or Caregiver',
   'Iba pa / Other',
 ] as const;
+
+const relationshipLabels: Record<Exclude<Language, 'taglish' | 'en'>, Record<(typeof RELATIONSHIP_OPTIONS)[number], string>> = {
+  cebuano: {
+    'Asawa / Spouse': 'Kapikas',
+    'Anak / Child': 'Anak',
+    'Magulang / Parent': 'Ginikanan',
+    'Kapatid / Sibling': 'Igsoon',
+    'Pamangkin / Niece or Nephew': 'Pag-umangkon',
+    'Apo / Grandchild': 'Apo',
+    'Lolo o Lola / Grandparent': 'Apohan',
+    'Bayaw o Hipag o Bilas / In-law': 'Bayaw, Hipag o Bilas',
+    'Tiyuhin o Tiyahin / Uncle or Aunt': 'Tiyo o Tiya',
+    'Pinsan / Cousin': 'Ig-agaw',
+    'Kinatawan / Legal Guardian or Caregiver': 'Legal nga Tig-atiman',
+    'Iba pa / Other': 'Uban pa',
+  },
+  hil: {
+    'Asawa / Spouse': 'Bana ukon Asawa',
+    'Anak / Child': 'Anak',
+    'Magulang / Parent': 'Ginikanan',
+    'Kapatid / Sibling': 'Utod',
+    'Pamangkin / Niece or Nephew': 'Hinablos',
+    'Apo / Grandchild': 'Apo',
+    'Lolo o Lola / Grandparent': 'Lolo ukon Lola',
+    'Bayaw o Hipag o Bilas / In-law': 'Bayaw, Hipag ukon Bilas',
+    'Tiyuhin o Tiyahin / Uncle or Aunt': 'Tiyo ukon Tiya',
+    'Pinsan / Cousin': 'Pakaisa',
+    'Kinatawan / Legal Guardian or Caregiver': 'Legal nga Manug-atipan',
+    'Iba pa / Other': 'Iban pa',
+  },
+  war: {
+    'Asawa / Spouse': 'Bana o Asawa',
+    'Anak / Child': 'Anak',
+    'Magulang / Parent': 'Iroy o Amay',
+    'Kapatid / Sibling': 'Bugto',
+    'Pamangkin / Niece or Nephew': 'Umangkon',
+    'Apo / Grandchild': 'Apo',
+    'Lolo o Lola / Grandparent': 'Lolo o Lola',
+    'Bayaw o Hipag o Bilas / In-law': 'Bayaw, Hipag o Bilas',
+    'Tiyuhin o Tiyahin / Uncle or Aunt': 'Tiyo o Tiya',
+    'Pinsan / Cousin': 'Patod',
+    'Kinatawan / Legal Guardian or Caregiver': 'Legal nga Parabantay o Nag-aataman',
+    'Iba pa / Other': 'Iba pa',
+  },
+  ilocano: {
+    'Asawa / Spouse': 'Asawa',
+    'Anak / Child': 'Anak',
+    'Magulang / Parent': 'Nagannak',
+    'Kapatid / Sibling': 'Kabsat',
+    'Pamangkin / Niece or Nephew': 'Kaankkan',
+    'Apo / Grandchild': 'Apo',
+    'Lolo o Lola / Grandparent': 'Lakay wenno Baket',
+    'Bayaw o Hipag o Bilas / In-law': 'Kabagian babaen iti Asawa',
+    'Tiyuhin o Tiyahin / Uncle or Aunt': 'Uliteg wenno Iket',
+    'Pinsan / Cousin': 'Kasinsin',
+    'Kinatawan / Legal Guardian or Caregiver': 'Legal a Mangaywan',
+    'Iba pa / Other': 'Sabali pay',
+  },
+};
+
+export function getRelationshipLabel(option: (typeof RELATIONSHIP_OPTIONS)[number], language: Language): string {
+  switch (language) {
+    case 'taglish': return option;
+    case 'en': return option.split(' / ')[1];
+    default: return relationshipLabels[language][option];
+  }
+}
+
+const ageText: Record<Language, (age: number) => string> = {
+  taglish: (age) => `Edad: ${age} taon`,
+  cebuano: (age) => `Edad: ${age} anyos`,
+  hil: (age) => `Edad: ${age} ka tuig`,
+  war: (age) => `Edad: ${age} anyos`,
+  ilocano: (age) => `Tawen: ${age}`,
+  en: (age) => `Age: ${age} yrs old`,
+};
 
 export function TriageStep1Patient({
   calculatedAge,
@@ -156,7 +371,7 @@ export function TriageStep1Patient({
           {!representative.isPatientHimself && (
             <div className="p-5 rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] space-y-4">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800">
-                {language === 'taglish' ? 'Detalye ng Kinatawan / Kamag-anak' : "Representative's Details"}
+                {copy.representativeDetails[language]}
               </h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -164,7 +379,7 @@ export function TriageStep1Patient({
                     htmlFor="rep-full-name"
                     className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1.5"
                   >
-                    {language === 'taglish' ? 'Pangalan ng Kinatawan' : "Representative's Full Name"} *
+                    {copy.representativeName[language]} *
                   </label>
                   <input
                     id="rep-full-name"
@@ -181,7 +396,7 @@ export function TriageStep1Patient({
                       clearFieldError('representativeFullName');
                     }}
                     onBlur={() => setTouched((prev) => ({ ...prev, representativeFullName: true }))}
-                    placeholder="e.g. Maria Santos Dela Cruz"
+                    placeholder={`${copy.example[language]} Maria Santos Dela Cruz`}
                     className={`w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border text-base sm:text-sm transition-colors focus:outline-hidden ${
                       isFieldInvalid('representativeFullName')
                         ? 'border-red-500 focus:ring-2 focus:ring-red-400 bg-red-50/20 text-red-950 placeholder-red-300'
@@ -220,7 +435,7 @@ export function TriageStep1Patient({
                   >
                     {RELATIONSHIP_OPTIONS.map((opt) => (
                       <option key={opt} value={opt}>
-                        {opt}
+                        {getRelationshipLabel(opt, language)}
                       </option>
                     ))}
                   </select>
@@ -231,7 +446,7 @@ export function TriageStep1Patient({
                         htmlFor="rep-relationship-other"
                         className="text-xs font-semibold text-slate-600 block mb-1"
                       >
-                        {language === 'taglish' ? 'Pakitukoy ang relasyon:' : 'Specify relation:'} *
+                        {copy.specifyRelationship[language]} *
                       </label>
                       <input
                         id="rep-relationship-other"
@@ -246,9 +461,7 @@ export function TriageStep1Patient({
                         onChange={(e) => handleCustomRelationChange(e.target.value)}
                         onBlur={() => setTouched((prev) => ({ ...prev, representativeRelationship: true }))}
                         placeholder={
-                          language === 'taglish'
-                            ? 'Hal. Kinakapatid, Kapitbahay, Legal Guardian'
-                            : 'e.g. Legal Guardian, Neighbor, Foster Parent'
+                          copy.relationshipExample[language]
                         }
                         className={`w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border text-base sm:text-sm transition-colors focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white ${
                           isFieldInvalid('representativeRelationship')
@@ -273,7 +486,7 @@ export function TriageStep1Patient({
           {/* Patient Details Form */}
           <div className="space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              {language === 'taglish' ? 'Detalye ng Pasyente' : "Patient's Demographics"}
+              {copy.patientDetails[language]}
             </h3>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -299,7 +512,7 @@ export function TriageStep1Patient({
                     clearFieldError('firstName');
                   }}
                   onBlur={() => setTouched((prev) => ({ ...prev, firstName: true }))}
-                  placeholder="e.g. Juan"
+                  placeholder={`${copy.example[language]} Juan`}
                   className={`w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border text-base sm:text-sm transition-colors focus:outline-hidden ${
                     isFieldInvalid('firstName')
                       ? 'border-red-500 focus:ring-2 focus:ring-red-400 bg-red-50/20 text-red-950 placeholder-red-300'
@@ -327,7 +540,7 @@ export function TriageStep1Patient({
                   autoComplete="off"
                   value={patient.middleName}
                   onChange={(e) => onUpdatePatient({ ...patient, middleName: e.target.value })}
-                  placeholder="e.g. Ramos"
+                  placeholder={`${copy.example[language]} Ramos`}
                   className="w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border border-slate-300 text-base sm:text-sm text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
                 />
               </div>
@@ -353,7 +566,7 @@ export function TriageStep1Patient({
                     clearFieldError('lastName');
                   }}
                   onBlur={() => setTouched((prev) => ({ ...prev, lastName: true }))}
-                  placeholder="e.g. Santos"
+                  placeholder={`${copy.example[language]} Santos`}
                   className={`w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border text-base sm:text-sm transition-colors focus:outline-hidden ${
                     isFieldInvalid('lastName')
                       ? 'border-red-500 focus:ring-2 focus:ring-red-400 bg-red-50/20 text-red-950 placeholder-red-300'
@@ -389,11 +602,11 @@ export function TriageStep1Patient({
                 {typeof calculatedAge === 'number' && calculatedAge >= 0 && (
                   <p className="text-xs mt-1 font-semibold text-slate-600 flex items-center gap-1">
                     <span>
-                      {language === 'taglish' ? `Edad: ${calculatedAge} taon` : `Age: ${calculatedAge} yrs old`}
+                      {ageText[language](calculatedAge)}
                     </span>
                     {calculatedAge >= 60 && (
                       <span className="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-xs font-bold">
-                        Senior (RA 9994)
+                        {copy.senior[language]}
                       </span>
                     )}
                   </p>
@@ -439,7 +652,7 @@ export function TriageStep1Patient({
                     </p>
                   ) : (
                     <p className="text-xs text-slate-600">
-                      {language === 'taglish' ? 'Dapat magsimula sa 09' : 'Must start with 09'}
+                      {copy.phonePrefix[language]}
                     </p>
                   )}
                   <span className={`text-xs font-mono shrink-0 ${patient.contactNumber?.length === 11 ? 'text-emerald-700 font-bold' : 'text-slate-600'}`}>
@@ -485,7 +698,7 @@ export function TriageStep1Patient({
                     </p>
                   ) : (
                     <p className="text-xs text-slate-600">
-                      {language === 'taglish' ? '12 digits (opsyonal kung wala pa)' : '12 digits (optional)'}
+                      {copy.pinHint[language]}
                     </p>
                   )}
                   {(patient.philhealthNumber || '').length > 0 && (
@@ -506,9 +719,7 @@ export function TriageStep1Patient({
             {/* Special Socioeconomic Qualifications */}
             <div className="pt-3 border-t border-slate-200">
               <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-3">
-                {language === 'taglish'
-                  ? 'Mga Espesyal na Kwalipikasyon (Mag-check ng angkop):'
-                  : 'Special Categories & Eligibility Boosters:'}
+                {copy.eligibilityHeading[language]}
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <label
@@ -535,7 +746,7 @@ export function TriageStep1Patient({
                       {t.isSenior}
                     </span>
                     <span className="text-xs text-slate-500 font-medium">
-                      {language === 'taglish' ? '20% diskwento + 12% VAT exemption' : '20% discount + VAT exempt'}
+                      {copy.discountHint[language]}
                     </span>
                   </div>
                 </label>
@@ -562,7 +773,7 @@ export function TriageStep1Patient({
                       {t.isPWD}
                     </span>
                     <span className="text-xs text-slate-500 font-medium">
-                      {language === 'taglish' ? 'May ID mula sa PDAO / LGU' : 'With valid PDAO ID'}
+                      {copy.pwdHint[language]}
                     </span>
                   </div>
                 </label>
@@ -591,7 +802,7 @@ export function TriageStep1Patient({
                       {t.is4Ps}
                     </span>
                     <span className="text-xs text-slate-500 font-medium">
-                      {language === 'taglish' ? 'Kasapi sa Pantawid Pamilya' : 'Pantawid Pamilya member'}
+                      {copy.householdHint[language]}
                     </span>
                   </div>
                 </label>
@@ -620,7 +831,7 @@ export function TriageStep1Patient({
                       {t.isOFW}
                     </span>
                     <span className="text-xs text-slate-500 font-medium">
-                      {language === 'taglish' ? 'May DMW/OWWA medical aid' : 'Eligible for DMW/OWWA aid'}
+                      {copy.ofwHint[language]}
                     </span>
                   </div>
                 </label>
@@ -639,10 +850,10 @@ export function TriageStep1Patient({
                     className="w-5 h-5 rounded text-blue-900 focus:ring-blue-500 shrink-0" />
                   <div>
                     <span className="text-xs sm:text-sm font-bold text-slate-900 block leading-tight">
-                      {language === 'taglish' ? 'Solo parent ang pasyente' : 'Patient is a solo parent'}
+                      {copy.soloParent[language]}
                     </span>
                     <span className="text-xs text-slate-500 font-medium">
-                      {language === 'taglish' ? 'Maaaring may dagdag na education aid' : 'May help identify education aid'}
+                      {copy.soloParentHint[language]}
                     </span>
                   </div>
                 </label>
@@ -667,7 +878,7 @@ export function TriageStep1Patient({
               type="submit"
               className="min-h-[44px] h-11 px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors inline-flex items-center justify-center gap-2 cursor-pointer focus-ring press-feedback"
             >
-              <span>{language === 'taglish' ? 'Susunod: Detalye ng Ospital' : 'Next: Hospital & Case'}</span>
+              <span>{copy.next[language]}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>

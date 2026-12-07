@@ -11,7 +11,7 @@ import {
   StoredDocument,
   ApplicationRecord,
 } from '@/types/assistance';
-import { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 import { buildBurialShareText, getBurialAidSheetContent } from '@/lib/medicalEmergencyGuides';
 import { canUseWorksheet, copyShareText, sharePdfOrText, useWorksheetPrivacy, worksheetPrivacyNotice } from '@/components/shared/useWorksheetPrivacy';
 import { GLCooldownTrackerCard } from '@/components/triage/GLCooldownTrackerCard';
@@ -163,6 +163,7 @@ const burialPrintCopy = {
     unavailable: 'Use Download PDF if sharing is unavailable here.',
   },
 };
+const burialCopyByLanguage: LocalizedMap<typeof burialPrintCopy.taglish> = burialPrintCopy;
 
 export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
   patient,
@@ -180,7 +181,7 @@ export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
 }) => {
   const [selectedForm, setSelectedForm] = useState<MedicalPrintableForm>(initialForm);
   const isBurialAid = selectedForm === 'burial_aid';
-  const burialCopy = burialPrintCopy[language];
+  const burialCopy = burialCopyByLanguage[language] ?? burialCopyByLanguage.taglish;
   const burialSheet = isBurialAid ? getBurialAidSheetContent(patient, representative, medicalCase, documents, language) : null;
   const isPrescriptionChecklist = selectedForm === 'prescription_checklist';
   const [includeVaultAttachments, setIncludeVaultAttachments] = useState(true);

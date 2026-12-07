@@ -12,6 +12,7 @@ import {
   shouldShowBurialGuide,
 } from '@/lib/medicalEmergencyGuides';
 import type { Language, MedicalCase, PatientProfile, RepresentativeProfile, StoredDocument } from '@/types/assistance';
+import type { LocalizedMap } from '@/lib/i18n';
 
 interface MedicalEmergencyGuidesCardProps {
   patient: PatientProfile;
@@ -56,7 +57,8 @@ const actions = {
     preview: 'Kitaen ti Dawat ti Tulong iti Panangitanem ken Checklist',
     print: 'Lukatan ti Burial Sheet iti Print Forms',
   },
-} satisfies Record<Language, Record<string, string>>;
+} satisfies LocalizedMap<Record<string, string>>;
+const actionsByLanguage: LocalizedMap<typeof actions.taglish> = actions;
 
 const cardClass = 'min-w-0 rounded-2xl border border-[#E2DFD6] bg-white p-5 shadow-xs';
 
@@ -64,7 +66,7 @@ function BurialGuide({
   patient, representative, medicalCase, documents, language, writesBlocked, onOpenPrintForm,
 }: MedicalEmergencyGuidesCardProps) {
   const guide = getBurialAidStackingGuide(language);
-  const labels = actions[language];
+  const labels = actionsByLanguage[language] ?? actionsByLanguage.taglish;
   const id = useId();
   const { suppressed, previewRef, fallbackRef, fallback, status, copy } = useWorksheetCopy({
     writesBlocked,

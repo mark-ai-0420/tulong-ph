@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy, Share2 } from 'lucide-react';
-import type { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 
 interface ShareChecklistCardProps {
   text: string;
@@ -10,7 +10,7 @@ interface ShareChecklistCardProps {
   idPrefix: string;
 }
 
-const copyText: Record<Language, {
+const copyText: LocalizedMap<{
   title: string;
   subtitle: string;
   buttonIdle: string;

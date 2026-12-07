@@ -18,6 +18,121 @@ import { TriageStep3Roadmap } from './triage/TriageStep3Roadmap';
 import { TriageAssistantModals } from './triage/TriageAssistantModals';
 import type { MedicalPrintableForm } from './PrintFormsView';
 
+const copy = {
+  requiredFirstName: {
+    taglish: 'Pakisulat ang first name ng pasyente',
+    cebuano: "Palihog isulat ang unang ngalan sa pasyente",
+    hil: "Palihog isulat ang una nga ngalan sang pasyente",
+    war: "Alayon igsurat an siyahan nga ngaran han pasyente",
+    ilocano: "Pangngaasim nga isurat ti umuna a nagan ti pasiente",
+    en: 'First name is required',
+  },
+  requiredLastName: {
+    taglish: 'Pakisulat ang last name ng pasyente',
+    cebuano: "Palihog isulat ang apelyido sa pasyente",
+    hil: "Palihog isulat ang apelyido sang pasyente",
+    war: "Alayon igsurat an apelyido han pasyente",
+    ilocano: "Pangngaasim nga isurat ti apelyido ti pasiente",
+    en: 'Last name is required',
+  },
+  requiredContact: {
+    taglish: 'Pakisulat ang contact number ng pasyente',
+    cebuano: "Palihog isulat ang numero sa pasyente",
+    hil: "Palihog isulat ang numero sang pasyente",
+    war: "Alayon igsurat an numero han telepono han pasyente",
+    ilocano: "Pangngaasim nga isurat ti numero ti telepono ti pasiente",
+    en: 'Contact number is required',
+  },
+  checkPatientDetails: {
+    taglish: 'Pakisuri ang mga pulang field bago magpatuloy.',
+    cebuano: "Palihog susiha ang mga kahon nga gimarkahan una mopadayon.",
+    hil: "Palihog usisaa ang mga kahon nga ginmarkahan antes magpadayon.",
+    war: "Alayon usisaha an mga kahon nga ginmarkahan antes magpadayon.",
+    ilocano: "Pangngaasim a kitaen dagiti nakamarka a kahon sakbay nga agtuloy.",
+    en: 'Please review the highlighted fields before continuing.',
+  },
+  requiredDiagnosis: {
+    taglish: 'Pakisulat ang diagnosis o karamdaman',
+    cebuano: "Palihog isulat ang diagnosis o sakit",
+    hil: "Palihog isulat ang diagnosis ukon balatian",
+    war: "Alayon igsurat an diagnosis o sakit",
+    ilocano: "Pangngaasim nga isurat ti diagnosis wenno sakit",
+    en: 'Diagnosis is required',
+  },
+  requiredHospital: {
+    taglish: 'Pakisulat ang pangalan ng ospital',
+    cebuano: "Palihog isulat ang ngalan sa ospital",
+    hil: "Palihog isulat ang ngalan sang ospital",
+    war: "Alayon igsurat an ngaran han ospital",
+    ilocano: "Pangngaasim nga isurat ti nagan ti ospital",
+    en: 'Hospital name is required',
+  },
+  requiredBill: {
+    taglish: 'Kailangang mas mataas sa ₱0 ang kabuuang hospital bill',
+    cebuano: "Kinahanglang labaw sa ₱0 ang kinatibuk-ang bayranan sa ospital",
+    hil: "Dapat labaw sa ₱0 ang kabug-usan nga balayran sa ospital",
+    war: "Kinahanglan labaw ha ₱0 an kabug-osan nga bayranon ha ospital",
+    ilocano: "Masapul a nasurok ngem ₱0 ti dagup ti bayadan iti ospital",
+    en: 'Total hospital bill must be greater than ₱0',
+  },
+  checkHospitalDetails: {
+    taglish: 'Pakisulat ang diagnosis, ospital, at kabuuang halaga ng bill bago magpatuloy.',
+    cebuano: "Palihog isulat ang diagnosis, ospital, ug kinatibuk-ang bayranan una mopadayon.",
+    hil: "Palihog isulat ang diagnosis, ospital, kag kabug-usan nga balayran antes magpadayon.",
+    war: "Alayon igsurat an diagnosis, ngaran han ospital, ngan kabug-osan nga bayranon antes magpadayon.",
+    ilocano: "Pangngaasim nga isurat ti diagnosis, nagan ti ospital, ken dagup ti bayadan sakbay nga agtuloy.",
+    en: 'Please provide the diagnosis, hospital name, and total bill before continuing.',
+  },
+  patientStep: {
+    taglish: 'Pasyente',
+    cebuano: "Pasyente",
+    hil: "Pasyente",
+    war: "Pasyente",
+    ilocano: "Pasiente",
+    en: 'Patient',
+  },
+  patientHint: {
+    taglish: 'Sino ang may sakit?',
+    cebuano: "Kinsa ang nasakit?",
+    hil: "Sin-o ang nagmasakit?",
+    war: "Hin-o an may sakit?",
+    ilocano: "Siasino ti masakit?",
+    en: 'Who is the patient?',
+  },
+  hospitalStep: {
+    taglish: 'Ospital at Bill',
+    cebuano: "Ospital ug Bayranan",
+    hil: "Ospital kag Balayran",
+    war: "Ospital ngan Bayranon",
+    ilocano: "Ospital ken Bayadan",
+    en: 'Hospital & Bill',
+  },
+  hospitalHint: {
+    taglish: 'Magkano ang babayaran?',
+    cebuano: "Pila ang bayranan?",
+    hil: "Pila ang balayran?",
+    war: "Pira an bayranon?",
+    ilocano: "Mano ti bayadan?",
+    en: 'How much is the bill?',
+  },
+  roadmapStep: {
+    taglish: 'Gabay sa Tulong',
+    cebuano: "Giya sa Tabang",
+    hil: "Giya sa Bulig",
+    war: "Giya ha Bulig",
+    ilocano: "Giya iti Tulong",
+    en: 'Aid Roadmap',
+  },
+  roadmapHint: {
+    taglish: 'Paano mababawasan?',
+    cebuano: "Unsaon pagpamenos sa bayranan?",
+    hil: "Paano mapanubo ang balayran?",
+    war: "Paonan-o maiibanan an bayranon?",
+    ilocano: "Kasano a mabassitan ti bayadan?",
+    en: 'Step-by-step aid',
+  },
+} satisfies Record<string, Record<Language, string>>;
+
 interface TriageWizardProps {
   patient: PatientProfile;
   representative: RepresentativeProfile;
@@ -260,25 +375,16 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
     const newErrors: Record<string, string> = {};
 
     if (!patient.firstName || !patient.firstName.trim()) {
-      newErrors.firstName =
-        language === 'taglish'
-          ? 'Pakisulat ang first name ng pasyente'
-          : 'First name is required';
+      newErrors.firstName = copy.requiredFirstName[language];
     }
 
     if (!patient.lastName || !patient.lastName.trim()) {
-      newErrors.lastName =
-        language === 'taglish'
-          ? 'Pakisulat ang last name ng pasyente'
-          : 'Last name is required';
+      newErrors.lastName = copy.requiredLastName[language];
     }
 
     const digitsOnly = (patient.contactNumber || '').replace(/\D/g, '');
     if (!patient.contactNumber || !patient.contactNumber.trim()) {
-      newErrors.contactNumber =
-        language === 'taglish'
-          ? 'Pakisulat ang contact number ng pasyente'
-          : 'Contact number is required';
+      newErrors.contactNumber = copy.requiredContact[language];
     } else if (digitsOnly.length !== 11 || !digitsOnly.startsWith('09')) {
       newErrors.contactNumber = t.errContactDigits;
     }
@@ -319,11 +425,7 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
       }
       setTouched((prev) => ({ ...prev, ...newTouched }));
 
-      setBannerError(
-        language === 'taglish'
-          ? 'Pakisuri ang mga pulang field bago magpatuloy.'
-          : 'Please review the highlighted fields before continuing.'
-      );
+      setBannerError(copy.checkPatientDetails[language]);
 
       const firstErrorId =
         !representative.isPatientHimself && newErrors.representativeFullName
@@ -375,24 +477,15 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
     const newErrors: Record<string, string> = {};
 
     if (!medicalCase.diagnosis || !medicalCase.diagnosis.trim()) {
-      newErrors.diagnosis =
-        language === 'taglish'
-          ? 'Pakisulat ang diagnosis o karamdaman'
-          : 'Diagnosis is required';
+      newErrors.diagnosis = copy.requiredDiagnosis[language];
     }
 
     if (!medicalCase.hospitalName || !medicalCase.hospitalName.trim()) {
-      newErrors.hospitalName =
-        language === 'taglish'
-          ? 'Pakisulat ang pangalan ng ospital'
-          : 'Hospital name is required';
+      newErrors.hospitalName = copy.requiredHospital[language];
     }
 
     if (!medicalCase.totalHospitalBill || medicalCase.totalHospitalBill <= 0) {
-      newErrors.totalHospitalBill =
-        language === 'taglish'
-          ? 'Kailangang mas mataas sa ₱0 ang kabuuang hospital bill'
-          : 'Total hospital bill must be greater than ₱0';
+      newErrors.totalHospitalBill = copy.requiredBill[language];
     }
 
     setErrors(newErrors);
@@ -405,11 +498,7 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
         totalHospitalBill: true,
       }));
 
-      setBannerError(
-        language === 'taglish'
-          ? 'Pakisulat ang diagnosis, ospital, at kabuuang halaga ng bill bago magpatuloy.'
-          : 'Please provide the diagnosis, hospital name, and total bill before continuing.'
-      );
+      setBannerError(copy.checkHospitalDetails[language]);
 
       const firstErrorId = newErrors.diagnosis
         ? 'case-diagnosis'
@@ -468,9 +557,9 @@ export const TriageWizard: React.FC<TriageWizardProps> = ({
         navigateToStep(step);
         setBannerError(null);
       }} steps={[
-        { title: language === 'taglish' ? 'Pasyente' : 'Patient', subtitle: language === 'taglish' ? 'Sino ang may sakit?' : 'Who is the patient?' },
-        { title: language === 'taglish' ? 'Ospital at Bill' : 'Hospital & Bill', subtitle: language === 'taglish' ? 'Magkano ang babayaran?' : 'How much is the bill?' },
-        { title: language === 'taglish' ? 'Gabay sa Tulong' : 'Aid Roadmap', subtitle: language === 'taglish' ? 'Paano mababawasan?' : 'Step-by-step aid' },
+        { title: copy.patientStep[language], subtitle: copy.patientHint[language] },
+        { title: copy.hospitalStep[language], subtitle: copy.hospitalHint[language] },
+        { title: copy.roadmapStep[language], subtitle: copy.roadmapHint[language] },
       ]} />
 
       {currentStep === 1 && (

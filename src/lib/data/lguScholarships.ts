@@ -1,5 +1,5 @@
 import type { StudentEducationProfile } from '@/types/education';
-import type { Language } from '@/lib/i18n';
+import type { BaseLanguage, Language, LocalizedMap } from '@/lib/i18n';
 
 export type LGUScholarshipJurisdiction = 'city_municipality' | 'province' | 'congressional_district';
 
@@ -411,9 +411,9 @@ export interface LGUScholarshipLocalizedDetails {
   applicationPeriod: string;
 }
 
-type RegionalLanguage = Exclude<Language, 'en'>;
+type RegionalLanguage = Exclude<BaseLanguage, 'en'>;
 
-const localizedDetails: Record<string, Record<RegionalLanguage, LGUScholarshipLocalizedDetails>> = {
+const localizedDetails: Record<string, Record<RegionalLanguage, LGUScholarshipLocalizedDetails> & Partial<Record<Exclude<Language, BaseLanguage>, LGUScholarshipLocalizedDetails>>> = {
   'qc-scholarship-program': {
     taglish: { grant: 'Nag-iiba ang grant ayon sa category. Ayon sa 2026 QC Excel guide, hanggang PHP 110,000 para sa tuition at PHP 50,000 stipend bawat school year.', eligibility: 'Dapat residente ng Quezon City at enrolled o accepted sa institusyong kinikilala ng lungsod. Hindi dapat tumatanggap ng ibang LGU scholarship. May dagdag na grade, income, o sector rules bawat category.', documents: 'Ihanda ang pinakabagong grades o transcript at proof of enrollment o acceptance. Depende sa category ang iba pang dokumento.', applicationPeriod: 'Tingnan ang QC eServices para sa kasalukuyang application call at deadline bawat category.' },
     cebuano: { grant: 'Nagkalahi ang grant depende sa category. Sumala sa 2026 QC Excel guide, hangtod PHP 110,000 para sa tuition ug PHP 50,000 nga stipend matag school year.', eligibility: 'Kinahanglan residente sa Quezon City ug naka-enrol o gidawat sa institusyong giila sa siyudad. Dili angay makadawat og laing LGU scholarship. Adunay dugang nga kondisyon sa grado, kita, o sektor matag category.', documents: 'Iandam ang pinakabag-ong grado o transcript ug pamatuod sa enrollment o pagdawat. Magdepende sa category ang ubang dokumento.', applicationPeriod: 'Susiha ang QC eServices para sa kasamtangang panawagan ug mga deadline sa matag category.' },
@@ -521,7 +521,9 @@ export function getLGUScholarshipDetails(program: LGUScholarshipProgram, languag
     };
   }
 
-  return localizedDetails[program.id]?.[language] ?? getLGUScholarshipDetails(program, 'en');
+  const details = localizedDetails[program.id];
+  const localized = details?.[language] ?? (language === 'hil' || language === 'war' ? details?.taglish : undefined);
+  return localized ?? getLGUScholarshipDetails(program, 'en');
 }
 
 const normalize = (value: string) => value.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/\s+/g, ' ');
@@ -604,7 +606,7 @@ export function generateLGUScholarshipLetterDraft(profile: LetterProfile, progra
   const office = safe(program.officeName);
   const scholarship = safe(program.name);
 
-  const copy: Record<Language, { date: string; recipient: string; subject: string; greeting: string; body: string; close: string }> = {
+  const copy: LocalizedMap<{ date: string; recipient: string; subject: string; greeting: string; body: string; close: string }> = {
     taglish: {
       date: 'Petsa',
       recipient: 'Para sa',
@@ -639,7 +641,7 @@ export function generateLGUScholarshipLetterDraft(profile: LetterProfile, progra
     },
   };
 
-  const letter = copy[language];
+  const letter = copy[language] ?? copy.taglish;
   return [
     `${letter.date}: ____________________`,
     `${letter.recipient}: ${office}`,

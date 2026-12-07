@@ -1,4 +1,5 @@
 import type { Language, MedicalCase, PatientProfile, RepresentativeProfile, StoredDocument } from '@/types/assistance';
+import type { LocalizedMap } from '@/lib/i18n';
 
 const blank = '________________________';
 const productionUrl = 'https://tulongph.vercel.app';
@@ -15,7 +16,7 @@ type PosCopy = {
   contactLabel: string;
 };
 
-const posCopy: Record<Language, PosCopy> = {
+const posCopy: LocalizedMap<PosCopy> = {
   en: {
     title: 'PhilHealth Point-of-Service (POS) / No-PhilHealth Emergency Guide',
     emergency: 'Emergency or serious case? Go straight to the emergency department. Under RA 10932 (Anti-Hospital Deposit Law), public and private facilities must provide appropriate initial treatment and stabilization without waiting for a deposit or registration paperwork.',
@@ -75,7 +76,7 @@ export function shouldShowBurialGuide(medicalCase: MedicalCase): boolean {
 }
 
 export function getPhilHealthPosGuide(patient: PatientProfile, medicalCase: MedicalCase, language: Language) {
-  const copy = posCopy[language];
+  const copy = posCopy[language] ?? posCopy.taglish;
   const paragraphs = [
     copy.emergency,
     copy.eligibility,
@@ -109,7 +110,7 @@ type BurialCopy = {
   freeReminder: string;
 };
 
-const burialCopy: Record<Language, BurialCopy> = {
+const burialCopy: LocalizedMap<BurialCopy> = {
   en: {
     title: 'Burial & Funeral Aid Stacking Guide',
     shareTitle: 'Funeral Assistance Checklist',
@@ -269,12 +270,12 @@ const burialCopy: Record<Language, BurialCopy> = {
 };
 
 export function getBurialAidStackingGuide(language: Language) {
-  const { title, documentTitle, documentNote, checklist, sections, disclaimer } = burialCopy[language];
+  const { title, documentTitle, documentNote, checklist, sections, disclaimer } = burialCopy[language] ?? burialCopy.taglish;
   return { title, documentTitle, documentNote, checklist, sections, disclaimer };
 }
 
 export function buildBurialShareText(language: Language): string {
-  const copy = burialCopy[language];
+  const copy = burialCopy[language] ?? burialCopy.taglish;
   return [
     copy.shareTitle,
     '',
@@ -295,7 +296,7 @@ export function getBurialAidSheetContent(
   documents: StoredDocument[],
   language: Language,
 ) {
-  const copy = burialCopy[language];
+  const copy = burialCopy[language] ?? burialCopy.taglish;
   const deceased = [patient.firstName, patient.middleName, patient.lastName].map(part => part?.trim()).filter(Boolean).join(' ');
   const { street, barangay, cityMunicipality, province, region } = patient.address;
   const address = [street, barangay, cityMunicipality, province, region].map(part => part?.trim()).filter(Boolean).join(', ');

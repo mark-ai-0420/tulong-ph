@@ -11,7 +11,7 @@ import {
   matchLGUScholarshipsToLocation,
   type LGUScholarshipJurisdiction,
 } from '@/lib/data/lguScholarships';
-import type { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 import type { StudentEducationProfile } from '@/types/education';
 
 type LocatedProfile = StudentEducationProfile & { province?: string; barangay?: string };
@@ -44,7 +44,7 @@ type Copy = {
   verify: string;
 };
 
-const copy: Record<Language, Copy> = {
+const copy: LocalizedMap<Copy> = {
   taglish: {
     heading: 'Local Iskolar Directory',
     intro: 'Mga local scholarship listing at inquiry office. Nagbabago ang grant at schedule. Kumpirmahin ang bukas na application call at eksaktong requirements sa opisina.',
@@ -172,7 +172,7 @@ export function LGUScholarshipDirectoryCard({ profile, language = 'taglish' }: {
   const [query, setQuery] = useState('');
   const [letterProgramId, setLetterProgramId] = useState('');
   const [copyStatus, setCopyStatus] = useState('');
-  const labels = copy[language];
+  const labels = copy[language] ?? copy.taglish;
   const matches = matchLGUScholarshipsToLocation(profile);
   const matchIds = new Set(matches.map(program => program.id));
   const filtered = filterLGUScholarships({ jurisdiction, query }).filter(program => locationScope === 'all' || matches.length === 0 || matchIds.has(program.id));

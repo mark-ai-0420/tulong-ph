@@ -10,6 +10,8 @@ import { getNextLanguage, Language, supportedLanguages, translations } from '@/l
 const compactLanguageNames: Record<Language, string> = {
   taglish: 'Taglish',
   cebuano: 'Bisaya',
+  hil: 'Ilonggo',
+  war: 'Waray',
   ilocano: 'Ilocano',
   en: 'English',
 };
@@ -73,7 +75,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   return (
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#E2DFD6] shadow-xs print:hidden">
       <div className="max-w-7xl 2xl:max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-6 xl:px-8">
-        <nav aria-label="Mga haligi ng tulong" className="grid grid-cols-3 gap-1 py-2 border-b border-[#E2DFD6]">
+        <nav aria-label={t.navPillarsAria} className="grid grid-cols-3 gap-1 py-2 border-b border-[#E2DFD6]">
           {[
             { href: '/', label: t.navPillarMedical },
             { href: '/edukasyon', label: t.navPillarEducation },
@@ -85,7 +87,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             </Link>
           ))}
         </nav>
-        <div className="flex items-center justify-between h-16 sm:h-20">
+        <div className="flex items-center justify-between lg:gap-2 h-16 sm:h-20">
           {/* Logo & Authoritative Civic Emblem */}
           <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
             <button
@@ -101,7 +103,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 font-medium hidden sm:block lg:hidden 2xl:block">
-                  Gabay sa Ayuda ng Gobyerno
+                  {t.navBrandSubtitle}
                 </p>
               </div>
             </button>
@@ -119,8 +121,8 @@ export const Navbar: React.FC<NavbarProps> = ({
 
           {/* Navigation Links - Desktop: Unified Segmented Rail (lg: 1024px+) */}
           <nav
-            className="hidden lg:flex items-center bg-[#F3F2EC] p-1 rounded-xl border border-[#E2DFD6] shrink-0"
-            aria-label="Main Navigation"
+            className="hidden lg:flex min-w-0 items-center bg-[#F3F2EC] p-1 rounded-xl border border-[#E2DFD6]"
+            aria-label={t.navMainAria}
           >
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -131,14 +133,14 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => onTabChange(item.id)}
-                  className={`relative h-11 min-h-[44px] px-2.5 xl:px-3.5 py-2 xl:py-2.5 rounded-lg text-xs xl:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 xl:gap-2 focus-ring cursor-pointer ${
+                  className={`relative h-11 min-h-[44px] min-w-0 px-2.5 xl:px-3.5 py-2 xl:py-2.5 rounded-lg text-xs xl:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 xl:gap-2 focus-ring cursor-pointer ${
                     isActive
                       ? 'bg-white text-slate-900 shadow-2xs border border-[#E2DFD6] font-bold'
                       : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 border border-transparent'
                   }`}
                 >
                   <Icon className={`w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 ${isActive ? 'text-blue-900' : 'text-slate-500'}`} aria-hidden="true" />
-                  <span>{item.label}</span>
+                  <span className="truncate">{item.label}</span>
                   {item.badge !== undefined && (
                     <span
                       className={`px-1.5 xl:px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${
@@ -200,9 +202,9 @@ export const Navbar: React.FC<NavbarProps> = ({
               const Icon = item.icon;
               const isActive = currentTab === item.id;
               const shortLabels: Record<string, Record<Language, string>> = {
-                triage: { taglish: 'Gabay', cebuano: 'Giya', ilocano: 'Giya', en: 'Navigator' },
-                print_forms: { taglish: 'Forms', cebuano: 'Porma', ilocano: 'Porma', en: 'Forms' },
-                directory: { taglish: 'Direktoryo', cebuano: 'Direktoryo', ilocano: 'Direktoryo', en: 'Directory' },
+                triage: { taglish: 'Gabay', cebuano: 'Giya', hil: 'Giya', war: 'Giya', ilocano: 'Giya', en: 'Navigator' },
+                print_forms: { taglish: 'Forms', cebuano: 'Porma', hil: 'Pormas', war: 'Porma', ilocano: 'Porma', en: 'Forms' },
+                directory: { taglish: 'Direktoryo', cebuano: 'Direktoryo', hil: 'Direktoryo', war: 'Direktoryo', ilocano: 'Direktoryo', en: 'Directory' },
               };
               const shortLabel = shortLabels[item.id]?.[language] || item.label;
               return (

@@ -18,12 +18,64 @@ function isLaunchServicesAvailable() {
   }
 }
 
-const LANGUAGE_CYCLE = ['taglish', 'cebuano', 'ilocano', 'en'];
+const LANGUAGE_CYCLE = ['taglish', 'cebuano', 'hil', 'war', 'ilocano', 'en'];
 const LANGUAGE_LABELS = {
   taglish: 'Tagalog / Taglish',
   cebuano: 'Cebuano / Bisaya',
+  hil: 'Hiligaynon / Ilonggo',
+  war: 'Waray / Waray-Waray',
   ilocano: 'Ilokano / Ilocano',
   en: 'English',
+};
+const HTML_LANGUAGES = { taglish: 'fil-PH', cebuano: 'ceb', hil: 'hil', war: 'war', ilocano: 'ilo', en: 'en-PH' };
+const MOBILE_WIDTHS = [320, 375, 390, 414];
+const REGIONAL_SWITCHER_LABELS = { hil: ['HIL', 'Ilonggo'], war: ['WAR', 'Waray'] };
+const VISAYAN_COPY = {
+  cebuano: {
+    medical: 'Ayaw kawad-i og paglaom. Adunay tabang gikan sa gobyerno.',
+    education: 'Ang-ang sa pagtungha',
+    worker: 'Lakang 1: Sektor ug mga hulog',
+    install: 'I-install ang TulongPH sa imong telepono',
+    installPlatforms: 'Pilia ang giya para sa imong aparato',
+    wipeControl: 'Papasa ang Tanang Datos (Pisonet / Shop Mode)',
+    wipeTitle: 'Papason ang Tanang Datos niining Computer?',
+    representative: 'Nag-aplay ako alang sa usa ka sakop sa pamilya',
+    self: 'Ako mismo ang pasyente',
+    relationships: ['Kapikas', 'Anak', 'Ginikanan', 'Igsoon', 'Pag-umangkon', 'Apo', 'Apohan', 'Bayaw, Hipag o Bilas', 'Tiyo o Tiya', 'Ig-agaw', 'Legal nga Tig-atiman', 'Uban pa'],
+    infographic: 'Lima ka Lakang sa Pagpangayo og Tabang',
+    infographicHeading: 'Giunsa pagpaminos ang bayranan sa ospital',
+    infographicNotice: 'Walay garantiya nga maaprobahan ang tabang.',
+  },
+  hil: {
+    medical: 'Indi madulaan sang paglaum. May bulig halin sa gobyerno.',
+    education: 'Lebel sang pag-eskwela',
+    worker: 'Tikang 1: Sektor kag mga hulog',
+    install: 'I-install ang TulongPH sa imo telepono',
+    installPlatforms: 'Pilia ang giya para sa imo aparato',
+    wipeControl: 'Panasa ang Tanan nga Datos (Pisonet / Shop Mode)',
+    wipeTitle: 'Panason ang Tanan nga Datos sa Sini nga Computer?',
+    representative: 'Nagaaplay ako para sa isa ka katapo sang pamilya',
+    self: 'Ako mismo ang pasyente',
+    relationships: ['Bana ukon Asawa', 'Anak', 'Ginikanan', 'Utod', 'Hinablos', 'Apo', 'Lolo ukon Lola', 'Bayaw, Hipag ukon Bilas', 'Tiyo ukon Tiya', 'Pakaisa', 'Legal nga Manug-atipan', 'Iban pa'],
+    infographic: 'Lima ka Tikang sa Pagpangayo sang Bulig',
+    infographicHeading: 'Paano mapanubo ang balayran sa ospital',
+    infographicNotice: 'Wala sing garantiya nga maaprobahan ang bulig.',
+  },
+  war: {
+    medical: 'Ayaw kawad-i hin paglaom. May bulig tikang ha gobyerno.',
+    education: 'Lebel han pag-eskwela',
+    worker: 'Lakang 1: Sektor ngan mga kontribusyon',
+    install: 'I-install an TulongPH ha imo cellphone',
+    installPlatforms: 'Pilia an giya para ha imo aparato',
+    wipeControl: 'Buraha an Ngatanan nga Datos (Pisonet)',
+    wipeTitle: 'Buburahon an Ngatanan nga Datos Hini nga Kompyuter?',
+    representative: 'Nag-aaplay ako para ha usa nga kapamilya',
+    self: 'Ako mismo an pasyente',
+    relationships: ['Bana o Asawa', 'Anak', 'Iroy o Amay', 'Bugto', 'Umangkon', 'Apo', 'Lolo o Lola', 'Bayaw, Hipag o Bilas', 'Tiyo o Tiya', 'Patod', 'Legal nga Parabantay o Nag-aataman', 'Iba pa'],
+    infographic: 'Lima nga Lakang ha Paghangyo hin Bulig',
+    infographicHeading: 'Paonan-o maibanan an baraydan ha ospital',
+    infographicNotice: 'Waray garantiya nga maaprubahan an bulig.',
+  },
 };
 
 async function getCurrentLanguage(page) {
@@ -36,11 +88,14 @@ async function getCurrentLanguage(page) {
 }
 
 async function assertLanguage(page, expected, description) {
+  const next = LANGUAGE_CYCLE[(LANGUAGE_CYCLE.indexOf(expected) + 1) % LANGUAGE_CYCLE.length];
+  const switcherLabel = `Current language: ${LANGUAGE_LABELS[expected]}. Switch to ${LANGUAGE_LABELS[next]}`;
   await page.waitForFunction(
-    languageLabel => document.querySelector('button[aria-label*="Switch to"]')?.getAttribute('aria-label')
-      ?.startsWith(`Current language: ${languageLabel}. Switch to `),
-    LANGUAGE_LABELS[expected],
+    ({ label, htmlLang }) => document.querySelector('button[aria-label*="Switch to"]')?.getAttribute('aria-label') === label
+      && document.documentElement.lang === htmlLang,
+    { label: switcherLabel, htmlLang: HTML_LANGUAGES[expected] },
   );
+  assert.equal(await page.locator('button[aria-label*="Switch to"]').getAttribute('title'), switcherLabel, `${description}: switcher title`);
   await page.waitForFunction(
     expectedLang => {
       const saved = localStorage.getItem('tulong_lang');
@@ -72,7 +127,7 @@ async function switchToLanguage(page, target) {
     assert.equal(
       await button.getAttribute('aria-label'),
       `Current language: ${LANGUAGE_LABELS[current]}. Switch to ${LANGUAGE_LABELS[next]}`,
-      'Language button advertises the next language in the four-way cycle',
+      'Language button advertises the next language in the six-language cycle',
     );
     await button.click();
     await page.waitForFunction(
@@ -169,6 +224,16 @@ async function assertPrivacyControls(page) {
 async function assertNoOverflow(page) {
   const sizes = await page.evaluate(() => ({ width: innerWidth, content: document.documentElement.scrollWidth }));
   assert.ok(sizes.content <= sizes.width, `Content ${sizes.content}px exceeds viewport ${sizes.width}px`);
+}
+
+async function assertViewportWidths(page, widths, check) {
+  const viewport = page.viewportSize();
+  for (const width of widths) {
+    await page.setViewportSize({ ...viewport, width });
+    await assertNoOverflow(page);
+    await check?.(width);
+  }
+  await page.setViewportSize(viewport);
 }
 
 async function assertStepCardLayout(page, route, step) {
@@ -300,7 +365,7 @@ async function assertLocationHierarchy(page, prefix) {
   assert.ok(barangays.includes('Daine I'));
   await page.fill(`#${prefix}-barangay`, 'Daine 1');
   assert.equal(await page.inputValue(`#${prefix}-barangay`), 'Daine I');
-  const wageReference = page.locator('[aria-label="Official regional wage reference"]');
+  const wageReference = page.locator('[aria-label="Opisyal na batayan ng sahod sa rehiyon"], [aria-label="Official regional wage reference"]');
   if (prefix === 'worker') {
     assert.equal(await wageReference.count(), 1, 'Worker location shows the official wage reference');
     assert.ok(await wageReference.isVisible(), 'Worker wage reference is visible after entering a location');
@@ -368,10 +433,58 @@ async function runCivicPillarTests(browser, baseUrl) {
   for (const language of LANGUAGE_CYCLE) {
     await switchToLanguage(page, language);
     await assertLanguage(page, language, `Education route selects ${language}`);
+    const regional = VISAYAN_COPY[language];
+    if (regional) {
+      await page.getByLabel(regional.education, { exact: true }).waitFor();
+      await assertViewportWidths(page, MOBILE_WIDTHS);
+    }
     await page.goto(`${baseUrl}/manggagawa`); await page.waitForSelector('#worker-sector');
     await assertLanguage(page, language, `Worker route restores ${language}`);
+    if (regional) {
+      await page.getByRole('heading', { level: 2, name: regional.worker, exact: true }).waitFor();
+      await assertViewportWidths(page, MOBILE_WIDTHS);
+    }
     await page.goto(baseUrl); await page.waitForSelector('#patient-first-name');
     await assertLanguage(page, language, `Medical route restores ${language}`);
+    if (regional) {
+      await page.getByRole('heading', { level: 1, name: regional.medical, exact: true }).waitFor();
+      const switcherLabels = REGIONAL_SWITCHER_LABELS[language];
+      await assertViewportWidths(page, switcherLabels ? [...MOBILE_WIDTHS, 1280, 1536] : MOBILE_WIDTHS, async width => {
+        if (switcherLabels) {
+          const [shortLabel, compactName] = switcherLabels;
+          const labels = width < 640 ? [shortLabel] : [shortLabel, width < 1536 ? compactName : LANGUAGE_LABELS[language]];
+          assert.deepEqual(await page.locator('button[aria-label*="Switch to"] span:visible').allTextContents(), labels);
+        }
+      });
+      await page.getByRole('radio', { name: regional.representative, exact: true }).click();
+      const relationship = page.locator('#rep-relationship');
+      await relationship.waitFor();
+      assert.deepEqual(await relationship.locator('option').allTextContents(), regional.relationships, `${language} relationship labels`);
+      await relationship.selectOption('Kapatid / Sibling');
+      assert.equal(await relationship.inputValue(), 'Kapatid / Sibling', 'Relationship still uses the existing stored value');
+      await page.getByRole('radio', { name: regional.self, exact: true }).click();
+
+      await page.getByRole('button', { name: regional.infographic, exact: true }).click();
+      const guide = page.getByRole('dialog', { name: regional.infographic, exact: true });
+      await guide.getByRole('heading', { name: regional.infographicHeading, exact: true }).waitFor();
+      assert.equal(await guide.getByRole('heading', { level: 3, name: /^[1-5]\. / }).count(), 5);
+      await guide.getByText(regional.infographicNotice).waitFor();
+      assert.equal(await guide.getByText('Independent TulongPH guide', { exact: true }).count(), 0);
+      await assertViewportWidths(page, MOBILE_WIDTHS, async width => {
+        assert.ok(await guide.evaluate(element => element.scrollWidth <= element.clientWidth), `${language} guide dialog fits at ${width}px`);
+      });
+      await page.keyboard.press('Escape');
+      await guide.waitFor({ state: 'hidden' });
+
+      await page.getByRole('button', { name: regional.wipeControl, exact: true }).click();
+      const dialog = page.getByRole('dialog', { name: regional.wipeTitle, exact: true });
+      await dialog.waitFor();
+      await assertViewportWidths(page, MOBILE_WIDTHS, async width => {
+        assert.ok(await dialog.evaluate(element => element.scrollWidth <= element.clientWidth), `${language} wipe dialog fits at ${width}px`);
+      });
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
+    }
     await page.goto(`${baseUrl}/edukasyon`); await page.waitForSelector('#edu-level');
     await assertLanguage(page, language, `Education route restores ${language}`);
   }
@@ -707,7 +820,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await assertPrivacyControls(page); await assertNoOverflow(page);
   await page.getByRole('button', { name: 'Susunod', exact: true }).click();
   assert.ok((await page.getByTestId('worker-maternity-total').innerText()).includes('70,000'));
-  assert.ok((await page.getByText('Employer salary differential:', { exact: false }).innerText()).includes('35,000'));
+  assert.ok((await page.getByText(/Dagdag na maternity pay mula sa employer:|Employer salary differential:/).innerText()).includes('35,000'));
   await page.fill('#worker-roadmap-search', 'Pag-IBIG');
   assert.ok(await page.getByText('Walang tugma sa roadmap filter.', { exact: false }).isVisible(), 'Maternity search shows no-match guidance when only hidden loan results match');
   assert.ok(await page.getByRole('button', { name: 'I-clear ang roadmap filter', exact: true }).isVisible(), 'Maternity no-match guidance offers a clear-filter action');
@@ -726,7 +839,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.check('#worker-sickLeaveExhausted');
   await page.check('#worker-isWorkRelated');
   await page.fill('#worker-approvedECMedicalReimbursement', '8000');
-  const sicknessPreview = page.locator('section[aria-live="polite"]').filter({ hasText: "Approved Employees' Compensation (EC) medical reimbursement" }).first();
+  const sicknessPreview = page.locator('section[aria-live="polite"]').filter({ hasText: /Aprubadong bayad-pabalik ng Employees[’'] Compensation \(EC\) sa gastusing medikal|Approved Employees[’'] Compensation \(EC\) medical reimbursement/ }).first();
   const previewAmounts = await sicknessPreview.locator('dl > div dd').evaluateAll(elements => elements.map(element => Number(element.textContent?.replace(/[^\d.]/g, ''))));
   assert.equal(previewAmounts[2], 8000, 'Sickness preview includes approved EC medical reimbursement');
   assert.equal(previewAmounts.slice(0, -1).reduce((sum, amount) => sum + amount, 0), previewAmounts.at(-1), 'Sickness preview rows sum to the combined benefit');
@@ -1244,19 +1357,53 @@ async function runInstallGuideTests(browser, baseUrl) {
     await page.locator('#install-tab-all').click();
     assert.equal(await page.locator('#install-tab-all').getAttribute('aria-pressed'), 'true');
 
-    for (const width of [320, 375, 390, 414, 1280]) {
-      await page.setViewportSize({ width, height: 800 });
-      await assertNoOverflow(page);
-    }
-    for (const language of ['cebuano', 'ilocano', 'en', 'taglish']) {
+    const widths = [...MOBILE_WIDTHS, 1280, 1536];
+    const languageLabels = page.locator('button[aria-label*="Switch to"] span:visible');
+    const taglishHeading = page.getByRole('heading', { level: 1, name: 'I-install ang TulongPH sa telepono', exact: true });
+    for (const language of [...LANGUAGE_CYCLE.slice(1), 'taglish']) {
       await switchToLanguage(page, language);
-      for (const width of [320, 375, 390, 414, 1280]) {
-        await page.setViewportSize({ width, height: 800 });
-        await assertNoOverflow(page);
+      await assertLanguage(page, language, `Install selects ${language}`);
+      const regional = VISAYAN_COPY[language];
+      if (regional) {
+        await page.getByRole('heading', { level: 1, name: regional.install, exact: true }).waitFor();
+        await page.getByRole('heading', { level: 2, name: regional.installPlatforms, exact: true }).waitFor();
       }
+      if (language === 'en') await page.getByRole('heading', { level: 2, name: 'Choose your device', exact: true }).waitFor();
+      const switcherLabels = REGIONAL_SWITCHER_LABELS[language];
+      if (switcherLabels) {
+        await page.reload();
+        await assertLanguage(page, language, `Install reload restores ${language}`);
+        await page.getByRole('heading', { level: 1, name: regional.install, exact: true }).waitFor();
+      }
+      await assertViewportWidths(page, widths, async () => {
+        if (switcherLabels) assert.deepEqual(await languageLabels.allTextContents(), [switcherLabels[0]]);
+      });
+    }
+
+    const peer = await context.newPage();
+    await peer.goto(`${baseUrl}/install`);
+    for (const language of Object.keys(REGIONAL_SWITCHER_LABELS)) {
+      await peer.evaluate(saved => localStorage.setItem('tulong_lang', saved), language);
+      await assertLanguage(page, language, `Install receives ${language} from a second tab`);
+      await page.getByRole('heading', { level: 1, name: VISAYAN_COPY[language].install, exact: true }).waitFor();
+      await peer.evaluate(() => localStorage.removeItem('tulong_lang'));
+      await assertLanguage(page, 'taglish', `Install resets after the second tab clears ${language}`);
+      await taglishHeading.waitFor();
+      assert.equal(await page.evaluate(() => localStorage.getItem('tulong_lang')), null);
+    }
+    await peer.close();
+
+    await page.goto(`${baseUrl}/privacy`);
+    await assertLanguage(page, 'taglish', 'Privacy restores the default language');
+    for (const [language, [shortLabel, compactName]] of Object.entries(REGIONAL_SWITCHER_LABELS)) {
+      await switchToLanguage(page, language);
+      await assertLanguage(page, language, `Privacy selects ${language}`);
+      await assertViewportWidths(page, widths, async width => {
+        assert.deepEqual(await languageLabels.allTextContents(), [shortLabel, width < 640 ? compactName : LANGUAGE_LABELS[language]]);
+      });
     }
   } finally { await context.close(); }
-  console.log('  PASS: root-captured native install prompt, cross-tab wipe reload and fresh patient save, navbar/footer links, platform guides, filters, four-language persistence and 320/375/390/414/1280px overflow');
+  console.log('  PASS: install prompt, cross-tab wipe recovery, guides, six-language persistence, second-tab language changes, and responsive install and privacy labels');
 }
 
 async function runUniformDesignTests(browser, baseUrl) {
@@ -1374,7 +1521,7 @@ async function runUniformDesignTests(browser, baseUrl) {
           await page.check('#worker-isWorkRelated');
           assert.equal(await step2.getAttribute('aria-current'), 'step', 'Worker Step 2 direct entries stay on the current step');
           assert.ok(await page.locator('#worker-sicknessDays').isVisible(), 'Worker scenario selection reveals sickness fields');
-          assert.ok(await page.locator('[aria-live="polite"]').filter({ hasText: 'Total separate claims' }).isVisible());
+          assert.ok(await page.locator('[aria-live="polite"]').filter({ hasText: /Kabuuan ng magkahiwalay na claim|Total separate claims/ }).isVisible());
         }
         await assertStepCardLayout(page, route.path, 2);
         const step3 = steps.getByRole('button', { name: route.step3, exact: true });

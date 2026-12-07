@@ -8,7 +8,7 @@ import {
   getFirstTimeJobseekerGuide,
   getFirstTimeJobseekerMode,
 } from '@/lib/educationJobseekerGuide';
-import type { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 import type { EducationWorksheetSelection } from '@/lib/pdfGenerator';
 import type { StudentEducationProfile } from '@/types/education';
 
@@ -65,7 +65,8 @@ const copy = {
     worker: 'Kitaem ti Manggagawa card iti baba para iti SSS, PhilHealth, Pag-IBIG, ken karbengan iti suweldo no rugiam ti trabaho.',
     sources: 'Dagiti opisial a pagtaudan',
   },
-} satisfies Record<Language, Record<string, string>>;
+} satisfies LocalizedMap<Record<string, string>>;
+const copyByLanguage: LocalizedMap<typeof copy.taglish> = copy;
 
 interface Props {
   profile: StudentEducationProfile & { barangay?: string; province?: string };
@@ -83,7 +84,7 @@ export function FirstTimeJobseekerCard({
   onOpenPrintWorksheet,
 }: Props) {
   const id = useId();
-  const labels = copy[language];
+  const labels = copyByLanguage[language] ?? copyByLanguage.taglish;
   const guide = getFirstTimeJobseekerGuide(language);
   const { suppressed, previewRef, fallbackRef, fallback, status, copy: copyWorksheet } = useWorksheetCopy({
     writesBlocked,

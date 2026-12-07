@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 import {
   calculateStipendSummary,
   evaluateRetentionStatus,
@@ -39,7 +39,15 @@ const blankForm: TermForm = {
   programName: '', expectedStipend: '35000', receivedStipend: '0', dateDisbursed: '', notes: '',
 };
 
-const copy = {
+const copy: LocalizedMap<{
+  title: string; description: string; cumulative: string; latest: string; empty: string; expected: string; received: string; deficit: string; progress: string;
+  add: string; edit: string; remove: string; termHistory: string; formAdd: string; formEdit: string; cancel: string; save: string; saving: string;
+  year: string; semester: string; scale: string; grade: string; enrolled: string; passed: string; failing: string; program: string; customProgram: string;
+  expectedField: string; receivedField: string; statusField: string; date: string; notes: string; yearHint: string; noProgramName: string; awardNotice: string;
+  validation: string; loadError: string; saveError: string; deleteConfirm: string; pending: string; partial: string; disbursed: string; retained: string; warning: string; atRisk: string;
+  yearShort: string; units: string; normalize: string;
+  semesters: Record<AcademicTermRecord['semester'], string>; scales: Record<GradingScale, string>; programs: Record<ScholarshipProgramId, string>;
+}> = {
   taglish: {
     title: 'GWA Retention at Stipend Tracker', description: 'I-record ang bawat semestre at ikumpara ang inaasahan at natanggap na stipend. Gabay lang ang thresholds; sundin ang award notice at kumpirmahin sa ahensya.',
     cumulative: 'Cumulative normalized GWA', latest: 'Status ng pinakahuling term', empty: 'Magdagdag ng term para makita ang GWA at stipend history.',
@@ -100,19 +108,18 @@ const copy = {
     scales: { percentage: 'Percentage (0 to 100)', one_to_five: '1.0 to 5.0 scale', four_point: '4.0 scale' },
     programs: { 'ched-cmsp-full': 'CHED CMSP Full', 'ched-cmsp-half': 'CHED CMSP Half', 'dost-sei': 'DOST-SEI', 'pca-coscho': 'PCA CoScho', 'ched-tes': 'CHED TES', 'lgu-iskolar': 'LGU Iskolar', custom: 'Custom program' },
   },
-} satisfies Record<Language, {
-  title: string; description: string; cumulative: string; latest: string; empty: string; expected: string; received: string; deficit: string; progress: string;
-  add: string; edit: string; remove: string; termHistory: string; formAdd: string; formEdit: string; cancel: string; save: string; saving: string;
-  year: string; semester: string; scale: string; grade: string; enrolled: string; passed: string; failing: string; program: string; customProgram: string;
-  expectedField: string; receivedField: string; statusField: string; date: string; notes: string; yearHint: string; noProgramName: string; awardNotice: string;
-  validation: string; loadError: string; saveError: string; deleteConfirm: string; pending: string; partial: string; disbursed: string; retained: string; warning: string; atRisk: string;
-  yearShort: string; units: string; normalize: string;
-  semesters: Record<AcademicTermRecord['semester'], string>; scales: Record<GradingScale, string>; programs: Record<ScholarshipProgramId, string>;
-}>;
+};
 
 const stipendDefaults: Partial<Record<ScholarshipProgramId, number>> = {
   'ched-cmsp-full': 35_000,
   'ched-cmsp-half': 17_500,
+};
+
+const loadingCopy: LocalizedMap<string> = {
+  taglish: 'Binabasa ang lokal na tracker...',
+  cebuano: 'Gibasa ang lokal nga tracker...',
+  ilocano: 'Basaen ti lokal a tracker...',
+  en: 'Loading local tracker...',
 };
 
 const fieldClass = 'h-11 min-h-[44px] w-full min-w-0 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-900';
@@ -154,7 +161,7 @@ function gradeBounds(scale: GradingScale): { min: number; max: number; step: str
 }
 
 export function GWATrackerCard({ language = 'taglish' }: Props) {
-  const t = copy[language];
+  const t = copy[language] ?? copy.taglish;
   const readSequence = useRef(0);
   const loadError = useRef(t.loadError);
   const [records, setRecords] = useState<AcademicTermRecord[]>([]);
@@ -363,7 +370,7 @@ export function GWATrackerCard({ language = 'taglish' }: Props) {
         <p className="break-words text-sm font-semibold text-slate-700">{t.latest}</p>
         {latestStatus ? <>
           <span className={`mt-2 inline-flex min-h-[32px] max-w-full items-center break-words rounded-full border px-3 py-1 text-xs font-bold ${statusClass(latestStatus.status)}`}>{statusLabel(latestStatus.status)}</span>
-          <p className="mt-2 break-words text-xs leading-relaxed text-slate-600">{latestStatus.explanation[language]}</p>
+          <p className="mt-2 break-words text-xs leading-relaxed text-slate-600">{latestStatus.explanation[language] ?? latestStatus.explanation.taglish}</p>
         </> : <p className="mt-2 break-words text-sm text-slate-600">{t.empty}</p>}
       </div>
     </div>
@@ -387,7 +394,7 @@ export function GWATrackerCard({ language = 'taglish' }: Props) {
 
     {savedMessage && <p className="break-words text-sm font-semibold text-emerald-800" role="status">{savedMessage}</p>}
     {error && <p className="break-words text-sm font-semibold text-red-800" role="alert">{error}</p>}
-    {!loaded && <p role="status" className="text-sm text-slate-600">{language === 'en' ? 'Loading local tracker...' : language === 'taglish' ? 'Binabasa ang lokal na tracker...' : language === 'cebuano' ? 'Gibasa ang lokal nga tracker...' : 'Basaen ti lokal a tracker...'}</p>}
+    {!loaded && <p role="status" className="text-sm text-slate-600">{loadingCopy[language] ?? loadingCopy.taglish}</p>}
     {loaded && orderedRecords.length === 0 && <p className="break-words rounded-xl border border-dashed border-slate-300 p-4 text-sm text-slate-600">{t.empty}</p>}
 
     <div className="grid min-w-0 gap-3">

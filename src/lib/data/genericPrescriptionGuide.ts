@@ -1,4 +1,4 @@
-import type { Language } from '@/lib/i18n';
+import type { Language, LocalizedMap } from '@/lib/i18n';
 
 export type TherapeuticCategory =
   | 'antibiotic'
@@ -22,8 +22,8 @@ export interface GenericMedicineItem {
 
 export interface PrescriptionRequirement {
   id: string;
-  title: Record<Language, string>;
-  description: Record<Language, string>;
+  title: LocalizedMap<string>;
+  description: LocalizedMap<string>;
   mandatory: boolean;
   ra6675Citation: string;
 }
@@ -466,13 +466,13 @@ export function filterGenericMedicines(query: string, category?: string): Generi
 export function getPrescriptionChecklist(language: Language) {
   return PRESCRIPTION_REQUIREMENTS.map(({ id, title, description, mandatory }) => ({
     id,
-    title: title[language],
-    description: description[language],
+    title: title[language] ?? title.taglish,
+    description: description[language] ?? description.taglish,
     mandatory,
   }));
 }
 
-const DOCTOR_REQUEST_SCRIPTS: Record<Language, (medicineName: string) => string> = {
+const DOCTOR_REQUEST_SCRIPTS: LocalizedMap<(medicineName: string) => string> = {
   taglish: (medicineName) => `Dok, tungkol po sa ${medicineName}, maaari po bang ilagay sa reseta ang generic name, eksaktong lakas at porma, dami, malinaw na tagubilin, at tagal? Gusto rin po naming itanong sa parmasyutiko kung may kaparehong generic na available. Hindi po kami magpapalit ng gamot nang walang pahintulot ninyo.`,
   cebuano: (medicineName) => `Dok, bahin sa ${medicineName}, mahimo ba nga ibutang sa reseta ang generic name, eksaktong kusog ug porma, gidaghanon, klarong direksyon, ug gidugayon? Mangutana usab mi sa pharmacist kon adunay kaparehong generic nga available. Dili mi mag-ilis og tambal kon walay pagtugot ninyo.`,
   ilocano: (medicineName) => `Dok, maipanggep iti ${medicineName}, mabalin kadi nga maikabil iti reseta ti generic name, eksakto a pigsa ken porma, bilang, nalawag a bilin, ken kaatiddog? Saludsodenmi met ti parmasista no adda ti agpapada a generic a magun-od. Saan kami agbaliw iti agas no awan ti pammalubosyo.`,
@@ -480,5 +480,5 @@ const DOCTOR_REQUEST_SCRIPTS: Record<Language, (medicineName: string) => string>
 };
 
 export function getDoctorRequestScript(language: Language, medicine?: GenericMedicineItem): string {
-  return DOCTOR_REQUEST_SCRIPTS[language](medicine?.genericName ?? 'the prescribed medicine');
+  return (DOCTOR_REQUEST_SCRIPTS[language] ?? DOCTOR_REQUEST_SCRIPTS.taglish)(medicine?.genericName ?? 'the prescribed medicine');
 }

@@ -32,7 +32,7 @@ TulongPH is an offline-first civic application built on Next.js 16 App Router, R
 | `Directories` (`src/components/DirectoryView.tsx`, `src/components/education/EducationDirectoryView.tsx`, `src/components/worker/WorkerDirectoryView.tsx`) | Client-side search and filtering across 200+ Malasakit hospitals, 192 schools/TESDA centers, LGU scholarships, and 18-region worker desks | Static bundled datasets |
 | `PisonetPrivacy` (`src/components/shared/PisonetPrivacyDialog.tsx`, `src/components/shared/IdlePrivacyGuard.tsx`) | Manages 1-click total privacy wipe and automatic inactivity protection (13-minute warning banner + 15-minute auto-wipe across tabs) | Local cache purge & idle timers |
 | `EncryptedBackup` (`src/lib/encryptedBackup.ts`) | Client-side AES-GCM 256-bit + PBKDF2-SHA256 `.tulongph` export/import with cross-tab lease locking and pre-restore rollback journaling | Local encrypted file I/O |
-| `Localization` (`src/lib/i18n.ts`) | 4-language conversational UI dictionary (`taglish`, `cebuano`, `ilocano`, `en`) synchronized via `tulong_lang` in `localStorage` | Shared language preference |
+| `Localization` (`src/lib/i18n.ts`) | 6-language core UI dictionary (`taglish`, `cebuano`, `hil`, `war`, `ilocano`, `en`) with `BaseLanguage`/`Language`/`LocalizedMap<T>` typing (including 6-language `StackingInfographic`; secondary cards/exports retain 4-language dictionaries and fall back to `taglish` for `hil` and `war`), synchronized via `tulong_lang` in `localStorage` and `document.documentElement.lang` across all 5 routes | Shared language preference |
 
 ## Data flow
 

@@ -1,3 +1,5 @@
+import type { LocalizedMap } from '@/lib/i18n';
+
 export type OFWEmploymentCategory = 'land_based' | 'sea_based';
 export type OFWCaseType = 'repatriation' | 'unpaid_salaries' | 'maltreatment' | 'medical_emergency' | 'seafarer_disability';
 export type OFWContractStatus = 'verified_dmw' | 'unverified_direct_hire' | 'tourist_irregular' | 'expired';
@@ -48,7 +50,7 @@ export interface OFWEntitlementsResult {
   owwaBpbhEstimatedAmount: number;
   solidaryLiabilityApplicable: boolean;
   seafarerPoeaSecApplicable: boolean;
-  advice: Record<'taglish' | 'cebuano' | 'ilocano' | 'en', { legal: string; financial: string; hotline: string }>;
+  advice: LocalizedMap<{ legal: string; financial: string; hotline: string }>;
 }
 
 export const OFW_CASE_MILESTONES: OFWCaseMilestone[] = [
@@ -100,7 +102,7 @@ export function calculateOFWEntitlements(record: OFWCaseRecord): OFWEntitlements
     : record.owwaStatus === 'inactive' ? inactiveBpbhAmount : 0;
   const solidaryLiabilityApplicable = Boolean(record.localAgency.trim());
   const seafarerPoeaSecApplicable = record.category === 'sea_based';
-  const financialAdvice: Record<'taglish' | 'cebuano' | 'ilocano' | 'en', string> = {
+  const financialAdvice: LocalizedMap<string> = {
     taglish: record.owwaStatus === 'active'
       ? 'Tinatayang PHP 20,000 na livelihood support sa BPBH para sa kwalipikadong active member. OWWA ang magkukumpirma ng eligibility at kasalukuyang requirements.'
       : record.owwaStatus === 'inactive'
@@ -127,13 +129,13 @@ export function calculateOFWEntitlements(record: OFWCaseRecord): OFWEntitlements
     cebuano: 'Ubos sa RA 11641, ang OFW nga naa sa kalisod mahimong mangayo og legal, medikal o uban pang tabang bisan unsa ang immigration status. Dili kini garantiya sa approval. Para sa kwalipikadong money claims, mahimong jointly and severally liable ang principal/employer ug lokal nga recruitment agency ubos sa RA 8042/10022; DMW o NLRC ang motimbang sa mga kamatuoran. Ang sea-based nga kaso angay mosusi sa gipirmahang SEC, CBA, magamit nga POEA-SEC terms, ug RA 12021 uban sa DMW o NLRC.',
     ilocano: 'Iti babaen ti RA 11641, mabalin a dumawat ti legal, medikal wenno sabali pay a tulong ti OFW a marigatan uray aniaman ti immigration status. Saan daytoy a garantiya ti panag-apruba. Para kadagiti kwalipikado a money claims, mabalin a joint and solidary liable ti principal/employer ken lokal a recruitment agency iti babaen ti RA 8042/10022; ti DMW wenno NLRC ti mangamiris kadagiti kinapudno. Para iti sea-based a kaso, kitaen ti napirmaan a SEC, CBA, maipakat a POEA-SEC terms, ken RA 12021 a kaduana ti DMW wenno NLRC.',
     en: 'RA 11641 allows an OFW in distress to seek legal, medical, or other assistance regardless of immigration status. This does not guarantee approval. For qualifying money claims, the principal/employer and local recruitment agency may be jointly and severally liable under RA 8042/10022; DMW or NLRC assesses the facts. Sea-based cases should review the signed SEC, CBA, applicable POEA-SEC terms, and RA 12021 with DMW or NLRC.',
-  } satisfies Record<'taglish' | 'cebuano' | 'ilocano' | 'en', string>;
+  } satisfies LocalizedMap<string>;
   const hotlineByLanguage = {
     taglish: 'Tumawag sa DMW/OWWA 24/7 Public Assistance Desk sa 1348. I-save ang case o reference number na ibibigay.',
     cebuano: 'Tawag sa DMW/OWWA 24/7 Public Assistance Desk sa 1348. Isulat ang case o reference number nga ihatag.',
     ilocano: 'Tumawag iti DMW/OWWA 24/7 Public Assistance Desk iti 1348. Isurat ti case wenno reference number a maited.',
     en: 'Call the DMW/OWWA 24/7 Public Assistance Desk at 1348. Save the case or reference number they provide.',
-  } satisfies Record<'taglish' | 'cebuano' | 'ilocano' | 'en', string>;
+  } satisfies LocalizedMap<string>;
 
   return {
     dmwAksyonFundEligible: true,

@@ -5,109 +5,399 @@ import {
   Layers,
   ShieldCheck,
   AlertTriangle,
-  Building2,
-  HeartPulse,
-  Banknote,
-  Landmark,
-  BadgePercent,
   Info,
   ArrowRight,
 } from 'lucide-react';
-import { Language } from '@/lib/i18n';
+import type { Language } from '@/lib/i18n';
 
 interface StackingInfographicProps {
   language: Language;
   onSelectTab?: (tab: 'triage' | 'print_forms' | 'directory') => void;
 }
 
+type LayerCopy = [
+  title: string,
+  badge: string,
+  subtitle: string,
+  coverage: string,
+  advisory: string,
+];
+
+type ComparisonCopy = [title: string, badge: string, description: string];
+
+const copy: Record<Language, {
+  banner: string;
+  references: string;
+  title: string;
+  intro: string;
+  coverageLabel: string;
+  advisoryLabel: string;
+  layers: [LayerCopy, LayerCopy, LayerCopy, LayerCopy, LayerCopy];
+  duplicateTitle: string;
+  duplicateIntro: string;
+  comparisons: [ComparisonCopy, ComparisonCopy, ComparisonCopy];
+  reminder: string;
+  actionIntro: string;
+  triage: string;
+  print: string;
+}> = {
+  taglish: {
+    banner: 'Independiyenteng gabay ng TulongPH',
+    references: 'Mga sanggunian: RA 11463, RA 9994, GAA 2026',
+    title: 'Paano mababawasan ang bayarin sa ospital',
+    intro: 'Ito ang karaniwang pagkakasunod-sunod na sinusundan ng billing at MSWD ng ospital, depende sa pagsusuri ng inyong kaso.',
+    coverageLabel: 'Maaaring saklawin',
+    advisoryLabel: 'Itanong sa social worker',
+    layers: [
+      [
+        'PhilHealth Case Rates',
+        'Bawas sa bayarin',
+        'Unang tinitingnan sa billing ng ospital',
+        'May nakatakdang halaga ang PhilHealth Case Rates at mga package para sa mga pasyenteng naka-confine. Ibinabawas ito sa mga gastusing saklaw ng benepisyo.',
+        'Kung walang aktibong kontribusyon, itanong sa billing o MSWD kung maaaring masuri ang pasyente para sa Point of Service (POS).',
+      ],
+      [
+        'Diskwento para sa Senior Citizen at PWD',
+        '20% diskwento at 12% VAT exemption',
+        'Karaniwang kinukuwenta matapos ang bawas ng PhilHealth',
+        'Sa mga gastusing saklaw ng batas, kabilang ang bayad sa doktor, laboratoryo, diagnostic imaging at gamot sa botika ng ospital.',
+        'Ipakita ang OSCA ID o PWD ID sa billing. Kung parehong kwalipikado, isa lang sa dalawang diskwento ang maaaring gamitin.',
+      ],
+      [
+        'Malasakit Center (DOH MAIP)',
+        'Tulong sa bayarin sa ospital',
+        'Nasa loob ng mga kalahok na pampubliko o DOH na ospital',
+        'Maaaring saklawin ang gamot sa botika ng ospital, laboratoryo at bayad sa ward, depende sa pagsusuri at pondong available.',
+        'Kumpirmahin sa MSWD kung may Malasakit desk at kung aling gastusin sa loob ng ospital ang maaaring saklawin.',
+      ],
+      [
+        'PCSO MAP, PACe at Senate GL',
+        'Maaaring humiling ng Guarantee Letter',
+        'Para sa natitirang bayarin matapos ang PhilHealth at Malasakit',
+        'Ipasuri sa MSWD ang natitirang bayarin at itanong kung saang ahensya ito maaaring ilapit.',
+        'Karaniwang nilalapitan ang PACe (Office of the President) para sa napakalaking natitirang bayarin. Humingi sa MSWD ng Social Case Study Report para sa pagsusuri ng ahensya.',
+      ],
+      [
+        'DSWD AICS at tulong ng LGU',
+        'Maaaring cash o Guarantee Letter',
+        'Depende sa pangangailangan at pagsusuri',
+        'Para sa mga kuwalipikadong gastusin sa gamot sa labas ng ospital, mga diagnostic test, pamasahe o pagpapalibing.',
+        'Itanong sa DSWD o LGU kung anong tulong ang maaaring ibigay. Ipaalam sa MSWD kung may Guarantee Letter na mula sa ibang ahensya para sa bayarin sa ospital.',
+      ],
+    ],
+    duplicateTitle: 'Iwasan ang dobleng kahilingan',
+    duplicateIntro: 'Ipakita sa MSWD ang mga aprubadong tulong at ang pinakabagong bayarin para makita kung alin ang hindi pa saklaw.',
+    comparisons: [
+      ['PACe (Office of the President)', 'Malaking natitirang bayarin', 'Itanong sa MSWD kung ang kaso ay maaaring ilapit sa PACe kasama ang Social Case Study Report para sa pagsusuri.'],
+      ['Senate Assist', 'Referral para sa bayarin sa ospital', 'Makipag-ugnayan sa MSWD at DSWD para maiwasang humiling ulit para sa mismong gastusing nasaklaw na. Maaari pa ring alamin ang kalagayan ng referral o itanong ang natitirang hindi pa saklaw na bayarin.'],
+      ['Direkta sa DSWD AICS', 'Tulong depende sa pagsusuri', 'Itanong kung maaaring makatanggap ng cash o Guarantee Letter para sa kuwalipikadong gastusin sa gamot sa labas, pagsusuri, pamasahe o pagpapalibing.'],
+    ],
+    reminder: 'Gabay lamang ang pagkakasunod-sunod na ito. Walang garantiyang maaaprubahan ang tulong. Ang MSWD ng ospital at mga ahensya ng gobyerno ang nagkukumpirma ng kwalipikasyon, saklaw at pinal na pag-apruba.',
+    actionIntro: 'Gumawa ng planong akma sa inyong ospital at bayarin.',
+    triage: 'Simulan ang Gabay sa Tulong',
+    print: 'I-print ang Forms',
+  },
+  cebuano: {
+    banner: 'Independiyenteng giya sa TulongPH',
+    references: 'Mga basihanan: RA 11463, RA 9994, GAA 2026',
+    title: 'Giunsa pagpaminos ang bayranan sa ospital',
+    intro: 'Mao kini ang kasagarang han-ay nga gisunod sa billing ug MSWD sa ospital, depende sa pagsusi sa inyong kaso.',
+    coverageLabel: 'Mahimong masakop',
+    advisoryLabel: 'Pangutan-a ang social worker',
+    layers: [
+      [
+        'PhilHealth Case Rates',
+        'Bawas sa bayranan',
+        'Kasagarang unang susihon sa billing',
+        'Ang PhilHealth Case Rates ug mga pakete alang sa naadmit nga pasyente adunay gitakdang kantidad nga ibawas sa mga bayranang sakop sa benepisyo.',
+        'Kon walay aktibong kontribusyon, pangutan-a ang billing o MSWD kon mahimong susihon ang pasyente alang sa Point of Service (POS).',
+      ],
+      [
+        'Diskuwento sa Senior Citizen ug PWD',
+        '20% nga diskuwento ug 12% nga eksemsiyon sa VAT',
+        'Kasagarang kuwentahon human sa bawas sa PhilHealth',
+        'Alang sa bayranang sakop sa balaod, sama sa bayad sa doktor, laboratoryo, diagnostic imaging ug tambal sa botika sa ospital.',
+        'Ipakita sa billing ang OSCA ID o PWD ID. Kon kuwalipikado sa duha, usa ra sa duha ka diskuwento ang magamit.',
+      ],
+      [
+        'Malasakit Center (DOH MAIP)',
+        'Tabang sa bayranan sa ospital',
+        'Anaa sulod sa mga miapil nga pampublikong ospital o ospital sa DOH',
+        'Mahimong masakop ang tambal sa botika sa ospital, laboratoryo ug bayranan sa ward, depende sa pagsusi ug sa pondong anaa.',
+        'Kumpirmaha sa MSWD kon adunay Malasakit desk ug unsang mga bayranan sulod sa ospital ang mahimong masakop.',
+      ],
+      [
+        'PCSO MAP, PACe ug Senate GL',
+        'Mahimong mohangyo og Guarantee Letter',
+        'Alang sa nahibiling bayranan human sa PhilHealth ug Malasakit',
+        'Ipasusi sa MSWD ang nahibiling bayranan ug pangutan-a kon unsang ahensiya ang mahimong duolon.',
+        'Kasagarang duolon ang PACe (Office of the President) kon dako kaayo ang nahibiling bayranan. Pangayo og Social Case Study Report sa MSWD para sa pagsusi sa ahensiya.',
+      ],
+      [
+        'DSWD AICS ug tabang sa LGU',
+        'Mahimong kuwarta o Guarantee Letter',
+        'Depende sa panginahanglan ug pagsusi',
+        'Alang sa kuwalipikadong bayranan sa tambal sa gawas sa ospital, mga eksaminasyon, plete o lubong.',
+        'Pangutan-a ang DSWD o LGU unsang tabang ang mahimo. Sultihi ang MSWD kon aduna nay Guarantee Letter gikan sa laing ahensiya para sa bayranan sa ospital.',
+      ],
+    ],
+    duplicateTitle: 'Likayi ang doble nga hangyo',
+    duplicateIntro: 'Ipakita sa MSWD ang naaprobahang tabang ug ang pinakabag-ong bayranan aron mahibaloan unsay wala pa masakop.',
+    comparisons: [
+      ['PACe (Office of the President)', 'Dakong nahibiling bayranan', 'Pangutan-a ang MSWD kon mahimong ipasusi sa PACe ang kaso uban sa Social Case Study Report.'],
+      ['Senate Assist', 'Pag-refer sa bayranan sa ospital', 'Pakig-koordinar sa MSWD ug DSWD aron malikayan ang paghangyo pag-usab para sa mismong bayranan nga nasakop na. Mahimo gihapon mangutana kon unsa na ang kahimtang sa referral o unsay nahibilin nga wala pa masakop.'],
+      ['Direkta sa DSWD AICS', 'Tabang depende sa pagsusi', 'Pangutan-a kon mahimong makadawat og kuwarta o Guarantee Letter para sa kuwalipikadong tambal sa gawas, eksaminasyon, plete o lubong.'],
+    ],
+    reminder: 'Giya lamang kining han-ay. Walay garantiya nga maaprobahan ang tabang. Ang MSWD sa ospital ug ang mga ahensiya sa gobyerno ang mokumpirma sa kwalipikasyon, sa masakop ug sa kataposang pag-aprobar.',
+    actionIntro: 'Paghimo og plano alang sa inyong ospital ug bayranan.',
+    triage: 'Sugdi ang Giya sa Tabang',
+    print: 'I-imprinta ang mga Porma',
+  },
+  hil: {
+    banner: 'Independiyente nga giya sang TulongPH',
+    references: 'Mga basihan: RA 11463, RA 9994, GAA 2026',
+    title: 'Paano mapanubo ang balayran sa ospital',
+    intro: 'Amo ini ang masami nga ginasunod sang billing kag MSWD sang ospital, depende sa pag-usisa sang inyo kaso.',
+    coverageLabel: 'Mahimo masakop',
+    advisoryLabel: 'Pamangkuta ang social worker',
+    layers: [
+      [
+        'PhilHealth Case Rates',
+        'Buhin sa balayran',
+        'Masami nga una ginatan-aw sang billing',
+        'May gintalana nga kantidad ang PhilHealth Case Rates kag mga pakete para sa mga pasyente nga nakaadmit. Ginabuhin ini sa mga balayran nga sakop sang benepisyo.',
+        'Kon wala sang aktibo nga kontribusyon, pamangkuta ang billing ukon MSWD kon mahimo mausisa ang pasyente para sa Point of Service (POS).',
+      ],
+      [
+        'Diskuwento para sa Senior Citizen kag PWD',
+        '20% nga diskuwento kag 12% nga eksemsiyon sa VAT',
+        'Masami ginakwenta pagkatapos sang buhin sang PhilHealth',
+        'Para sa mga balayran nga sakop sang layi, pareho sang bayad sa doktor, laboratoryo, diagnostic imaging kag bulong sa botika sang ospital.',
+        'Ipakita sa billing ang OSCA ID ukon PWD ID. Kon kwalipikado sa duha, isa lang sa duha ka diskuwento ang magamit.',
+      ],
+      [
+        'Malasakit Center (DOH MAIP)',
+        'Bulig sa balayran sa ospital',
+        'Araa sa sulod sang mga nagaupod nga pampubliko ukon DOH nga ospital',
+        'Mahimo masakop ang bulong sa botika sang ospital, laboratoryo kag balayran sa ward, depende sa pag-usisa kag sa pondo nga ara.',
+        'Kumpirmaha sa MSWD kon may Malasakit desk kag kon ano nga mga balayran sa sulod sang ospital ang mahimo masakop.',
+      ],
+      [
+        'PCSO MAP, PACe kag Senate GL',
+        'Mahimo makapangayo sang Guarantee Letter',
+        'Para sa nabilin nga balayran pagkatapos sang PhilHealth kag Malasakit',
+        'Ipausisa sa MSWD ang nabilin nga balayran kag pamangkuta kon ano nga ahensya ang mahimo palapitan.',
+        'Masami nga ginapalapitan ang PACe (Office of the President) kon daku gid ang nabilin nga balayran. Mangayo sang Social Case Study Report sa MSWD para sa pag-usisa sang ahensya.',
+      ],
+      [
+        'DSWD AICS kag bulig sang LGU',
+        'Mahimo kuwarta ukon Guarantee Letter',
+        'Depende sa kinahanglanon kag pag-usisa',
+        'Para sa kwalipikado nga balayran sa bulong sa guwa sang ospital, mga eksaminasyon, plete ukon lubong.',
+        'Pamangkuta ang DSWD ukon LGU kon ano nga bulig ang mahimo mahatag. Ipahibalo sa MSWD kon may Guarantee Letter na halin sa iban nga ahensya para sa balayran sa ospital.',
+      ],
+    ],
+    duplicateTitle: 'Likawi ang pagdoble sang pangabay',
+    duplicateIntro: 'Ipakita sa MSWD ang naaprobahan nga bulig kag ang pinakabag-o nga balayran agod mahibaluan kon ano ang wala pa masakop.',
+    comparisons: [
+      ['PACe (Office of the President)', 'Daku nga nabilin nga balayran', 'Pamangkuta ang MSWD kon mahimo ipausisa ang kaso sa PACe kaupod ang Social Case Study Report.'],
+      ['Senate Assist', 'Referral para sa balayran sa ospital', 'Magpakig-angot sa MSWD kag DSWD agod malikawan ang pagpangayo liwat para sa amo gid nga balayran nga nasakop na. Mahimo gihapon mamangkot kon ano na ang kahimtangan sang referral ukon kon may nabilin nga balayran nga wala pa masakop.'],
+      ['Direkta sa DSWD AICS', 'Bulig depende sa pag-usisa', 'Pamangkuta kon mahimo makabaton sang kuwarta ukon Guarantee Letter para sa kwalipikado nga bulong sa guwa, mga eksaminasyon, plete ukon lubong.'],
+    ],
+    reminder: 'Giya lamang ini nga pagsunod-sunod. Wala sing garantiya nga maaprobahan ang bulig. Ang MSWD sang ospital kag ang mga ahensya sang gobyerno ang nagakumpirma sang kwalipikasyon, sakop kag katapusan nga pag-aprobar.',
+    actionIntro: 'Maghimo sang plano nga nagaangay sa inyo ospital kag balayran.',
+    triage: 'Sugdi ang Giya sa Bulig',
+    print: 'I-imprinta ang mga Porma',
+  },
+  war: {
+    banner: 'Independyente nga giya han TulongPH',
+    references: 'Mga basihan: RA 11463, RA 9994, GAA 2026',
+    title: 'Paonan-o maibanan an baraydan ha ospital',
+    intro: 'Ini an kasagaran nga ginsusunod han billing ngan MSWD han ospital, depende ha pagsusi han iyo kaso.',
+    coverageLabel: 'Puydi masakop',
+    advisoryLabel: 'Pakianhi an social worker',
+    layers: [
+      [
+        'PhilHealth Case Rates',
+        'Ibabawas ha baraydan',
+        'Kasagaran nga siyahan ginkikita han billing',
+        'May itinanda nga kantidad an PhilHealth Case Rates ngan mga pakete para ha pasyente nga nakaadmit. Gin-iiban ini ha mga baraydan nga sakop han benepisyo.',
+        'Kon waray aktibo nga kontribusyon, pakianhi an billing o MSWD kon puydi masusi an pasyente para ha Point of Service (POS).',
+      ],
+      [
+        'Diskwento para ha Senior Citizen ngan PWD',
+        '20% nga diskwento ngan 12% nga eksemsyon ha VAT',
+        'Kasagaran nga ginkukwenta katapos han iban tikang ha PhilHealth',
+        'Para ha baraydan nga sakop han balaud, sugad han bayad ha doktor, laboratoryo, diagnostic imaging ngan bulong ha botika han ospital.',
+        'Ipakita ha billing an OSCA ID o PWD ID. Kon kwalipikado ha duha, usa la nga diskwento an puydi gamiton.',
+      ],
+      [
+        'Malasakit Center (DOH MAIP)',
+        'Bulig ha baraydan ha ospital',
+        'Aada ha sulod han naapi nga pampubliko o DOH nga ospital',
+        'Puydi masakop an bulong ha botika han ospital, laboratoryo ngan baraydan ha ward, depende ha pagsusi ngan pondo nga aada.',
+        'Pakianhi an MSWD kon may Malasakit desk ngan kon ano nga mga baraydan ha sulod han ospital an puydi masakop.',
+      ],
+      [
+        'PCSO MAP, PACe ngan Senate GL',
+        'Puydi mangaro hin Guarantee Letter',
+        'Para ha nahibilin nga baraydan katapos han PhilHealth ngan Malasakit',
+        'Ipasusi ha MSWD an nahibilin nga baraydan ngan pakianhi kon hain nga ahensya an puydi dangpan.',
+        'Kasagaran nga gindadangpan an PACe (Office of the President) kon dako hinduro an nahibilin nga baraydan. Pangaro ha MSWD hin Social Case Study Report para masusi han ahensya.',
+      ],
+      [
+        'DSWD AICS ngan bulig han LGU',
+        'Puydi kwarta o Guarantee Letter',
+        'Depende ha panginahanglan ngan pagsusi',
+        'Para ha kwalipikado nga baraydan ha bulong ha gawas han ospital, mga eksaminasyon, pamasahe o paglubong.',
+        'Pakianhi an DSWD o LGU kon ano nga bulig an puydi maihatag. Sumati an MSWD kon may Guarantee Letter na tikang ha iba nga ahensya para ha baraydan ha ospital.',
+      ],
+    ],
+    duplicateTitle: 'Likayi an pagdoble han hangyo',
+    duplicateIntro: 'Ipakita ha MSWD an mga gin-aprobahan nga bulig ngan an pinakabag-o nga baraydan basi mahibaroan kon ano an waray pa masakop.',
+    comparisons: [
+      ['PACe (Office of the President)', 'Dako nga nahibilin nga baraydan', 'Pakianhi an MSWD kon puydi ipasusi ha PACe an kaso upod an Social Case Study Report.'],
+      ['Senate Assist', 'Pagrefer para ha baraydan ha ospital', 'Pakig-istorya ha MSWD ngan DSWD basi diri maghangyo utro para ha amo gihapon nga baraydan nga nasakop na. Puydi la gihapon magpakiana kon ano na an kahimtang han referral o kon may nahibilin nga baraydan nga waray pa masakop.'],
+      ['Direkta ha DSWD AICS', 'Bulig depende ha pagsusi', 'Pakianhi kon puydi makakarawat hin kwarta o Guarantee Letter para ha kwalipikado nga bulong ha gawas, mga eksaminasyon, pamasahe o paglubong.'],
+    ],
+    reminder: 'Giya la ini nga pagkasunod-sunod. Waray garantiya nga maaprubahan an bulig. An MSWD han ospital ngan mga ahensya han gobyerno an nagkukumpirma kon hin-o an kwalipikado, ano an sakop ngan kon maaprubahan an hangyo.',
+    actionIntro: 'Paghimo hin plano nga angay ha iyo ospital ngan baraydan.',
+    triage: 'Tikangi an Giya ha Bulig',
+    print: 'I-print an mga Porma',
+  },
+  ilocano: {
+    banner: 'Nawaya a giya ti TulongPH',
+    references: 'Dagiti pagibasaran: RA 11463, RA 9994, GAA 2026',
+    title: 'Kasano a mapabassit ti bayadan iti ospital',
+    intro: 'Daytoy ti gagangay a suroten ti billing ken MSWD ti ospital, depende iti panagsukimat iti kasoyo.',
+    coverageLabel: 'Mabalin a masakupan',
+    advisoryLabel: 'Saludsodem iti social worker',
+    layers: [
+      [
+        'PhilHealth Case Rates',
+        'Maikkat iti bayadan',
+        'Gagangay a kitaen nga umuna ti billing',
+        'Adda naikeddeng a gatad dagiti PhilHealth Case Rates ken pakete para kadagiti pasiente a naadmit. Maikkat daytoy kadagiti bayadan a sakupen ti benepisio.',
+        'No awan ti aktibo a kontribusion, saludsodem iti billing wenno MSWD no mabalin a masukimat ti pasiente para iti Point of Service (POS).',
+      ],
+      [
+        'Diskuento para iti Senior Citizen ken PWD',
+        '20% a diskuento ken 12% nga eksemsion iti VAT',
+        'Gagangay a makuenta kalpasan ti ikkat ti PhilHealth',
+        'Para kadagiti bayadan a sakupen ti linteg, kas iti bayad iti doktor, laboratorio, diagnostic imaging ken agas iti botika ti ospital.',
+        'Ipakitam iti billing ti OSCA ID wenno PWD ID. No kualipikado iti dua, maysa laeng a diskuento ti mabalin nga usaren.',
+      ],
+      [
+        'Malasakit Center (DOH MAIP)',
+        'Tulong iti bayadan iti ospital',
+        'Adda iti uneg dagiti makipaset a publiko wenno DOH nga ospital',
+        'Mabalin a masakupan dagiti agas iti botika ti ospital, laboratorio ken bayadan iti ward, depende iti panagsukimat ken iti magun-od a pondo.',
+        'Pasingkedam iti MSWD no adda Malasakit desk ken no ania dagiti bayadan iti uneg ti ospital a mabalin a masakupan.',
+      ],
+      [
+        'PCSO MAP, PACe ken Senate GL',
+        'Mabalin agkiddaw iti Guarantee Letter',
+        'Para iti nabati a bayadan kalpasan ti PhilHealth ken Malasakit',
+        'Ipasukimat iti MSWD ti nabati a bayadan ken saludsodem no ania nga ahensia ti mabalin a pagdawatan.',
+        'Gagangay a pagdawatan ti PACe (Office of the President) no dakkel unay ti nabati a bayadan. Agkiddaw iti MSWD iti Social Case Study Report para iti panagsukimat ti ahensia.',
+      ],
+      [
+        'DSWD AICS ken tulong ti LGU',
+        'Mabalin a kuarta wenno Guarantee Letter',
+        'Depende iti kasapulan ken panagsukimat',
+        'Para kadagiti maikari a bayadan iti agas iti ruar ti ospital, eksaminasion, pamasahe wenno ponpon.',
+        'Saludsodem iti DSWD wenno LGU no ania a tulong ti mabalin nga ipaay. Ibagam iti MSWD no addan Guarantee Letter manipud iti sabali nga ahensia para iti bayadan iti ospital.',
+      ],
+    ],
+    duplicateTitle: 'Liklikan ti maulit a kiddaw',
+    duplicateIntro: 'Ipakitam iti MSWD dagiti naipalubos a tulong ken kabaruan a bayadan tapno maammoan ti saan pay a nasakupan.',
+    comparisons: [
+      ['PACe (Office of the President)', 'Dakkel a nabati a bayadan', 'Saludsodem iti MSWD no mabalin nga ipasukimat ti kaso iti PACe agraman ti Social Case Study Report.'],
+      ['Senate Assist', 'Referral para iti bayadan iti ospital', 'Makikoordinarka iti MSWD ken DSWD tapno maliklikan ti agkiddaw manen para iti isu met laeng a bayadan a nasakupanen. Mabalin pay a damagem ti kasasaad ti referral wenno no adda nabati a bayadan a saan pay a nasakupan.'],
+      ['Direkta iti DSWD AICS', 'Tulong depende iti panagsukimat', 'Saludsodem no mabalin nga umawat iti kuarta wenno Guarantee Letter para kadagiti maikari nga agas iti ruar, eksaminasion, pamasahe wenno ponpon.'],
+    ],
+    reminder: 'Giya laeng daytoy a panagsasaruno. Awan ti garantiya a maipalubos ti tulong. Ti MSWD ti ospital ken dagiti ahensia ti gobyerno ti mangpasingked iti kualipikasion, sakup ken maudi a pammalubos.',
+    actionIntro: 'Agaramid iti plano a maitutop iti ospitalyo ken bayadanyo.',
+    triage: 'Rugian ti Giya iti Tulong',
+    print: 'Iprenta dagiti Porma',
+  },
+  en: {
+    banner: 'Independent TulongPH guide',
+    references: 'References: RA 11463, RA 9994, GAA 2026',
+    title: 'How hospital bills can be reduced',
+    intro: 'Hospital billing and Medical Social Work Department (MSWD) desks commonly follow this sequence, subject to assessment of your case.',
+    coverageLabel: 'What it may cover',
+    advisoryLabel: 'Ask the social worker',
+    layers: [
+      [
+        'PhilHealth Case Rates',
+        'Hospital bill deduction',
+        'Usually the first benefit billing checks',
+        'Standard PhilHealth Case Rates and covered inpatient packages are applied to eligible hospital charges.',
+        'Without active contributions, ask hospital billing or MSWD whether the patient can be assessed for Point of Service (POS).',
+      ],
+      [
+        'Senior Citizen and PWD discounts',
+        '20% discount and 12% VAT exemption',
+        'Usually calculated after the PhilHealth deduction',
+        'Applies to eligible charges such as doctor fees, lab tests, diagnostic imaging and hospital pharmacy medicines.',
+        'Show the OSCA ID or PWD ID to billing. Patients who qualify for both may use one of the discounts.',
+      ],
+      [
+        'Malasakit Center (DOH MAIP)',
+        'Help with in-hospital charges',
+        'Located inside participating public or DOH hospitals',
+        'Help may cover in-house pharmacy medicines, lab tests and ward charges, subject to assessment and available funds.',
+        'Confirm desk availability and eligible in-hospital charges with MSWD.',
+      ],
+      [
+        'PCSO MAP, PACe and Senate GL',
+        'Possible Guarantee Letter',
+        'For hospital balances remaining after PhilHealth and Malasakit',
+        'Ask MSWD to review the remaining balance and advise which agency may be able to help.',
+        'PACe (Office of the President) is typically approached for very large remaining balances. Ask MSWD for a Social Case Study Report for agency evaluation.',
+      ],
+      [
+        'DSWD AICS and LGU assistance',
+        'Possible cash or Guarantee Letter',
+        'Depends on need and assessment',
+        'May help with eligible expenses for medicines outside the hospital, diagnostic tests, transport or burial.',
+        'Ask DSWD or your LGU what help is available. Tell MSWD about any hospital Guarantee Letters from other agencies.',
+      ],
+    ],
+    duplicateTitle: 'Avoid duplicate requests',
+    duplicateIntro: 'Show MSWD your approved assistance and latest bill so they can check which charges remain uncovered.',
+    comparisons: [
+      ['PACe (Office of the President)', 'Large remaining balance', 'Ask MSWD whether your case can be referred to PACe with a Social Case Study Report for assessment.'],
+      ['Senate Assist', 'Referral for a hospital bill', 'Coordinate with MSWD and DSWD to avoid a duplicate request for the same charge already covered. You can still check the referral status or ask about any remaining uncovered balance.'],
+      ['Direct DSWD AICS request', 'Help subject to assessment', 'Ask about cash or Guarantee Letter assistance for eligible outside medicines, diagnostic tests, transport or burial needs.'],
+    ],
+    reminder: 'This sequence is guidance only. Assistance is never guaranteed. The hospital MSWD and government agencies confirm eligibility, coverage and final approval.',
+    actionIntro: 'Build a roadmap for your hospital and bill.',
+    triage: 'Start Triage Roadmap',
+    print: 'Print Forms',
+  },
+};
+
+const layerStyles = [
+  { statute: 'RA 11223', badge: 'bg-blue-50 text-blue-900 border-blue-200' },
+  { statute: 'RA 9994 · RA 10754', badge: 'bg-slate-100 text-slate-800 border-slate-300' },
+  { statute: 'RA 11463', badge: 'bg-blue-50 text-blue-900 border-blue-200' },
+  { badge: 'bg-slate-100 text-slate-800 border-slate-300' },
+  { badge: 'bg-emerald-50 text-emerald-950 border-emerald-200' },
+];
+
+const comparisonBadgeStyles = [
+  'text-blue-900 bg-blue-50 border-blue-200',
+  'text-slate-800 bg-slate-100 border-slate-300',
+  'text-emerald-950 bg-emerald-50 border-emerald-200',
+];
+
 export const StackingInfographic: React.FC<StackingInfographicProps> = ({
   language,
   onSelectTab,
 }) => {
-  const isTl = language === 'taglish';
-
-  const stackLayers = [
-    {
-      step: '01',
-      agency: 'PhilHealth',
-      statute: 'Universal Health Care Act (RA 11223)',
-      nature: isTl ? 'Awtomatikong Bawas (Case Rates)' : 'Automatic Deduction (Case Rates)',
-      natureBadge: 'bg-blue-50 text-blue-900 border-blue-200',
-      title: isTl ? '1. PhilHealth Case Rates' : '1. PhilHealth Case Rates',
-      subtitle: isTl ? 'Mandatory unang bawas sa billing ng ospital' : 'Mandatory first deductor on hospital billing',
-      icon: HeartPulse,
-      coverage: isTl
-        ? 'In-patient hospital ward, board, operating room fees, at standardized package rates para sa sakit o operasyon (₱10,000 hanggang ₱100,000+ depende sa case rate).'
-        : 'In-patient hospital room, board, professional doctor fees, and standardized diagnostic packages for covered medical conditions.',
-      advisory: isTl
-        ? 'Walang active PhilHealth? Magtanong agad sa hospital billing para sa instant Point of Service (POS) enrollment para sagutin pa rin ng gobyerno ang inyong case rate.'
-        : 'No active PhilHealth contribution? Request Point of Service (POS) enrollment directly at hospital billing to secure immediate coverage.',
-    },
-    {
-      step: '02',
-      agency: 'Senior / PWD',
-      statute: 'RA 9994 at RA 10754',
-      nature: isTl ? '20% Bawas + 12% VAT Exemption' : '20% Discount + 12% VAT Exemption',
-      natureBadge: 'bg-slate-100 text-slate-800 border-slate-300',
-      title: isTl ? '2. Senior Citizen & PWD Diskwento' : '2. Senior Citizen & PWD Statutory Discount',
-      subtitle: isTl ? 'Ibinabawas matapos ma-kaltas ang PhilHealth' : 'Calculated after PhilHealth deduction',
-      icon: BadgePercent,
-      coverage: isTl
-        ? '20% diskwento at 12% VAT exemption sa professional fees ng attending physicians, mga laboratory tests, diagnostic imaging, at mga gamot sa ospital.'
-        : '20% discount and full 12% VAT exemption on attending physician fees, laboratory tests, diagnostic imaging, and hospital pharmacy medicines.',
-      advisory: isTl
-        ? 'Ipakita ang Senior Citizen OSCA ID o PWD ID sa unang araw pa lang ng confinement sa billing clerk. Tandaan: Bawal pagsamahin ang Senior at PWD discount sa iisang pasyente.'
-        : 'Present OSCA / PWD ID on the first day of hospital admission to ensure continuous automatic deduction. Stacking Senior and PWD discounts together is prohibited by law.',
-    },
-    {
-      step: '03',
-      agency: 'Malasakit Center (DOH MAIP)',
-      statute: 'Malasakit Centers Act (RA 11463)',
-      nature: isTl ? 'Guarantee Letter (Loob ng Ospital)' : 'Guarantee Letter (In-Hospital Balance)',
-      natureBadge: 'bg-blue-50 text-blue-900 border-blue-200',
-      title: isTl ? '3. Malasakit Center Desk (DOH MAIP)' : '3. Malasakit Center Desk (DOH MAIP)',
-      subtitle: isTl ? 'Matatagpuan sa loob ng 200+ pampublikong ospital' : 'Stationed inside 200+ government hospitals nationwide',
-      icon: Building2,
-      coverage: isTl
-        ? 'Lahat ng gastusin sa loob ng ospital: in-house hospital pharmacy medicines, laboratory fees, blood transfusion fees, at running hospital ward charges.'
-        : 'All expenses incurred inside the hospital: in-house pharmacy medicines, laboratory diagnostic tests, blood bank fees, and inpatient ward charges.',
-      advisory: isTl
-        ? 'Huwag lumabas ng ospital! Sa loob mismo ng pampublikong ospital naroroon ang desk. Magtungo sa Medical Social Work Department (MSWD) bago ma-discharge ang pasyente.'
-        : 'Zero outside travel required. The desk is stationed directly inside government hospitals. Visit the Medical Social Worker before hospital discharge.',
-    },
-    {
-      step: '04',
-      agency: 'PCSO MAP & PACe (Malacañang)',
-      statute: 'Presidential Social Fund & PCSO Charter',
-      nature: isTl ? 'Guarantee Letter (Malalaking Bill)' : 'High-Value Guarantee Letter',
-      natureBadge: 'bg-slate-100 text-slate-800 border-slate-300',
-      title: isTl ? '4. PCSO MAP + PACe (Malacañang) / Senate GL' : '4. PCSO MAP + PACe (Office of the President) / Senate GL',
-      subtitle: isTl ? 'Para sa natitirang balanse na ₱50,000 pataas' : 'For remaining deficits of ₱50,000 and above',
-      icon: Landmark,
-      coverage: isTl
-        ? 'Mamahaling surgical implants (titanium plates, pacemaker), chemotherapy sessions, hemodialysis packages, at daang-libong ICU balances matapos ma-exhaust ang Malasakit.'
-        : 'High-cost surgical implants, chemotherapy medicines, dialysis packs, and six-to-seven figure ICU deficits exceeding hospital Malasakit limits.',
-      advisory: isTl
-        ? 'Ang PACe (Presidential Action Center sa Malacañang) ang pinakamataas na takbuhan para sa catastrophic bills. Magsumite ng liham sa Pangulo kalakip ang Social Case Study Report (SCSR).'
-        : 'PACe (Office of the President) is the highest executive lifeline for catastrophic bills. Submit a formal request letter to the President with an MSWD Social Case Study Report.',
-    },
-    {
-      step: '05',
-      agency: 'DSWD AICS & LGU',
-      statute: 'DSWD Executive Social Welfare Mandate',
-      nature: isTl ? 'Outright Cash Assistance' : 'Direct Outright Cash Aid',
-      natureBadge: 'bg-emerald-50 text-emerald-950 border-emerald-200',
-      title: isTl ? '5. DSWD AICS at Municipal/City Aid' : '5. DSWD AICS & Local Government Aid',
-      subtitle: isTl ? 'Direct cash para sa gamot sa labas at pamasahe' : 'Direct cash payout for external medicines and transportation',
-      icon: Banknote,
-      coverage: isTl
-        ? 'Mga reseta ng gamot na walang stock sa botika ng ospital (binili sa Mercury Drug o generic pharmacy), outside CT/MRI scans, pamasahe pauwi (Balik Probinsya), at funeral aid.'
-        : 'Prescription medicines out-of-stock in the hospital, outside CT/MRI scans, emergency transport fare back to provinces, and funeral assistance.',
-      advisory: isTl
-        ? 'Tanging DSWD lamang ang nagbibigay ng DIRECT CASH sa kamay ng kaanak. Ang PhilHealth, Malasakit, PCSO, at PACe ay Guarantee Letter (bawas sa billing) lamang.'
-        : 'DSWD AICS is the sole national agency releasing OUTRIGHT CASH into claimant hands. PhilHealth, Malasakit, PCSO, and PACe issue institutional Guarantee Letters.',
-    },
-  ];
+  const text = copy[language];
 
   return (
     <div className="space-y-6 text-slate-900 font-sans">
@@ -116,59 +406,57 @@ export const StackingInfographic: React.FC<StackingInfographicProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
           <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-blue-50 text-blue-900 border border-blue-200/80 shadow-2xs">
             <Layers className="w-3.5 h-3.5 text-blue-900" />
-            <span>{isTl ? 'Opisyal na Gabay sa Pag-Stack ng Ayuda' : 'Official Government Aid Stacking Guide'}</span>
+            <span>{text.banner}</span>
           </span>
           <span className="text-xs font-semibold text-slate-600 bg-stone-100 px-2.5 py-1 rounded-lg border border-[#E2DFD6]">
-            {isTl ? 'Batay sa RA 11463, RA 9994, at GAA 2026' : 'Statutory Basis: RA 11463, RA 9994, GAA 2026'}
+            {text.references}
           </span>
         </div>
 
         <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-snug">
-          {isTl
-            ? 'Tamang Pagkakasunod-sunod ng Bawas sa Hospital Bill'
-            : 'Statutory Sequencing for Philippine Medical Assistance'}
+          {text.title}
         </h2>
         <p className="text-xs sm:text-sm text-slate-700 mt-2 max-w-3xl leading-relaxed">
-          {isTl
-            ? 'Upang mapababa ang bayarin mula daan-daang libo hanggang ₱0 (Zero Balance Billing), mahigpit na sinusunod ng mga ospital at Medical Social Workers ang 5-hakbang na pagkakasunod-sunod sa ibaba:'
-            : 'To systematically reduce catastrophic hospital bills to manageable or zero balance, hospital billing departments and Medical Social Workers strictly enforce the 5-step sequence below:'}
+          {text.intro}
         </p>
       </div>
 
       {/* The 5-Layer Connected Civic Timeline Ladder */}
       <div className="relative pl-0 sm:pl-3 space-y-4 before:hidden sm:before:block before:absolute before:left-7.5 before:top-8 before:bottom-8 before:w-0.5 before:bg-[#E2DFD6]">
-        {stackLayers.map((layer) => {
+        {text.layers.map(([title, badge, subtitle, coverage, advisory], index) => {
+          const step = String(index + 1).padStart(2, '0');
+          const style = layerStyles[index];
           return (
-            <div key={layer.step} className="relative flex flex-col sm:flex-row items-start gap-4">
+            <div key={title} className="relative flex flex-col sm:flex-row items-start gap-4">
               {/* Step Sequence Badge (Desktop: Timeline Node; Mobile: Header Tag) */}
               <div className="hidden sm:flex w-9 h-9 rounded-xl bg-white border-2 border-blue-900 text-blue-900 font-mono font-bold text-xs items-center justify-center shrink-0 shadow-2xs z-10">
-                {layer.step}
+                {step}
               </div>
 
               {/* Card Container */}
-              <div className="bg-white rounded-2xl border border-[#E2DFD6] p-5 sm:p-6 shadow-xs hover:border-slate-300 transition-colors flex-1 w-full space-y-4">
+              <div className="bg-white rounded-2xl border border-[#E2DFD6] p-5 sm:p-6 shadow-xs hover:border-slate-300 transition-colors flex-1 w-full min-w-0 space-y-4">
                 {/* Header Information Row */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-[#E2DFD6]">
                   <div className="flex items-center gap-3">
                     <div className="sm:hidden w-8 h-8 rounded-lg bg-blue-50 border border-blue-200 text-blue-900 font-mono font-bold text-xs flex items-center justify-center shrink-0">
-                      {layer.step}
+                      {step}
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-base sm:text-lg font-bold text-slate-900 leading-snug">
-                          {layer.title}
+                          {index + 1}. {title}
                         </h3>
-                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${layer.natureBadge}`}>
-                          {layer.nature}
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-bold border ${style.badge}`}>
+                          {badge}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-600 mt-0.5">{layer.subtitle}</p>
+                      <p className="text-xs text-slate-600 mt-0.5">{subtitle}</p>
                     </div>
                   </div>
 
-                  <span className="text-xs font-medium text-slate-500 shrink-0">
-                    {layer.statute}
-                  </span>
+                  {style.statute && (
+                    <span className="text-xs font-medium text-slate-500 shrink-0">{style.statute}</span>
+                  )}
                 </div>
 
                 {/* 2-Column Content Layout: Coverage vs Social Worker Advisory */}
@@ -176,10 +464,10 @@ export const StackingInfographic: React.FC<StackingInfographicProps> = ({
                   {/* Left Column: What It Covers */}
                   <div className="space-y-1.5">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-700 block">
-                      {isTl ? 'Ano ang sinasagot nito:' : 'What it covers:'}
+                      {text.coverageLabel}
                     </span>
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                      {layer.coverage}
+                      {coverage}
                     </p>
                   </div>
 
@@ -187,10 +475,10 @@ export const StackingInfographic: React.FC<StackingInfographicProps> = ({
                   <div className="bg-[#FAF9F5] border border-[#E2DFD6] rounded-xl p-3.5 space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-blue-900">
                       <ShieldCheck className="w-4 h-4 text-blue-900 shrink-0" />
-                      <span>{isTl ? 'Paalala ng Social Worker:' : 'Social Worker Advisory:'}</span>
+                      <span>{text.advisoryLabel}</span>
                     </div>
                     <p className="text-xs text-slate-700 leading-relaxed">
-                      {layer.advisory}
+                      {advisory}
                     </p>
                   </div>
                 </div>
@@ -208,63 +496,31 @@ export const StackingInfographic: React.FC<StackingInfographicProps> = ({
           </div>
           <div className="space-y-1">
             <h3 className="text-base font-bold text-amber-950">
-              {isTl
-                ? 'Mahalagang Paalala: Panuntunan Laban sa Pagdoble (Anti-Double Dipping)'
-                : 'Crucial Notice: Anti-Double Dipping & Agency Jurisdiction Rules'}
+              {text.duplicateTitle}
             </h3>
             <p className="text-xs text-amber-900/90 leading-relaxed">
-              {isTl
-                ? 'Upang hindi ma-reject ng medical social worker ang inyong aplikasyon, tandaan ang pagkakaiba ng tatlong pangunahing sangay:'
-                : 'To prevent rejection by hospital social evaluators, observe the clear jurisdictional boundaries between these three key aid channels:'}
+              {text.duplicateIntro}
             </p>
           </div>
         </div>
 
         {/* 3-Column Comparative Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-          <div className="bg-white p-4 rounded-xl border border-amber-200/70 shadow-2xs space-y-1.5">
-            <span className="font-bold text-xs text-slate-900 block">
-              1. {isTl ? 'PACe (Malacañang)' : 'PACe (Office of the President)'}
-            </span>
-            <span className="inline-block text-[12px] font-semibold text-blue-900 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-              {isTl ? 'Para sa ₱50k – ₱1M+ na Bill' : 'Deficits ₱50k to ₱1M+'}
-            </span>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {isTl
-                ? 'Para sa open heart surgery, organ transplant, at ICU charges matapos maubos ang limit ng Malasakit at PCSO.'
-                : 'For organ transplants, open-heart surgeries, and ICU charges exceeding hospital Malasakit and PCSO limits.'}
-            </p>
-          </div>
-
-          <div className="bg-white p-4 rounded-xl border border-amber-200/70 shadow-2xs space-y-1.5">
-            <span className="font-bold text-xs text-slate-900 block">
-              2. {isTl ? 'Senate Assist' : 'Senate Assist'}
-            </span>
-            <span className="inline-block text-[12px] font-semibold text-slate-800 bg-slate-100 px-2 py-0.5 rounded border border-slate-300">
-              {isTl ? 'Guarantee Letter (Hospital Deficit)' : 'Hospital Guarantee Letter'}
-            </span>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {isTl
-                ? 'Kung inendorso na ng Senado sa DSWD ang inyong hospital bill, bawal na mag-apply ng hiwalay na direct DSWD para sa parehong billing.'
-                : 'If Senate Assist endorsed your hospital bill to DSWD, do not file a separate direct DSWD claim for that exact same bill.'}
-            </p>
-          </div>
-
-          <div className="bg-white p-4 rounded-xl border border-amber-200/70 shadow-2xs space-y-1.5">
-            <span className="font-bold text-xs text-slate-900 block">
-              3. {isTl ? 'Direct DSWD AICS' : 'Direct DSWD AICS'}
-            </span>
-            <span className="inline-block text-[12px] font-semibold text-emerald-950 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-              {isTl ? 'Outright Cash (Gamot sa Labas)' : 'Direct Cash (Outside Meds)'}
-            </span>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              {isTl
-                ? 'Pumunta sa DSWD Field Office bitbit ang reseta ng gamot na binili sa Mercury/Southstar, pamasahe pauwi, at funeral expenses.'
-                : 'Visit DSWD Field Office with receipts for medicines bought outside the hospital, diagnostic scans, and travel fare.'}
-            </p>
-          </div>
+          {text.comparisons.map(([title, badge, description], index) => (
+            <div key={title} className="bg-white p-4 min-w-0 rounded-xl border border-amber-200/70 shadow-2xs space-y-1.5">
+              <span className="font-bold text-xs text-slate-900 block">{index + 1}. {title}</span>
+              <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded border ${comparisonBadgeStyles[index]}`}>
+                {badge}
+              </span>
+              <p className="text-xs text-slate-600 leading-relaxed">{description}</p>
+            </div>
+          ))}
         </div>
       </div>
+
+      <p className="rounded-xl border border-[#E2DFD6] bg-[#FAF9F5] p-4 text-sm leading-relaxed text-slate-700">
+        {text.reminder}
+      </p>
 
       {/* Action Footer Call to Start Triage or Print */}
       {onSelectTab && (
@@ -272,24 +528,22 @@ export const StackingInfographic: React.FC<StackingInfographicProps> = ({
           <div className="flex items-center gap-3">
             <Info className="w-5 h-5 text-blue-900 shrink-0" />
             <p className="text-xs sm:text-sm text-slate-700 font-medium">
-              {isTl
-                ? 'Nais mo bang makita ang eksaktong plano at bawas para sa iyong ospital at bill?'
-                : 'Want an automated personalized roadmap tailored to your specific hospital and bill?'}
+              {text.actionIntro}
             </p>
           </div>
-          <div className="flex items-center gap-2.5 w-full sm:w-auto shrink-0">
+          <div className="flex flex-col sm:flex-row gap-2.5 w-full sm:w-auto shrink-0">
             <button
               onClick={() => onSelectTab('triage')}
-              className="h-11 min-h-[44px] px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer w-full sm:w-auto text-center inline-flex items-center justify-center gap-1.5 focus-ring"
+              className="min-h-[44px] px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs shadow-xs transition-colors cursor-pointer w-full sm:w-auto text-center inline-flex items-center justify-center gap-1.5 focus-ring"
             >
-              <span>{isTl ? 'Simulan ang Triage Roadmap' : 'Start Triage Roadmap'}</span>
+              <span>{text.triage}</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
             <button
               onClick={() => onSelectTab('print_forms')}
-              className="h-11 min-h-[44px] px-4 py-2.5 rounded-xl bg-white border border-[#E2DFD6] hover:bg-stone-50 text-slate-800 font-bold text-xs shadow-2xs transition-colors cursor-pointer w-full sm:w-auto text-center focus-ring"
+              className="min-h-[44px] px-4 py-2.5 rounded-xl bg-white border border-[#E2DFD6] hover:bg-stone-50 text-slate-800 font-bold text-xs shadow-2xs transition-colors cursor-pointer w-full sm:w-auto text-center focus-ring"
             >
-              {isTl ? 'I-print ang Forms' : 'Print Forms'}
+              {text.print}
             </button>
           </div>
         </div>
