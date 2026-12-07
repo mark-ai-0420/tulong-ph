@@ -84,3 +84,14 @@ Keep this file focused on rules agents need before changing code. Put product re
 ## Handoff safety
 
 Use `.agent-handoff.md` for cross-agent work. Include the goal, repository and branch, owned files and current owner, acceptance criteria, changed files, verification results, and remaining work. Record a base commit and SHA-256 hashes for the scoped diff and relevant untracked files when available. Hashes identify content; they do not make secrets safe. Redact credentials and personal data before recording paths, logs, or evidence.
+
+## Option A cloud workflow
+
+For Option A cloud work, follow the `remote-workflow` runbook supplied by AGY. Use the canonical GitHub Issue, one active writer on the authorized feature ref and PR, and keep sensitive evidence private. AGY Remote builds and fixes review comments by default; only the human merges releases into `main` or `staging` in GitHub Mobile/Web.
+
+## Review guidelines
+
+- Verify acceptance criteria, callers, and regressions across the full three-dot PR diff.
+- Flag auth, secrets, PII leakage, external upload or analytics of applicant data, Pisonet wipe or offline-storage bypasses, destructive storage/migration risks, and unredacted public disclosures as blockers.
+- Flag regressions in assistance calculation deduction order, rounding, zero/partial-bill handling, unverified statutory or agency claims, or non-canonical URLs (canonical production URL is `https://tulongph.vercel.app`).
+- Flag missing tests, broken builds/types (`pnpm exec next typegen && pnpm exec tsc --noEmit`), em-dash (`U+2014`) violations in localized UI copy where disallowed, or unnecessary complexity outside the requested scope.
