@@ -58,6 +58,11 @@ export function ScholarshipCalendarCard({ language = 'taglish' }: { language?: L
             <a href={entry.portalUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-900 underline focus-ring">
               <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0" />{tl ? 'Opisyal na portal' : 'Official portal'}
             </a>
+            {entry.additionalSources?.map(source => (
+              <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-900 underline focus-ring">
+                <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0" />{source.title}
+              </a>
+            ))}
           </div>
         </li>;
       })}

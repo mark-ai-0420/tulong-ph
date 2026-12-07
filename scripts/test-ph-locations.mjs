@@ -47,16 +47,40 @@ test('location tiers and statutory wage defaults use the applicable regional ord
     assert.equal(metadata.wageInfo?.minimumNonAgricultureDailyWage ?? null, wage || null, `${province}/${city} wage info`);
   }
 
-  assert.equal(REGIONAL_WAGE_INFO.length, 18, '17 wage board regions plus NIR');
-  assert.equal(new Set(REGIONAL_WAGE_INFO.map(info => info.region)).size, 18, '18 distinct regions');
+  const expectedRegions = [
+    'National Capital Region (NCR)',
+    'Cordillera Administrative Region (CAR)',
+    'Region I (Ilocos Region)',
+    'Region II (Cagayan Valley)',
+    'Region III (Central Luzon)',
+    'Region IV-A (CALABARZON)',
+    'MIMAROPA Region',
+    'Region V (Bicol Region)',
+    'Region VI (Western Visayas)',
+    'Negros Island Region (NIR)',
+    'Region VII (Central Visayas)',
+    'Region VIII (Eastern Visayas)',
+    'Region IX (Zamboanga Peninsula)',
+    'Region X (Northern Mindanao)',
+    'Region XI (Davao Region)',
+    'Region XII (SOCCSKSARGEN)',
+    'Region XIII (Caraga)',
+    'Bangsamoro Autonomous Region in Muslim Mindanao (BARMM)',
+  ];
+  assert.deepEqual(
+    REGIONAL_WAGE_INFO.map(info => info.region),
+    expectedRegions,
+    'exact 18 expected regions (17 wage board regions plus NIR)',
+  );
 
   const nullWageRows = REGIONAL_WAGE_INFO.filter(info => info.minimumNonAgricultureDailyWage === null);
   assert.equal(nullWageRows.length, 1, 'NIR is the sole row without a separate minimum wage');
   const nir = nullWageRows[0];
-  assert.ok(nir.region.includes('Negros Island'));
+  assert.equal(nir.region, 'Negros Island Region (NIR)');
   assert.equal(nir.maximumNonAgricultureDailyWage, null);
   assert.equal(nir.effectiveDate, null);
-  assert.ok(nir.note?.includes('VI (WESTERN VISAYAS)-30') && nir.note?.includes('ROVII-27'));
+  assert.match(nir.note ?? '', /Negros Occidental remains covered by Wage Order No\. VI \(WESTERN VISAYAS\)-30/);
+  assert.match(nir.note ?? '', /Negros Oriental and Siquijor remain covered by Wage Order No\. ROVII-27/);
   assert.ok(!nir.note?.includes('being constituted'));
 
   const nonNirRows = REGIONAL_WAGE_INFO.filter(info => info !== nir);
@@ -72,37 +96,50 @@ test('location tiers and statutory wage defaults use the applicable regional ord
     assert.ok(info.sourceUrl.startsWith('https://'), `${info.region} HTTPS sourceUrl`);
   }
 
-  for (const [regionPrefix, wageOrder, effectiveDate, min, max] of [
-    ['Region IV-A', 'IVA (CALABARZON)-23', '2026-10-26', 550, 645],
-    ['Region V ', 'RBV-23', '2026-12-01', 480, 480],
-    ['Region VI ', 'VI (WESTERN VISAYAS)-30', '2026-11-20', 565, 590],
-    ['Region XII ', 'XII (SOCCSKSARGEN)-26', '2026-11-22', 476, 476],
-    ['Bangsamoro', 'BARMM-05', '2026-12-01', 436, 461],
+  for (const [region, wageOrder, effectiveDate, min, max] of [
+    ['Region IV-A (CALABARZON)', 'IVA (CALABARZON)-23', '2026-10-26', 550, 645],
+    ['Region V (Bicol Region)', 'RBV-23', '2026-12-01', 480, 480],
+    ['Region VI (Western Visayas)', 'VI (WESTERN VISAYAS)-30', '2026-11-20', 565, 590],
+    ['Region XII (SOCCSKSARGEN)', 'XII (SOCCSKSARGEN)-26', '2026-11-22', 476, 476],
+    ['Bangsamoro Autonomous Region in Muslim Mindanao (BARMM)', 'BARMM-05', '2026-12-01', 436, 461],
   ]) {
-    const row = REGIONAL_WAGE_INFO.find(info => info.region.startsWith(regionPrefix));
-    assert.ok(row, `row for ${regionPrefix}`);
-    assert.equal(row.wageOrder, wageOrder, `${regionPrefix} wageOrder`);
-    assert.equal(row.effectiveDate, effectiveDate, `${regionPrefix} effectiveDate`);
-    assert.equal(row.minimumNonAgricultureDailyWage, min, `${regionPrefix} min`);
-    assert.equal(row.maximumNonAgricultureDailyWage, max, `${regionPrefix} max`);
+    const row = REGIONAL_WAGE_INFO.find(info => info.region === region);
+    assert.ok(row, `row for ${region}`);
+    assert.equal(row.wageOrder, wageOrder, `${region} wageOrder`);
+    assert.equal(row.effectiveDate, effectiveDate, `${region} effectiveDate`);
+    assert.equal(row.minimumNonAgricultureDailyWage, min, `${region} min`);
+    assert.equal(row.maximumNonAgricultureDailyWage, max, `${region} max`);
   }
 
-  const calabarzon = REGIONAL_WAGE_INFO.find(info => info.region.startsWith('Region IV-A'));
-  assert.ok(calabarzon?.note?.includes('₱645') && calabarzon.note.includes('Calamba') && calabarzon.note.includes('Indang') && calabarzon.note.includes('₱590') && calabarzon.note.includes('₱550'));
+  const calabarzon = REGIONAL_WAGE_INFO.find(info => info.region === 'Region IV-A (CALABARZON)');
+  assert.match(
+    calabarzon?.note ?? '',
+    /Extended Metropolitan Area, listed component cities \(including Calamba and General Trias\), and Rosario, Cavite are ₱645/,
+  );
+  assert.match(calabarzon?.note ?? '', /other listed 1st-class municipalities \(including Indang\) are ₱590/);
+  assert.match(calabarzon?.note ?? '', /listed 2nd- to 5th-class municipalities are ₱550/);
 
-  const barmm = REGIONAL_WAGE_INFO.find(info => info.region.startsWith('Bangsamoro'));
-  assert.ok(barmm?.note?.includes('Cotabato City') && barmm.note.includes('₱461') && barmm.note.includes('₱436'));
+  const region6 = REGIONAL_WAGE_INFO.find(info => info.region === 'Region VI (Western Visayas)');
+  assert.match(region6?.note ?? '', /₱565 applies to non-agriculture establishments employing 10 workers or less/);
+  assert.match(region6?.note ?? '', /₱590 applies to those employing more than 10 workers/);
+  assert.match(region6?.note ?? '', /Continues to apply to Negros Occidental including Bacolod City/);
 
-  const region1 = REGIONAL_WAGE_INFO.find(info => info.region.startsWith('Region I '));
+  const barmm = REGIONAL_WAGE_INFO.find(info => info.region === 'Bangsamoro Autonomous Region in Muslim Mindanao (BARMM)');
+  assert.match(barmm?.note ?? '', /₱461 applies to non-agriculture in Cotabato City, Lamitan City, and Marawi City/);
+  assert.match(barmm?.note ?? '', /₱436 applies to non-agriculture in the remaining BARMM provinces and SGA/);
+
+  const region1 = REGIONAL_WAGE_INFO.find(info => info.region === 'Region I (Ilocos Region)');
   assert.equal(region1?.wageOrder, 'RB 1-24');
-  assert.ok(region1?.note?.includes('I (ILOCOS REGION)-25') && region1.note.includes('14 December 2026'));
+  assert.match(region1?.note ?? '', /₱480 applies to non-agriculture establishments with fewer than 10 employees/);
+  assert.match(region1?.note ?? '', /₱505 applies to those with 10 or more/);
+  assert.match(region1?.note ?? '', /I \(ILOCOS REGION\)-25 takes effect on 14 December 2026 \(₱505 for fewer than 10 employees, ₱545 for 10 or more/);
 
-  const region2 = REGIONAL_WAGE_INFO.find(info => info.region.startsWith('Region II '));
+  const region2 = REGIONAL_WAGE_INFO.find(info => info.region === 'Region II (Cagayan Valley)');
   assert.equal(region2?.wageOrder, 'RTWPB 2-24');
-  assert.ok(region2?.note?.includes('RTWPB II (CAGAYAN VALLEY)-25') && region2.note.includes('16 December 2026'));
+  assert.match(region2?.note ?? '', /RTWPB II \(CAGAYAN VALLEY\)-25 takes effect on 16 December 2026 \(₱520 in municipalities and ₱530 in Tuguegarao, Cauayan, Ilagan, and Santiago cities/);
 
-  const region12 = REGIONAL_WAGE_INFO.find(info => info.region.startsWith('Region XII '));
-  assert.ok(region12?.note?.includes('1 January 2027') && region12.note.includes('₱501'));
+  const region12 = REGIONAL_WAGE_INFO.find(info => info.region === 'Region XII (SOCCSKSARGEN)');
+  assert.match(region12?.note ?? '', /first tranche effective 22 November 2026; the second tranche \(\+₱25 to ₱501\) takes effect on 1 January 2027/);
 
   assert.equal(getRegionalWageInfo('NIR', 'Negros Occidental')?.wageOrder, 'VI (WESTERN VISAYAS)-30');
   assert.equal(getRegionalWageInfo('NIR', 'Negros Occidental')?.minimumNonAgricultureDailyWage, 565);

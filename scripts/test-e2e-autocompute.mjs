@@ -1,8 +1,13 @@
 import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
 import { execSync } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert';
+
+const E2E_TMP_DIR = process.env.E2E_TMP_DIR || os.tmpdir();
+const e2eTmpPath = (...segments) => path.join(E2E_TMP_DIR, ...segments);
 
 function isLaunchServicesAvailable() {
   if (process.platform !== 'darwin') return true;
@@ -408,14 +413,14 @@ async function checkPacket(page, kind) {
   const download = await downloadPromise;
   assert.equal(await download.failure(), null, 'Local jsPDF export succeeds');
   assert.ok(download.suggestedFilename().endsWith('.pdf'));
-  await download.saveAs(`/private/tmp/tulongph-${kind}-export.pdf`);
+  await download.saveAs(e2eTmpPath(`tulongph-${kind}-export.pdf`));
   await page.emulateMedia({ media: 'print' });
   await page.setViewportSize({ width: 794, height: 1123 });
   await page.evaluate(() => window.scrollTo(0, 0));
-  await page.screenshot({ path: `/private/tmp/tulongph-${kind}-print.png` });
+  await page.screenshot({ path: e2eTmpPath(`tulongph-${kind}-print.png`) });
   assert.equal(await page.locator('header.print\\:hidden').isVisible(), false, 'Navigation is absent from low-ink print');
   assert.equal(await page.locator('footer.print\\:hidden').isVisible(), false, 'Shared footer is absent from low-ink print');
-  const pdf = await page.pdf({ format: 'A4', path: `/private/tmp/tulongph-${kind}-native.pdf` });
+  const pdf = await page.pdf({ format: 'A4', path: e2eTmpPath(`tulongph-${kind}-native.pdf`) });
   assert.ok(pdf.length > 1000, 'Native printable packet renders into PDF');
   await page.emulateMedia({ media: 'screen' });
   await page.setViewportSize({ width: 375, height: 812 });
@@ -996,9 +1001,9 @@ async function runCivicPillarTests(browser, baseUrl) {
   await secondTab.waitForFunction(() => document.querySelector('#edu-tuition')?.value === '');
   assert.equal(await secondTab.evaluate(() => sessionStorage.length), 0, 'Other pillar tab session and React state wiped');
   await secondTab.close();
+  await page.clock.install();
   await page.goto(`${baseUrl}/edukasyon`); await page.waitForSelector('#edu-tuition');
   assert.equal(await page.inputValue('#edu-tuition'), '', 'Education state cannot recover erased record');
-  await page.clock.install();
   await page.fill('#edu-tuition', '4321');
   await page.clock.fastForward(15 * 60 * 1000 + 1000);
   await page.waitForFunction(() => document.querySelector('#edu-tuition')?.value === '');
@@ -1429,11 +1434,11 @@ async function runUniformDesignTests(browser, baseUrl) {
         await hotlineTab.click();
         await assertNoOverflow(page);
         await page.evaluate(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
-        await page.screenshot({ path: '/private/tmp/tulongph-uniform-medical-hotlines-375.png', fullPage: true });
+        await page.screenshot({ path: e2eTmpPath('tulongph-uniform-medical-hotlines-375.png'), fullPage: true });
         await page.setViewportSize({ width: 1280, height: 812 });
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         await assertNoOverflow(page);
-        await page.screenshot({ path: '/private/tmp/tulongph-uniform-medical-hotlines-1280.png', fullPage: true });
+        await page.screenshot({ path: e2eTmpPath('tulongph-uniform-medical-hotlines-1280.png'), fullPage: true });
         await page.setViewportSize({ width: 375, height: 812 });
       }
       await page.evaluate(() => {
@@ -1452,7 +1457,7 @@ async function runUniformDesignTests(browser, baseUrl) {
         await page.getByRole('button', { name: 'I-download ang PDF', exact: true }).first().click();
         const packet = await downloadReady;
         assert.equal(await packet.failure(), null);
-        await packet.saveAs('/private/tmp/tulongph-medical-export.pdf');
+        await packet.saveAs(e2eTmpPath('tulongph-medical-export.pdf'));
       }
       await page.emulateMedia({ media: 'print' });
       assert.equal(await footer.isVisible(), false, 'Shared footer never prints');
@@ -1495,7 +1500,7 @@ async function runUniformDesignTests(browser, baseUrl) {
         for (const width of [375, 1280]) {
           await page.setViewportSize({ width, height: 812 }); await assertNoOverflow(page);
           await page.evaluate(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
-          await page.screenshot({ path: `/private/tmp/tulongph-uniform-${route.key}-step${step}-${width}.png`, fullPage: true });
+          await page.screenshot({ path: e2eTmpPath(`tulongph-uniform-${route.key}-step${step}-${width}.png`), fullPage: true });
         }
       }
       if (route.path !== '/') {
@@ -1553,7 +1558,7 @@ async function runUniformDesignTests(browser, baseUrl) {
         for (const width of [375, 1280]) {
           await page.setViewportSize({ width, height: 812 }); await assertNoOverflow(page);
           await page.evaluate(() => { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); return new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
-          await page.screenshot({ path: `/private/tmp/tulongph-uniform-${route.key}-${tab}-${width}.png`, fullPage: true });
+          await page.screenshot({ path: e2eTmpPath(`tulongph-uniform-${route.key}-${tab}-${width}.png`), fullPage: true });
         }
       }
     } finally { await context.close(); }
@@ -1577,7 +1582,7 @@ async function runUniformDesignTests(browser, baseUrl) {
         assert.ok(await opener.evaluate(node => node === document.activeElement), 'Escape restores focus to actual opener');
         await opener.click();
         await assertNoOverflow(page);
-        await page.screenshot({ path: `/private/tmp/tulongph-uniform-${route.key}-dialog-${origin}.png` });
+        await page.screenshot({ path: e2eTmpPath(`tulongph-uniform-${route.key}-dialog-${origin}.png`) });
         if (origin === 'footer') {
           // Failure injection belongs only to this harness, never production code.
           await page.evaluate(() => {
@@ -1616,7 +1621,7 @@ async function runUniformDesignTests(browser, baseUrl) {
         assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => !['tulongph-last-activity', 'tulong_lang'].includes(key))), [], 'Success notice leaves no stored marker or private data');
         assert.equal(await page.evaluate(() => localStorage.getItem('tulong_lang')), 'taglish');
         assert.equal(await page.evaluate(() => sessionStorage.length), 0);
-        await page.screenshot({ path: `/private/tmp/tulongph-uniform-${route.key}-toast-${origin}.png` });
+        await page.screenshot({ path: e2eTmpPath(`tulongph-uniform-${route.key}-toast-${origin}.png`) });
         await page.getByRole('button', { name: 'Isara ang abiso', exact: true }).click();
         assert.equal(await toast.count(), 0);
         await page.reload(); await page.waitForSelector(route.ready);
@@ -1625,7 +1630,9 @@ async function runUniformDesignTests(browser, baseUrl) {
       } finally { await context.close(); }
     }
   }
-  await writeFile('/private/tmp/tulongph-uniform-execution/ui-metrics.json', JSON.stringify(shellMetrics, null, 2));
+  const uniformMetricsDir = e2eTmpPath('tulongph-uniform-execution');
+  await mkdir(uniformMetricsDir, { recursive: true });
+  await writeFile(path.join(uniformMetricsDir, 'ui-metrics.json'), JSON.stringify(shellMetrics, null, 2));
   for (const width of [375, 1280]) {
     const measurements = shellMetrics.filter(item => item.width === width);
     for (const item of measurements.slice(1)) assert.deepEqual(item.metrics, measurements[0].metrics, 'Equivalent shells, hero type, borders, radius and gutters match across pillars');
