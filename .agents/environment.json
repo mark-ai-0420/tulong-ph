@@ -1,0 +1,3 @@
+{
+  "install": "if [ -x /usr/bin/google-chrome ]; then line='export CHROME_PATH=\"${CHROME_PATH:-/usr/bin/google-chrome}\"'; touch \"$HOME/.bashrc\"; if [ \"$(head -n 1 \"$HOME/.bashrc\")\" != \"$line\" ]; then tmp=\"$(mktemp)\" && ( { printf '%s\\n' \"$line\"; grep -vxF \"$line\" \"$HOME/.bashrc\" || true; } > \"$tmp\" && cat \"$tmp\" > \"$HOME/.bashrc\"; rc=$?; rm -f \"$tmp\"; exit $rc ); fi; fi && pnpm install --frozen-lockfile && pnpm exec next typegen"
+}
