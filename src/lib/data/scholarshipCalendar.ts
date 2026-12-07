@@ -10,7 +10,7 @@ export interface ScholarshipCalendarEntry {
   guidance: string;
 }
 
-// Months are planning hints from recent agency calls. They are not confirmation that an application is open.
+// Months are planning hints from recent agency calls (verified against official portals on 2026-12-06). They are not confirmation that an application is open.
 export const scholarshipCalendar: ScholarshipCalendarEntry[] = [
   {
     id: 'dost-sei',
@@ -34,7 +34,7 @@ export const scholarshipCalendar: ScholarshipCalendarEntry[] = [
     typicalMonths: [4, 5, 6, 7, 8],
     mode: 'annual',
     portalUrl: 'https://ovap.peac.org.ph/',
-    guidance: 'Dates have shifted from April through August in recent years. Some applicant categories apply through a participating school instead of OVAP.',
+    guidance: 'Dates have shifted from April through August in recent years. Some applicant categories apply through a participating school instead of OVAP; confirm current category submission and processing rules with the participating school or DepEd/PEAC.',
   },
   {
     id: 'pca-coscho',
