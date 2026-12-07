@@ -9,7 +9,7 @@
 > **"Huwag mawalan ng pag-asa. May tulong ang gobyerno."**  
 > *Never face a crisis alone. Free government assistance is available.*
 
-**TulongPH** is a 100% free, offline-ready civic web application guiding Filipino families, students, and workers through Philippine government healthcare, education, and labor assistance across all **18 administrative regions** (including the Negros Island Region / NIR), localized in **4 Philippine languages** (**Taglish**, **Cebuano / Bisaya**, **Ilocano**, and **English**).
+**TulongPH** is a 100% free, offline-ready civic web application guiding Filipino families, students, and workers through Philippine government healthcare, education, and labor assistance across all **18 administrative regions** (including the Negros Island Region / NIR), localized across **6 Philippine languages** (**Taglish**, **Cebuano / Bisaya**, **Hiligaynon / Ilonggo**, **Waray**, **Ilocano**, and **English** — full 6-language coverage on core routes, wizards, and the 5-step stacking guide, with Taglish fallback on secondary trackers and exports for Hiligaynon and Waray).
 
 ---
 
@@ -27,25 +27,25 @@
 - **5-Layer Medical Aid Stacking**: Automatically calculates statutory deduction order across PhilHealth Case Rates & Z-Benefits, Senior/PWD discounts, Malasakit Centers (RA 11463 / DOH MAIP), PCSO MAP / OP-PACe / Senate / Congressional & LGU GLs, DOH Cancer Assistance Fund (CAF), and DSWD AICS:
   $$\text{Total Bill} \rightarrow \text{PhilHealth} \rightarrow \text{Senior/PWD} \rightarrow \text{Malasakit (MAIP)} \rightarrow \text{PCSO / PACe / Senate} \rightarrow \text{DSWD AICS}$$
 - **200+ Malasakit Hospital Directory**: Live autocomplete and regional directory across all **18 administrative regions** (NCR, CAR, Regions I–XIII, BARMM, and NIR) with on-site desk hours, classifications (DOH-retained vs. LGU vs. private), and dialable hotlines.
-- **Medical Trackers & Prescription Guide**: Local Guarantee Letter (GL) cooldown tracker, 156-session dialysis & chemotherapy quota tracker, and DOH/RA 6675 generic prescription preparation guide.
+- **Emergency Guides, Trackers & Prescription Guide**: Contextual PhilHealth Point-of-Service (POS) emergency guidance and Burial & Funeral aid stacking (with printable request & checklist), local Guarantee Letter (GL) cooldown tracker, 156-session dialysis & chemotherapy quota tracker, and DOH/RA 6675 generic prescription preparation guide.
 
 ### 2. 🎓 Edukasyon at Scholarship (`/edukasyon`)
 - **13-Program Scholarship Engine**: Evaluates JHS/SHS vouchers (PEAC), Free Higher Education (FHE), CHED/UniFAST (TES, TDP, CMSP, CoScho, MSRS), DOST-SEI, TESDA, OWWA, and DSWD educational assistance.
-- **School, Degree & LGU Directories**: Autocomplete across 192 SUCs, LUCs, private HEIs, and TESDA centers, 190-program priority degree matcher with annual application calendar, 18-region LGU/Provincial scholarship directory, and semester GWA retention & stipend tracker.
+- **School, Degree, LGU & First-Time Jobseeker Tools**: Autocomplete across 192 SUCs, LUCs, private HEIs, and TESDA centers, 190-program priority degree matcher with annual application calendar, 18-region LGU/Provincial scholarship directory, semester GWA retention & stipend tracker, and an RA 11261 First-Time Jobseeker guide with printable Barangay Certification & DOLE Oath worksheets.
 
 ### 3. 👷 Manggagawa at Benepisyo (`/manggagawa`)
 - **15-Program Worker Calculator**: Models SSS, GSIS, Pag-IBIG, Employees' Compensation (ECC), DOLE (SEnA, TUPAD, DILP, SPES), and OWWA/DMW benefits and loans using official NWPC regional wage references.
-- **SEnA Wage, Pension & OFW Tools**: Interactive DOLE SEnA unpaid wage / 13th-month / SIL / separation pay itemizer, SSS/GSIS disability & retirement pension estimator, Pag-IBIG MP2 simulator, OFW contract & DMW/OWWA repatriation case tracker, and an 18-region worker desk directory.
+- **SEnA Wage, Pension, Job-Loss & OFW Tools**: Interactive DOLE SEnA unpaid wage / 13th-month / SIL / separation pay itemizer, 72-hour Worker Job-Loss Survival Pack (unremitted contributions guide + printable DOLE Labor Advisory 06-20 HR Final Pay & COE letter), SSS/GSIS disability & retirement pension estimator, Pag-IBIG MP2 simulator, OFW contract & DMW/OWWA repatriation case tracker, and an 18-region worker desk directory.
 
-### 4. 🖨️ Unified `<2MB` Document Vault, Low-Ink PDF Packets & 1-Tap Share
+### 4. 🖨️ Unified `<2MB` Document Vault, Low-Ink PDF Packets & Safe 1-Tap Share
 - **16-Slot Unified Client-Side Vault**: Upload once and reuse across Medical, Education, and Worker packets. Zero-dependency HTML5 `<canvas>` + `jsPDF` compression keeps files strictly under the `2MB` government portal limit.
-- **Pisonet-Friendly Printable Packets**: Monochrome, low-ink A4 forms and worksheets generated 100% client-side with `jsPDF`, plus 1-tap Native Web Share (`navigator.share`) and clipboard fallbacks.
+- **Pisonet-Friendly Printable Packets & Identifier-Free Checklist Share**: Monochrome, low-ink A4 forms and worksheets generated 100% client-side with `jsPDF`, plus 1-tap Native Web Share (`navigator.share`), clipboard fallbacks, and an identifier-free Messenger/Viber/SMS checklist share card.
 
 ### 5. 🛡️ Privacy, Encrypted Backup (`/privacy`) & Offline PWA Install (`/install`)
 - **100% Client-Side Privacy**: All records and scans stay in local browser storage (`IndexedDB` / `localStorage`). Zero server uploads or analytics on applicant PII.
 - **Pisonet Mode & Idle Privacy Guard**: 1-click total privacy wipe (`clearAllUserData()`) plus automatic inactivity protection (13-minute warning + 15-minute auto-wipe) purging all `IndexedDB` stores, `localStorage`, `sessionStorage`, `CacheStorage`, and active print `blob:` URLs/iframes.
 - **Encrypted `.tulongph` Backup (`/privacy`)**: Optional AES-GCM 256-bit + PBKDF2-SHA256 local export/restore for personal smartphones and home computers, with prominent warnings against use on shared Pisonet terminals.
-- **Installable Offline PWA (`/install`)**: Dedicated installation guide for Android, iOS, and desktop backed by `public/sw.js` precaching all 5 static shell routes (`/`, `/edukasyon`, `/manggagawa`, `/privacy`, `/install`).
+- **Installable Offline PWA & Printable QR Poster (`/install`)**: Dedicated installation guide for Android, iOS, and desktop backed by `public/sw.js` precaching all 5 static shell routes (`/`, `/edukasyon`, `/manggagawa`, `/privacy`, `/install`), plus an offline QR code preview (`https://tulongph.vercel.app`) and printable A4 QR poster PDF.
 
 ---
 
@@ -88,8 +88,8 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 # Lint
 pnpm run lint
 
-# Type check
-pnpm exec tsc --noEmit
+# Type check (generate Next.js 16 route types first on fresh checkouts)
+pnpm exec next typegen && pnpm exec tsc --noEmit
 
 # Unit test suite
 pnpm run test:unit
