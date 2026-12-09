@@ -256,6 +256,9 @@ export const SenateAssistant: React.FC<SenateAssistantProps> = ({
                   <div className="font-bold text-emerald-800 text-sm mt-0.5">
                     ₱ {medicalCase.netRemainingBalance.toLocaleString()}
                   </div>
+                  {philhealthBillCheckSuffix(medicalCase) ? (
+                    <p className="mt-1 text-xs font-normal leading-relaxed text-slate-600">{philhealthBillCheckSuffix(medicalCase).trim()}</p>
+                  ) : null}
                 </div>
                 <button
                   type="button"

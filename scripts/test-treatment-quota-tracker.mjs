@@ -301,9 +301,23 @@ test('a saved tracker stays visible when the current dialysis case is unidentifi
   const text = getTextContent(card.tree);
   assert.match(text, /City Hospital/);
   assert.match(text, /GL valid until/);
-  assert.equal(text.includes('0 / 156'), false);
+  assert.equal(text.includes('2 / 156'), false);
   assert.equal(text.includes('Circular 2024-0023 package year'), false);
+  assert.equal(getElements(card.tree).some((element) => element.props?.name === 'weeklyCadence'), false);
   assert.equal(card.writes.length, 0);
+
+  for (const diagnosis of ['awaiting hemodialysis', 'hemodialysis was not performed', 'scheduled hemodialysis', 'cancelled hemodialysis']) {
+    const hidden = await renderTrackerCard({
+      savedTracker,
+      medicalCase: { category: 'hospitalization', diagnosis },
+    });
+    const hiddenText = getTextContent(hidden.tree);
+    assert.match(hiddenText, /City Hospital/, diagnosis);
+    assert.equal(hiddenText.includes('2 / 156'), false, diagnosis);
+    assert.equal(hiddenText.includes('Circular 2024-0023 package year'), false, diagnosis);
+    assert.equal(getElements(hidden.tree).some((element) => element.props?.name === 'weeklyCadence'), false, diagnosis);
+    assert.equal(hidden.writes.length, 0, diagnosis);
+  }
 });
 
 test('saved tracker adapts to the treatment category requested by the active case', async () => {

@@ -150,8 +150,12 @@ export function philhealthAmountLabel(input: {
   philhealthMatchedCondition?: string;
   liveMatchedName?: string;
 }): string {
-  if (input.isAutoCalculated === false) return ENTERED_PHILHEALTH_AMOUNT_LABEL;
+  if (input.isAutoCalculated !== true) return ENTERED_PHILHEALTH_AMOUNT_LABEL;
   return input.philhealthMatchedCondition || input.liveMatchedName || '';
+}
+
+export function amountThenBillCheck(amountLabel: string, note: string): string {
+  return note ? `${amountLabel}. ${note}` : `${amountLabel}.`;
 }
 
 export function withStaleAutomaticPhilHealth<T extends {

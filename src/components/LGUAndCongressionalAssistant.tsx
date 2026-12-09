@@ -10,6 +10,7 @@ import type {
   RepresentativeProfile,
 } from '@/types/assistance';
 import { supportedLanguages } from '@/lib/i18n';
+import { philhealthBillCheckSuffix } from '@/lib/billingCalculator';
 import {
   calculateGrantedGLTotal,
   calculateNetDeficit,
@@ -115,7 +116,7 @@ export function buildLguRequestLetter({
     : representative.fullName || (useBlankName ? blankName : 'the patient representative');
   const totalGrantedGLs = calculateGrantedGLTotal(applications);
   const remainingDeficit = calculateNetDeficit(medicalCase.netRemainingBalance, applications);
-  const balanceDisclosure = lguLetterBalanceDisclosure(letterLanguage, remainingDeficit, totalGrantedGLs);
+  const balanceDisclosure = `${lguLetterBalanceDisclosure(letterLanguage, remainingDeficit, totalGrantedGLs)}${philhealthBillCheckSuffix(medicalCase)}`;
   const authorityLabel = AUTHORITY_LABELS[authority][letterLanguage];
   const requestText = letterLanguage === 'taglish'
     ? authority === 'congressional'

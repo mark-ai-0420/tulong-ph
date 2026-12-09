@@ -567,13 +567,13 @@ export function TriageStep2Hospital({
     // If DOH Retained or Specialty Medical Center -> public_doh, if LGU -> public_lgu
     const newType: HospitalType = center.hospitalType.includes('LGU') ? 'public_lgu' : 'public_doh';
 
-    onUpdateMedicalCase({
+    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
       ...medicalCase,
       hospitalName: center.hospitalName,
       hospitalType: newType,
       hospitalCity: center.provinceOrCity,
       hasMalasakitCenter: true,
-    });
+    }));
     clearFieldError('hospitalName');
     setIsHospitalDropdownOpen(false);
     setActiveHospitalIndex(-1);
@@ -919,12 +919,12 @@ export function TriageStep2Hospital({
                     const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
                     const nextIdx = (idx + delta + order.length) % order.length;
                     const nextType = order[nextIdx];
-                    onUpdateMedicalCase({
+                    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
                       ...medicalCase,
                       hospitalType: nextType,
                       hasMalasakitCenter: nextType !== 'private',
                       privateStrategy: nextType === 'private' ? (medicalCase.privateStrategy || 'gl_stacking') : undefined,
-                    });
+                    }));
                     const radios = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
                     radios[nextIdx]?.focus();
                   }
@@ -937,12 +937,12 @@ export function TriageStep2Hospital({
                   aria-checked={medicalCase.hospitalType === 'public_doh'}
                   tabIndex={medicalCase.hospitalType === 'public_doh' ? 0 : -1}
                   onClick={() =>
-                    onUpdateMedicalCase({
+                    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
                       ...medicalCase,
                       hospitalType: 'public_doh',
                       hasMalasakitCenter: true,
                       privateStrategy: undefined,
-                    })
+                    }))
                   }
                   className={`min-h-[44px] p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer focus-ring ${
                     medicalCase.hospitalType === 'public_doh'
@@ -992,12 +992,12 @@ export function TriageStep2Hospital({
                   aria-checked={medicalCase.hospitalType === 'public_lgu'}
                   tabIndex={medicalCase.hospitalType === 'public_lgu' ? 0 : -1}
                   onClick={() =>
-                    onUpdateMedicalCase({
+                    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
                       ...medicalCase,
                       hospitalType: 'public_lgu',
                       hasMalasakitCenter: true,
                       privateStrategy: undefined,
-                    })
+                    }))
                   }
                   className={`min-h-[44px] p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer focus-ring ${
                     medicalCase.hospitalType === 'public_lgu'
@@ -1047,12 +1047,12 @@ export function TriageStep2Hospital({
                   aria-checked={medicalCase.hospitalType === 'private'}
                   tabIndex={medicalCase.hospitalType === 'private' ? 0 : -1}
                   onClick={() =>
-                    onUpdateMedicalCase({
+                    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
                       ...medicalCase,
                       hospitalType: 'private',
                       hasMalasakitCenter: false,
                       privateStrategy: medicalCase.privateStrategy || 'gl_stacking',
-                    })
+                    }))
                   }
                   className={`min-h-[44px] p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer focus-ring ${
                     medicalCase.hospitalType === 'private'

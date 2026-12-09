@@ -1,5 +1,5 @@
 import { CANCER_ASSISTANCE_FUND, CAF_REQUIRED_DOCUMENTS, DOH_CAF_ACCESS_SITES } from './cancerAssistanceFund.ts';
-import { lguScholarshipPrograms, scholarshipListingStatus } from './lguScholarships.ts';
+import { lguScholarshipPrograms } from './lguScholarships.ts';
 import { HOSPITAL_MATERNITY_CODE_GUIDE, PHILHEALTH_CASE_RATES, PHILHEALTH_Z_BENEFITS } from './philhealthRates.ts';
 
 export type ClaimDisposition = 'verified_unchanged' | 'verified_correction' | 'historical' | 'unresolved';
@@ -20,7 +20,11 @@ export interface ClaimLedgerRow {
 
 const CHECKED_ON = '2026-12-09';
 const NOT_READ = 'not read';
+const UNREADABLE = 'unreadable';
 const CIRCULAR_INDEX_2024 = 'https://www.philhealth.gov.ph/circulars/2024/';
+const CIRCULAR_INDEX_2026 = 'https://www.philhealth.gov.ph/circulars/2026/';
+const CIRCULAR_2024_0036 = `${CIRCULAR_INDEX_2024}PC2024-0036.pdf`;
+const CIRCULAR_2024_0037 = `${CIRCULAR_INDEX_2024}PC2024-0037.pdf`;
 const ANNEX_A_URL = `${CIRCULAR_INDEX_2024}0037/AnnexA-ListofMedicalCaseRates.pdf`;
 const BENEFITS_URL = 'https://www.philhealth.gov.ph/benefits/';
 const MATERNITY_FAQ = 'https://www.philhealth.gov.ph/circulars/2026/TS-PC-2026-0005-English.pdf';
@@ -125,6 +129,21 @@ function caseRateRows(): ClaimLedgerRow[] {
         currentGuidance: 'Keep the generic figure as a planning benchmark only. Do not deduct it and do not replace every case with one hospital-code rate.',
       });
     }
+    if (rate.id === 'peritoneal_dialysis') {
+      return row({
+        id: rate.id,
+        scope: 'philhealth_case_rate',
+        baseline: CASE_RATE_BASELINES.peritoneal_dialysis,
+        issuer: 'Philippine Health Insurance Corporation',
+        sourceUrl: CIRCULAR_2024_0036,
+        documentRef: 'PhilHealth Circular No. 2024-0036',
+        section: 'PD-01 package row was not opened. It is not assigned to Circular 2024-0037.',
+        checkedOn: NOT_READ,
+        effectiveDate: 'Circular 2024-0036 was not opened in this pass.',
+        disposition: 'unresolved',
+        currentGuidance: 'Planning benchmark only. It is not deducted until the hospital bill states the amount.',
+      });
+    }
     const code = rate.code ?? '';
     const medicalCode = /^[A-Za-z]\d/.test(code);
     const procedureCode = /^\d/.test(code);
@@ -134,14 +153,18 @@ function caseRateRows(): ClaimLedgerRow[] {
       baseline: CASE_RATE_BASELINES[rate.id] ?? rate.id,
       issuer: 'Philippine Health Insurance Corporation',
       sourceUrl: medicalCode ? ANNEX_A_URL : CIRCULAR_INDEX_2024,
-      documentRef: 'PhilHealth Circular No. 2024-0037, published December 28, 2024 in The Manila Times',
-      section: medicalCode
-        ? 'Annex A medical list. This preset was not matched to a row. Annex E was not read.'
+      documentRef: medicalCode
+        ? 'Annex A of Circular No. 2024-0037 was not opened'
         : procedureCode
-          ? 'Annex B procedure list. This preset was not matched to a row, and the medical Annex A URL is not used. Annex F was not read.'
-          : 'Package code. Not assigned to the medical Annex A list. Facility annexes were not read.',
+          ? 'Annex B of Circular No. 2024-0037 was not opened'
+          : 'No controlling annex was opened for this package code',
+      section: medicalCode
+        ? 'Annex A was not opened. The Circular 2024-0037 PDF was opened and had no extractable case-rate text. Annex E was not read.'
+        : procedureCode
+          ? 'Annex B was not opened, and the medical Annex A URL is not used. The Circular 2024-0037 PDF was opened and had no extractable case-rate text. Annex F was not read.'
+          : 'Package code. Not assigned to Circular 2024-0037 Annex A or Circular 2024-0036. Facility annexes were not read.',
       checkedOn: NOT_READ,
-      effectiveDate: 'Annex row not read. Publication of Circular 2024-0037 is December 28, 2024.',
+      effectiveDate: 'The cited annex was not opened. Publication of Circular 2024-0037 is December 28, 2024.',
       disposition: 'unresolved',
       currentGuidance: 'Planning benchmark only. It is not deducted until the hospital bill states the amount.',
     });
@@ -162,32 +185,59 @@ const Z_BASELINES: Record<string, string> = {
 };
 
 function zRows(): ClaimLedgerRow[] {
-  const revised = new Set(['kidney_transplant', 'cabg', 'tetralogy_of_fallot', 'ventricular_septal_defect']);
-  return PHILHEALTH_Z_BENEFITS.map((benefit) => row({
-    id: `z:${benefit.id}`,
-    scope: 'philhealth_z',
-    baseline: Z_BASELINES[benefit.id] ?? benefit.id,
-    issuer: 'Philippine Health Insurance Corporation',
-    sourceUrl: revised.has(benefit.id)
-      ? benefit.id === 'kidney_transplant'
-        ? 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0019.pdf'
-        : 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf'
-      : BENEFITS_URL,
-    documentRef: revised.has(benefit.id)
-      ? benefit.id === 'kidney_transplant' ? 'PhilHealth Circular No. 2026-0019' : 'PhilHealth Circular No. 2026-0020'
-      : 'PhilHealth benefits table, Z Benefits',
-    section: revised.has(benefit.id)
-      ? 'Date of effectivity: 15 days after the November 21, 2026 publication named on the 2026 circular index.'
-      : 'Benefits-table overview. Not a controlling circular.',
-    checkedOn: revised.has(benefit.id) ? CHECKED_ON : NOT_READ,
-    effectiveDate: revised.has(benefit.id)
-      ? 'December 6, 2026. The package amount on the benefits table is not restated as the revised rate.'
-      : 'Overview figure. Not matched to a controlling circular in this pass.',
-    disposition: revised.has(benefit.id) ? 'verified_correction' : 'unresolved',
-    currentGuidance: revised.has(benefit.id)
-      ? 'Show the December 6, 2026 effectivity. The benefits-table amount was not verified under the revised circular. Do not deduct the package.'
-      : 'Benefits-table overview only. It was not matched to a controlling circular and does not change the net bill.',
-  }));
+  const revised: Record<string, { circular: string; url: string }> = {
+    kidney_transplant: { circular: '2026-0019', url: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0019.pdf' },
+    cabg: { circular: '2026-0020', url: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf' },
+    tetralogy_of_fallot: { circular: '2026-0020', url: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf' },
+    ventricular_septal_defect: { circular: '2026-0020', url: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf' },
+  };
+  return PHILHEALTH_Z_BENEFITS.flatMap((benefit) => {
+    const revision = revised[benefit.id];
+    const baseline = Z_BASELINES[benefit.id] ?? benefit.id;
+    if (!revision) {
+      return [row({
+        id: `z:${benefit.id}`,
+        scope: 'philhealth_z',
+        baseline,
+        issuer: 'Philippine Health Insurance Corporation',
+        sourceUrl: BENEFITS_URL,
+        documentRef: 'PhilHealth benefits table, Z Benefits',
+        section: 'Benefits-table overview. Not a controlling circular.',
+        checkedOn: NOT_READ,
+        effectiveDate: 'Overview figure. Not matched to a controlling circular in this pass.',
+        disposition: 'unresolved',
+        currentGuidance: 'Benefits-table overview only. It was not matched to a controlling circular and does not change the net bill.',
+      })];
+    }
+    return [
+      row({
+        id: `z:${benefit.id}`,
+        scope: 'philhealth_z',
+        baseline,
+        issuer: 'Philippine Health Insurance Corporation',
+        sourceUrl: CIRCULAR_INDEX_2026,
+        documentRef: `2026 circular index entry for Circular No. ${revision.circular}`,
+        section: 'Publication date November 21, 2026. Effectivity is 15 days after publication.',
+        checkedOn: CHECKED_ON,
+        effectiveDate: 'December 6, 2026. This row records the date only.',
+        disposition: 'verified_correction',
+        currentGuidance: 'Show the December 6, 2026 effectivity. The package amount was not read from the circular annex.',
+      }),
+      row({
+        id: `z:${benefit.id}:annex`,
+        scope: 'philhealth_z',
+        baseline,
+        issuer: 'Philippine Health Insurance Corporation',
+        sourceUrl: revision.url,
+        documentRef: `PhilHealth Circular No. ${revision.circular} package-rate annex`,
+        section: 'Package rate annex was not read.',
+        checkedOn: NOT_READ,
+        effectiveDate: 'Annex rate not read. Do not treat the benefits-table amount as the revised term.',
+        disposition: 'unresolved',
+        currentGuidance: 'The benefits-table amount was not verified under the revised circular. Do not deduct the package.',
+      }),
+    ];
+  });
 }
 
 function programRows(): ClaimLedgerRow[] {
@@ -243,6 +293,19 @@ function programRows(): ClaimLedgerRow[] {
       effectiveDate: 'January 1, 2027',
       disposition: 'historical',
       currentGuidance: 'Do not apply a blanket 20 percent multiplier.',
+    }),
+    row({
+      id: 'case-rate-circular-2024-0037',
+      scope: 'philhealth_program',
+      baseline: 'Unmatched presets treated as a read annex row',
+      issuer: 'Philippine Health Insurance Corporation',
+      sourceUrl: CIRCULAR_2024_0037,
+      documentRef: 'PhilHealth Circular No. 2024-0037 PDF',
+      section: 'Opened PDF had no extractable case-rate text.',
+      checkedOn: UNREADABLE,
+      effectiveDate: 'The PDF was opened and could not be read as case-rate rows. Annex files were not opened.',
+      disposition: 'unresolved',
+      currentGuidance: 'Do not treat an unmatched preset as a confirmed annex row.',
     }),
     row({
       id: 'yakap-2027',
@@ -333,46 +396,61 @@ function cafRows(): ClaimLedgerRow[] {
   ];
 }
 
-function scholarshipIssuer(programId: string, sourceUrl: string, officeName: string): string {
+function scholarshipIssuer(sourceUrl: string, officeName: string): string {
   if (sourceUrl.includes('unifast.gov.ph')) return 'Commission on Higher Education, UniFAST';
-  if (programId === 'paranaque-tulong-dunong-district-referral') return 'Parañaque 1st Congressional District Office';
+  if (sourceUrl.includes('paranaquecity.gov.ph')) return 'City Government of Parañaque';
+  if (sourceUrl.includes('pia.gov.ph')) return 'Philippine Information Agency';
   return officeName;
+}
+
+function documentTitleFromUrl(url: string): string {
+  const path = url.split('?')[0].replace(/\/$/, '');
+  const segment = path.split('/').pop() || path;
+  let decoded = segment;
+  try {
+    decoded = decodeURIComponent(segment);
+  } catch {
+    decoded = segment;
+  }
+  return decoded.replace(/[-_]+/g, ' ').replace(/\.(pdf|html)$/i, '').replace(/\s+/g, ' ').trim();
+}
+
+function unreadCycle(url: string, verifiedAsOf: string): string {
+  const year = url.match(/20\d{2}/)?.[0];
+  const cycle = year ? `The URL names ${year}.` : 'The URL names no year.';
+  return `Catalog stamp ${verifiedAsOf}. ${cycle} The page was not read in this pass.`;
 }
 
 function scholarshipRows(): ClaimLedgerRow[] {
   return lguScholarshipPrograms.flatMap((program) => {
-    const status = scholarshipListingStatus(program.id);
+    const baseline = SCHOLARSHIP_BASELINES[program.id] ?? program.id;
     const primary = row({
       id: `scholarship:${program.id}`,
       scope: 'scholarship',
-      baseline: SCHOLARSHIP_BASELINES[program.id] ?? program.id,
-      issuer: scholarshipIssuer(program.id, program.sourceUrl, program.officeName),
+      baseline,
+      issuer: scholarshipIssuer(program.sourceUrl, program.officeName),
       sourceUrl: program.sourceUrl,
-      documentRef: program.name,
-      section: program.applicationPeriod ?? 'No application cycle is stored on the primary source.',
+      documentRef: documentTitleFromUrl(program.sourceUrl),
+      section: 'Page was not read.',
       checkedOn: NOT_READ,
-      effectiveDate: status === 'historical_report' ? 'Past report or payout. Not an open call.' : 'Unconfirmed current call.',
-      disposition: status === 'historical_report' ? 'historical' : 'unresolved',
+      effectiveDate: unreadCycle(program.sourceUrl, program.verifiedAsOf),
+      disposition: 'unresolved',
       currentGuidance: program.id === 'paranaque-tulong-dunong-district-referral'
         ? 'The linked page is UniFAST national guidance, not the local grant.'
-        : status === 'category_terms'
-          ? 'Category terms only. A listing status is not a verification that the call is open.'
-          : status === 'historical_report'
-            ? 'The linked page is a past report or payout, not the current checklist.'
-            : 'Ask the office. No confirmed current amount or deadline was read from this URL in this pass.',
+        : 'This page was not read in this pass. A listing status is not a verification that the call is open.',
     });
     const supplements = (program.additionalSources ?? []).map((source, index) => row({
       id: `scholarship:${program.id}:source:${index + 1}`,
       scope: 'scholarship',
-      baseline: source.title,
-      issuer: scholarshipIssuer(program.id, source.url, program.officeName),
+      baseline,
+      issuer: scholarshipIssuer(source.url, program.officeName),
       sourceUrl: source.url,
       documentRef: source.title,
-      section: source.title,
+      section: 'Supplemental link. Page was not read.',
       checkedOn: NOT_READ,
-      effectiveDate: 'Supplemental source. Not substituted for the primary URL.',
+      effectiveDate: unreadCycle(source.url, program.verifiedAsOf),
       disposition: 'unresolved',
-      currentGuidance: 'This document is separate from the primary listing URL. Ask the office whether it still applies.',
+      currentGuidance: 'This supplemental document was not read in this pass. Ask the office whether it still applies.',
     }));
     return [primary, ...supplements];
   });

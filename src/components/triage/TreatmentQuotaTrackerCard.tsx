@@ -194,12 +194,10 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
 
   if (loadedCategory !== (requestedCategory ?? null) || !tracker) return null;
 
-  const unidentifiedDialysis = !requestedCategory && (
-    medicalCase?.category === 'dialysis' || /\bdialysis\b/i.test(medicalCase?.diagnosis ?? '')
-  );
-  const displayTracker = unidentifiedDialysis && tracker.category === 'hemodialysis' && tracker.annualQuota === 156
-    ? { ...tracker, annualQuota: null }
-    : tracker;
+  const withholdHemodialysisYear = !requestedCategory
+    && tracker.category === 'hemodialysis'
+    && tracker.annualQuota === 156;
+  const displayTracker = withholdHemodialysisYear ? { ...tracker, annualQuota: null } : tracker;
   const calculation = calculateTreatmentQuota(displayTracker);
   const { lowQuota, exhausted, glExpiringSoon, glExpired } = calculation.alertAdvice;
   const todayYear = new Date().getFullYear();
@@ -309,10 +307,10 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
         )}
       </div>
 
-      {tracker.annualQuota !== null && (
+      {displayTracker.annualQuota !== null && (
         <div className="grid gap-3 sm:grid-cols-2">
           {readOnly ? (
-            <p className="text-xs font-bold text-slate-800">{copy.cadence}: <strong>{tracker.weeklyCadence}</strong></p>
+            <p className="text-xs font-bold text-slate-800">{copy.cadence}: <strong>{displayTracker.weeklyCadence}</strong></p>
           ) : (
             <label htmlFor={`${id}-cadence`} className="block text-xs font-bold text-slate-800">
               {copy.cadence}
@@ -331,7 +329,7 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
           )}
           {tracker.category === 'chemotherapy' && (
             readOnly ? (
-              <p className="text-xs font-bold text-slate-800">{copy.plannedCycles}: <strong>{tracker.annualQuota}</strong></p>
+              <p className="text-xs font-bold text-slate-800">{copy.plannedCycles}: <strong>{displayTracker.annualQuota}</strong></p>
             ) : (
               <label htmlFor={`${id}-quota`} className="block text-xs font-bold text-slate-800">
                 {copy.plannedCycles}
@@ -343,7 +341,7 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
                   min={1}
                   max={100_000}
                   step={1}
-                  value={tracker.annualQuota}
+                  value={displayTracker.annualQuota ?? ''}
                   onChange={event => {
                     const value = Number(event.target.value);
                     if (Number.isInteger(value) && value >= 1 && value <= 100_000) save({ ...tracker, annualQuota: value });
