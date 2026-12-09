@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultEducationProfile, evaluateEducationAssistance, normalizeEducationProfile } from '../src/lib/educationEngine.ts';
 import { EDUCATION_AMOUNTS, educationDirectory, educationPrograms } from '../src/lib/data/educationPrograms.ts';
+import { scholarshipCalendar } from '../src/lib/data/scholarshipCalendar.ts';
 
 const evaluate = (values = {}) => evaluateEducationAssistance({ ...defaultEducationProfile, ...values });
 const primary = (result, id) => result.primaryPrograms.find((match) => match.program.id === id);
@@ -119,4 +120,23 @@ test('Checklist is deduplicated, all 13 programs have official references, and s
   assert.ok(educationPrograms.every((program) => program.sourceUrl.startsWith('https://') && program.documents.length > 0 && program.steps.length > 0));
   assert.equal(JSON.stringify([educationPrograms, educationDirectory, result]).includes('\u2014'), false);
   assert.equal(educationDirectory.filter((entry) => entry.email?.includes('unifast')).length, 18);
+
+  const cmsp = educationPrograms.find((p) => p.id === 'cmsp');
+  const coscho = educationPrograms.find((p) => p.id === 'coscho');
+  const esc = educationPrograms.find((p) => p.id === 'esc');
+  const shsvp = educationPrograms.find((p) => p.id === 'shsvp');
+  assert.ok(cmsp?.additionalSources?.some((s) => s.url === 'https://caraga.ched.gov.ph/ched-scholarship-program-csp/'));
+  assert.ok(coscho?.additionalSources?.some((s) => s.url === 'https://mimaropa.ched.gov.ph/2026/07/'));
+  for (const voucherProg of [esc, shsvp]) {
+    assert.match(voucherProg?.benefits ?? '', /Conditional/i);
+    assert.ok(voucherProg?.eligibility.some((line) => line.includes('OUF-2026-1829')));
+    assert.ok(voucherProg?.additionalSources?.some((s) => s.url.includes('dm_0792_26_GrcAsOOOIVmjm0dY.pdf')));
+  }
+  assert.match(shsvp?.benefits ?? '', /not automatic by prior school type alone/i);
+
+  const calCmsp = scholarshipCalendar.find((e) => e.id === 'ched-cmsp');
+  const calCoscho = scholarshipCalendar.find((e) => e.id === 'pca-coscho');
+  assert.ok(calCmsp?.additionalSources?.some((s) => s.url === 'https://caraga.ched.gov.ph/ched-scholarship-program-csp/'));
+  assert.ok(calCoscho?.additionalSources?.some((s) => s.url === 'https://mimaropa.ched.gov.ph/2026/07/'));
+  assert.equal(JSON.stringify(scholarshipCalendar).includes('\u2014'), false);
 });

@@ -96,7 +96,10 @@ export function WorkerDirectoryView({ language = 'taglish', region, province }: 
     {programs.map(p => <article key={p.id} className="bg-white border border-[#E2DFD6] rounded-2xl p-5 shadow-xs space-y-3 tabular-nums">
       <h3 className="font-bold text-lg">{p.name}</h3><p className="text-sm font-semibold text-blue-900">{p.agency} • {p.basis}</p><p>{p.benefit}</p><p className="text-sm text-slate-600">{p.eligibility}</p>
       <details><summary className="min-h-[44px] py-3 cursor-pointer focus-ring font-bold">Documentary checklist</summary><ul className="list-disc pl-5 space-y-1">{p.checklist.map(c => <li key={c}>{c}</li>)}</ul></details>
-      <a href={p.source} target="_blank" rel="noreferrer" className="min-h-[44px] inline-flex items-center text-blue-900 underline focus-ring">Official source / terms</a>
+      <div className="flex flex-wrap gap-4">
+        <a href={p.source} target="_blank" rel="noreferrer" className="min-h-[44px] inline-flex items-center text-blue-900 underline focus-ring">Official source / terms</a>
+        {p.additionalSources?.map(source => <a key={source.url} href={source.url} target="_blank" rel="noreferrer" className="min-h-[44px] inline-flex items-center text-blue-900 underline focus-ring">{source.title}</a>)}
+      </div>
     </article>)}
   </div></section>;
 }

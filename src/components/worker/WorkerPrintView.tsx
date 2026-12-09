@@ -89,7 +89,7 @@ export function WorkerPrintView({ profile, language = 'taglish', initialWorkshee
       `BPBH candidate tier: ${peso(result.livelihood.bpbhGrant)}. Confirm eligibility and non-duplication with the regional office.`,
     ] },
     { key: 'checklist', title: 'Consolidated Documentary Checklist', lines: [], checklistItems: result.consolidatedChecklist },
-    { key: 'references', title: 'Program References', lines: result.matchedPrograms.flatMap(p => [p.name, p.basis, p.benefit, p.source]) },
+    { key: 'references', title: 'Program References', lines: result.matchedPrograms.flatMap(p => [p.name, p.basis, p.benefit, p.source, ...(p.additionalSources?.map(s => `${s.title}: ${s.url}`) ?? [])]) },
   ];
   const worksheetOptions: { value: WorkerWorksheetSelection; label: string }[] = [
     { value: 'all', label: english ? 'All Worksheets' : 'All Worksheets / Lahat ng Worksheets' },

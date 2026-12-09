@@ -7,10 +7,11 @@ export interface ScholarshipCalendarEntry {
   typicalMonths: number[];
   mode: ScholarshipCalendarMode;
   portalUrl: string;
+  additionalSources?: { title: string; url: string }[];
   guidance: string;
 }
 
-// Months are planning hints from recent agency calls. They are not confirmation that an application is open.
+// Months are planning hints from recent agency calls (verified against official portals on 2026-12-06). They are not confirmation that an application is open.
 export const scholarshipCalendar: ScholarshipCalendarEntry[] = [
   {
     id: 'dost-sei',
@@ -26,7 +27,8 @@ export const scholarshipCalendar: ScholarshipCalendarEntry[] = [
     typicalMonths: [6, 7],
     mode: 'annual',
     portalUrl: 'https://legacy.ched.gov.ph/merit-scholarship/',
-    guidance: 'CHED Regional Offices set their own call dates and application channels.',
+    additionalSources: [{ title: 'AY 2026-2027 CMSP priority guidance', url: 'https://caraga.ched.gov.ph/ched-scholarship-program-csp/' }],
+    guidance: 'CHED Regional Offices set their own call dates, priority-program rankings, and application channels.',
   },
   {
     id: 'peac-shs-voucher',
@@ -34,7 +36,7 @@ export const scholarshipCalendar: ScholarshipCalendarEntry[] = [
     typicalMonths: [4, 5, 6, 7, 8],
     mode: 'annual',
     portalUrl: 'https://ovap.peac.org.ph/',
-    guidance: 'Dates have shifted from April through August in recent years. Some applicant categories apply through a participating school instead of OVAP.',
+    guidance: 'Dates have shifted from April through August in recent years. Eligibility, household income screening, and submission route (participating school vs. OVAP) depend on applicant category under DepEd DO 11, s. 2026; confirm with the participating school or DepEd/PEAC.',
   },
   {
     id: 'pca-coscho',
@@ -42,7 +44,8 @@ export const scholarshipCalendar: ScholarshipCalendarEntry[] = [
     typicalMonths: [7, 8],
     mode: 'annual',
     portalUrl: 'https://legacy.ched.gov.ph/coscho/',
-    guidance: 'CHED Regional Offices publish region-specific calls and application links.',
+    additionalSources: [{ title: 'AY 2026-2027 CoScho call (CHED MIMAROPA)', url: 'https://mimaropa.ched.gov.ph/2026/07/' }],
+    guidance: 'CHED Regional Offices publish region-specific calls and application links alongside the standing CHED portal.',
   },
   {
     id: 'owwa-edsp-odsp',

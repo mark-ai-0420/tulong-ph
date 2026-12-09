@@ -138,8 +138,25 @@ test('pure deterministic function, invalid amounts bounded, zero-rate loans and 
   assert.equal(r.maternity.sssBenefit, 0);
   assert.equal(r.loans.length, 0);
   assert.equal(new Set(workerPrograms.map(p => p.id)).size, workerPrograms.length);
-  assert.ok(workerPrograms.every(p => p.source.startsWith('https://') && p.checklist.length));
+  assert.ok(workerPrograms.every(p => p.source.startsWith('https://') && p.checklist.length && (p.additionalSources ?? []).every(s => s.url.startsWith('https://') && s.title.length > 0)));
   assert.ok(!JSON.stringify([workerPrograms, workerDirectory]).includes('\u2014'));
+
+  const sssRetirement = workerPrograms.find(p => p.id === 'sss_retirement');
+  const sssDisability = workerPrograms.find(p => p.id === 'sss_disability');
+  const pagibigMp2 = workerPrograms.find(p => p.id === 'pagibig_mp2');
+  const gsisFuneral = workerPrograms.find(p => p.id === 'gsis_funeral');
+  for (const prog of [sssRetirement, sssDisability]) {
+    assert.ok(prog?.basis.includes('Circular 2026-002'));
+    assert.ok(prog?.benefit.includes('June 2026') && prog.benefit.includes('September 2026') && prog.benefit.includes('10%'));
+    assert.ok(prog?.additionalSources?.some(s => s.url.includes('sss-begins-early-june-rollout-of-2026-pension-hike')));
+    assert.equal(prog?.verifiedOn, '2026-12-06');
+  }
+  assert.ok(pagibigMp2?.benefit.includes('7.12%') && pagibigMp2.benefit.includes('not guaranteed'));
+  assert.ok(pagibigMp2?.additionalSources?.some(s => s.url === 'https://pagibigfund.gov.ph/about_news.html'));
+  assert.equal(pagibigMp2?.verifiedOn, '2026-12-06');
+  assert.ok(gsisFuneral?.benefit.includes('date of death on or after July 13, 2026') && gsisFuneral.benefit.includes('PHP 10,000'));
+  assert.ok(gsisFuneral?.additionalSources?.some(s => s.url.includes('gsis-raises-funeral-benefit-to-php-50000')));
+  assert.equal(gsisFuneral?.verifiedOn, '2026-12-06');
 });
 
 test('SSS salary and calamity loans deduct only their respective balances', () => {

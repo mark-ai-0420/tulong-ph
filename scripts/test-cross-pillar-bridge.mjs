@@ -76,7 +76,7 @@ test('shared family context saves, loads, and pre-fills medical, education, and 
   assert.equal(education.cityMunicipality, 'Indang');
   assert.equal(education.barangay, 'Daine I');
   assert.equal(education.location, 'other');
-  assert.equal(education.regionalDailyWage, 525);
+  assert.equal(education.regionalDailyWage, 550);
   assert.equal(education.is4PsOrListahanan, true);
   assert.equal(education.isPWD, true);
   assert.equal(education.isOWWADependent, true);
@@ -87,7 +87,7 @@ test('shared family context saves, loads, and pre-fills medical, education, and 
   assert.equal(worker.province, 'Cavite');
   assert.equal(worker.cityMunicipality, 'Indang');
   assert.equal(worker.barangay, 'Daine I');
-  assert.equal(worker.regionalDailyWage, 525);
+  assert.equal(worker.regionalDailyWage, 550);
   assert.equal(worker.hasDisabilityOrDependent, true);
   assert.equal(mergeWorkerSharedContext({ cityMunicipality: 'Manila' }, context).cityMunicipality, 'Manila');
 });
@@ -105,7 +105,7 @@ test('sequential handoffs recompute location metadata for education and worker p
   });
   const context = await loadSharedFamilyContext();
   assert.equal(context.locationTier, 'other');
-  assert.equal(context.regionalDailyWage, 525);
+  assert.equal(context.regionalDailyWage, 550);
 
   // Legacy or stale metadata can still be present in a saved handoff; the address is authoritative.
   const staleContext = { ...context, locationTier: 'NCR', regionalDailyWage: 695 };
@@ -117,7 +117,7 @@ test('sequential handoffs recompute location metadata for education and worker p
   assert.equal(education.cityMunicipality, 'Indang');
   assert.equal(education.barangay, 'Daine I');
   assert.equal(education.location, 'other');
-  assert.equal(education.regionalDailyWage, 525);
+  assert.equal(education.regionalDailyWage, 550);
 
   const worker = mergeWorkerSharedContext({
     province: '', cityMunicipality: '', barangay: '', regionalDailyWage: 695,
@@ -126,11 +126,11 @@ test('sequential handoffs recompute location metadata for education and worker p
   assert.equal(worker.province, 'Cavite');
   assert.equal(worker.cityMunicipality, 'Indang');
   assert.equal(worker.barangay, 'Daine I');
-  assert.equal(worker.regionalDailyWage, 525);
+  assert.equal(worker.regionalDailyWage, 550);
 });
 
 test('shared addresses never combine an incoming barangay with a different city or province', () => {
-  const context = { province: 'Cavite', cityMunicipality: 'Indang', barangay: 'Daine I', locationTier: 'other', regionalDailyWage: 525 };
+  const context = { province: 'Cavite', cityMunicipality: 'Indang', barangay: 'Daine I', locationTier: 'other', regionalDailyWage: 550 };
   const patient = applySharedFamilyContextToPatient({
     ...defaultPatientProfile,
     address: { ...defaultPatientProfile.address, province: 'Metro Manila', cityMunicipality: 'Quezon City', region: 'NCR' },

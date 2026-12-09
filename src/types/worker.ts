@@ -75,6 +75,7 @@ export interface WorkerProgram {
   eligibility: string;
   checklist: string[];
   source: string;
+  additionalSources?: { title: string; url: string }[];
   verifiedOn: string;
 }
 
