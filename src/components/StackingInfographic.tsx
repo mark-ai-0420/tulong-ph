@@ -45,7 +45,7 @@ const copy: Record<Language, {
     banner: 'Independiyenteng gabay ng TulongPH',
     references: 'Mga sanggunian: RA 11463, RA 9994, GAA 2026',
     title: 'Paano mababawasan ang bayarin sa ospital',
-    intro: 'Ito ang karaniwang pagkakasunod-sunod na sinusundan ng billing at MSWD ng ospital, depende sa pagsusuri ng inyong kaso.',
+    intro: 'Ito ang pagkakasunod-sunod ng pagtatanong sa mga desk, hindi ang bawas sa estimate. Sa estimate, inaalis muna ang VAT, saka ang Senior o PWD relief, bago ang kumpirmadong PhilHealth case rate.',
     coverageLabel: 'Maaaring saklawin',
     advisoryLabel: 'Itanong sa social worker',
     layers: [
@@ -101,7 +101,7 @@ const copy: Record<Language, {
     banner: 'Independiyenteng giya sa TulongPH',
     references: 'Mga basihanan: RA 11463, RA 9994, GAA 2026',
     title: 'Giunsa pagpaminos ang bayranan sa ospital',
-    intro: 'Mao kini ang kasagarang han-ay nga gisunod sa billing ug MSWD sa ospital, depende sa pagsusi sa inyong kaso.',
+    intro: 'Han-ay kini sa pagpangutana sa mga desk, dili sa bawas sa estimate. Sa estimate, kuhaon una ang VAT, dayon ang Senior o PWD relief, sa dili pa ang kumpirmadong PhilHealth case rate.',
     coverageLabel: 'Mahimong masakop',
     advisoryLabel: 'Pangutan-a ang social worker',
     layers: [
@@ -157,7 +157,7 @@ const copy: Record<Language, {
     banner: 'Independiyente nga giya sang TulongPH',
     references: 'Mga basihan: RA 11463, RA 9994, GAA 2026',
     title: 'Paano mapanubo ang balayran sa ospital',
-    intro: 'Amo ini ang masami nga ginasunod sang billing kag MSWD sang ospital, depende sa pag-usisa sang inyo kaso.',
+    intro: 'Amo ini ang han-ay sang pagpamangkot sa mga desk, indi ang bawas sa estimate. Sa estimate, kuhaon anay ang VAT, dayon ang Senior ukon PWD relief, antes ang kumpirmado nga PhilHealth case rate.',
     coverageLabel: 'Mahimo masakop',
     advisoryLabel: 'Pamangkuta ang social worker',
     layers: [
@@ -213,7 +213,7 @@ const copy: Record<Language, {
     banner: 'Independyente nga giya han TulongPH',
     references: 'Mga basihan: RA 11463, RA 9994, GAA 2026',
     title: 'Paonan-o maibanan an baraydan ha ospital',
-    intro: 'Ini an kasagaran nga ginsusunod han billing ngan MSWD han ospital, depende ha pagsusi han iyo kaso.',
+    intro: 'Ini an han-ay han pagpakiana ha mga desk, diri an bawas ha estimate. Ha estimate, kuhaon anay an VAT, sunod an Senior o PWD relief, antes an nakumpirma nga PhilHealth case rate.',
     coverageLabel: 'Puydi masakop',
     advisoryLabel: 'Pakianhi an social worker',
     layers: [
@@ -269,7 +269,7 @@ const copy: Record<Language, {
     banner: 'Nawaya a giya ti TulongPH',
     references: 'Dagiti pagibasaran: RA 11463, RA 9994, GAA 2026',
     title: 'Kasano a mapabassit ti bayadan iti ospital',
-    intro: 'Daytoy ti gagangay a suroten ti billing ken MSWD ti ospital, depende iti panagsukimat iti kasoyo.',
+    intro: 'Daytoy ti panagsasaruno ti panagsaludsod kadagiti desk, saan a ti maikkat iti estimate. Iti estimate, maikkat nga umuna ti VAT, kalpasanna ti Senior wenno PWD relief, sakbay ti napasingkedan a PhilHealth case rate.',
     coverageLabel: 'Mabalin a masakupan',
     advisoryLabel: 'Saludsodem iti social worker',
     layers: [
@@ -325,7 +325,7 @@ const copy: Record<Language, {
     banner: 'Independent TulongPH guide',
     references: 'References: RA 11463, RA 9994, GAA 2026',
     title: 'How hospital bills can be reduced',
-    intro: 'Hospital billing and Medical Social Work Department (MSWD) desks commonly follow this sequence, subject to assessment of your case.',
+    intro: 'This is the order of asking desks, not the estimate deduction order. The estimate removes VAT, then applies Senior or PWD relief, then a confirmed PhilHealth case rate.',
     coverageLabel: 'What it may cover',
     advisoryLabel: 'Ask the social worker',
     layers: [

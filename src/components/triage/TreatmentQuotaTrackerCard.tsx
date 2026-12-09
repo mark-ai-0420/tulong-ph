@@ -10,6 +10,7 @@ import {
   createDefaultTreatmentTracker,
   removeSessionEntry,
   resetCalendarYear,
+  treatmentCategoryForCase,
   withoutMisappliedHemodialysisYear,
   type TreatmentCategory,
   type TreatmentSessionTracker,
@@ -126,16 +127,7 @@ const COPY: LocalizedMap<{
 };
 
 function inferCategory(medicalCase?: Pick<MedicalCase, 'category' | 'diagnosis'>): TreatmentCategory | undefined {
-  const diagnosis = medicalCase?.diagnosis ?? '';
-  if (medicalCase?.category === 'dialysis') {
-    return /\b(peritoneal dialysis|capd|apd|pd first)\b/i.test(diagnosis) ? 'peritoneal_dialysis' : 'hemodialysis';
-  }
-  if (medicalCase?.category === 'chemotherapy') return 'chemotherapy';
-  if (/\b(dialysis|hemodialysis|haemodialysis|capd|apd)\b/i.test(diagnosis)) {
-    return /\b(peritoneal dialysis|capd|apd|pd first)\b/i.test(diagnosis) ? 'peritoneal_dialysis' : 'hemodialysis';
-  }
-  if (/\b(chemotherapy|chemo)\b/i.test(diagnosis)) return 'chemotherapy';
-  return undefined;
+  return treatmentCategoryForCase(medicalCase);
 }
 
 const dateLocales: LocalizedMap<string> = {
@@ -171,10 +163,12 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
     let active = true;
     void loadTreatmentTracker().then(saved => {
       if (!active) return;
-      const matchesCategory = saved && requestedCategory && saved.category !== requestedCategory;
-      const loaded = matchesCategory
-        ? createDefaultTreatmentTracker(requestedCategory)
-        : saved ?? (requestedCategory ? createDefaultTreatmentTracker(requestedCategory) : null);
+      const matchesCategory = Boolean(saved && requestedCategory && saved.category !== requestedCategory);
+      const loaded = !requestedCategory
+        ? null
+        : matchesCategory
+          ? createDefaultTreatmentTracker(requestedCategory)
+          : saved ?? createDefaultTreatmentTracker(requestedCategory);
       const presented = loaded ? withoutMisappliedHemodialysisYear(loaded) : null;
       if (!readOnly && presented && saved && presented !== saved && !matchesCategory) {
         void saveTreatmentTracker(presented).catch(() => setStorageError(true));

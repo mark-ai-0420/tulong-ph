@@ -97,6 +97,9 @@ export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, doc
                 <div>
                   <span className="text-slate-600 font-semibold block text-xs">NETONG BALANSE:</span>
                   <span className="font-bold text-blue-700 text-xs">₱{medicalCase.netRemainingBalance.toLocaleString()}</span>
+                  {savedPhilHealthNeedsBillCheck(medicalCase) && (
+                    <span className="block text-[11px] leading-snug text-slate-700">{PHILHEALTH_BILL_CHECK_NOTE}</span>
+                  )}
                 </div>
               </div>
 
@@ -258,6 +261,9 @@ export function MedicalPrintableSheets({ selectedForm, patient, medicalCase, doc
                   <div className="p-2.5 bg-[#FAF9F5]">
                     <span className="text-xs text-slate-600 uppercase block font-semibold">Netong Balanse</span>
                     <span className="font-extrabold text-blue-700 text-xs">₱{medicalCase.netRemainingBalance.toLocaleString()}</span>
+                    {savedPhilHealthNeedsBillCheck(medicalCase) && (
+                      <span className="block text-[11px] leading-snug text-slate-700">{PHILHEALTH_BILL_CHECK_NOTE}</span>
+                    )}
                   </div>
                 </div>
               </div>

@@ -51,7 +51,7 @@ export const HOSPITAL_MATERNITY_CODE_GUIDE = [
 export const MATERNITY_CODE_GUIDE_NOTE =
   'Circular 2026-0005 lists these hospital codes separately. A generic cesarean or vaginal-delivery label is not one of those codes, and birthing-home rates can differ. Ask the hospital for the code on the bill.';
 
-export const PHILHEALTH_CIRCULAR_REF = 'PhilHealth Circular No. 2024-0037';
+export const PHILHEALTH_CIRCULAR_REF = 'PhilHealth Circular No. 2024-0037 is the annex index. Unmatched presets are not attributed to a read annex row.';
 export const PHILHEALTH_BENEFITS_URL = 'https://www.philhealth.gov.ph/benefits/';
 
 export interface PhilHealthZBenefitPackage {
@@ -66,8 +66,8 @@ export interface PhilHealthZBenefitPackage {
 }
 
 /**
- * Curated PhilHealth All Case Rates (ACR) updated per PhilHealth Circular No. 2024-0037.
- * Covers 35+ common medical and surgical inpatient conditions, procedures, and packages.
+ * Planning presets for common conditions. Only an affirmatively identified hemodialysis
+ * session is a confirmed deduction. Other presets were not matched to a 2024-0037 annex row.
  */
 export const PHILHEALTH_CASE_RATES: PhilHealthCaseRate[] = [
   // 1. Severe Pneumonia (High Risk)
@@ -276,9 +276,6 @@ export const PHILHEALTH_CASE_RATES: PhilHealthCaseRate[] = [
     keywords: [
       'hemodialysis',
       'haemodialysis',
-      'hemo',
-      'salang sa dialysis',
-      'kidney dialysis',
       'hd session',
       'blood filtration dialysis',
     ],
@@ -1014,15 +1011,49 @@ export const REVISED_Z_PACKAGE_IDS = ['kidney_transplant', 'cabg', 'tetralogy_of
 export const Z_PACKAGE_TRANSITION_NOTE =
   'PhilHealth published Circular 2026-0019 (kidney transplantation) and Circular 2026-0020 (open-heart surgery) on November 21, 2026. Both take effect 15 days later, on December 6, 2026. Ask the contracted hospital which rate, risk group, and tranche apply. This package is guidance, not a bill deduction.';
 
-const HEMODIALYSIS_SESSION_KEYWORDS = new Set([
-  'hemodialysis',
-  'haemodialysis',
-  'hemo',
-  'salang sa dialysis',
-  'kidney dialysis',
-  'hd session',
-  'blood filtration dialysis',
-]);
+const AFFIRMATIVE_HEMODIALYSIS_PHRASES = ['hemodialysis', 'haemodialysis', 'hd session', 'blood filtration dialysis'];
+const PERITONEAL_PHRASES = ['peritoneal dialysis', 'pd first', 'capd', 'automated peritoneal dialysis', 'apd'];
+const DIALYSIS_NEGATION = /\b(not|no|without|denied|never|history of|previous|former|status post|s\/p|hindi|walang|wala|dili|indi|diri|saan)\b/i;
+
+function phraseIndex(text: string, phrase: string): number {
+  const match = new RegExp(`\\b${escapeRegex(phrase)}\\b`, 'i').exec(text);
+  return match?.index ?? -1;
+}
+
+function affirmativePhrase(text: string, phrase: string): boolean {
+  const index = phraseIndex(text, phrase);
+  if (index < 0) return false;
+  return !DIALYSIS_NEGATION.test(text.slice(Math.max(0, index - 28), index));
+}
+
+export function hasPeritonealDialysisMarker(diagnosis?: string): boolean {
+  const text = (diagnosis || '').toLowerCase();
+  return PERITONEAL_PHRASES.some((phrase) => affirmativePhrase(text, phrase));
+}
+
+/** Hemodialysis only when the text names that session and does not negate it or name peritoneal dialysis. */
+export function dialysisSessionKind(diagnosis?: string): 'hemodialysis' | 'peritoneal' | 'unknown' {
+  const text = (diagnosis || '').toLowerCase();
+  const hemodialysis = AFFIRMATIVE_HEMODIALYSIS_PHRASES.some((phrase) => affirmativePhrase(text, phrase));
+  const peritoneal = hasPeritonealDialysisMarker(text);
+  if (hemodialysis && peritoneal) return 'unknown';
+  if (hemodialysis) return 'hemodialysis';
+  if (peritoneal) return 'peritoneal';
+  return 'unknown';
+}
+
+export function peritonealDialysisPackage(diagnosis?: string): PhilHealthZBenefitPackage | undefined {
+  if (!hasPeritonealDialysisMarker(diagnosis)) return undefined;
+  return PHILHEALTH_Z_BENEFITS.find((benefit) => benefit.id === 'peritoneal_dialysis');
+}
+
+export function zPackageAdvisoryText(benefit: PhilHealthZBenefitPackage): string {
+  const revised = (REVISED_Z_PACKAGE_IDS as readonly string[]).includes(benefit.id);
+  if (revised) {
+    return `${benefit.name}. The benefits-table range is an overview figure, not the package term after December 6, 2026. ${Z_PACKAGE_TRANSITION_NOTE}`;
+  }
+  return `${benefit.name}. The benefits-table figure is an overview, not a confirmed current package term. Ask the contracted hospital which rate applies. This is guidance, not a bill deduction.`;
+}
 
 /** Return the most specific Z Benefit package named in a diagnosis. */
 export function matchPhilHealthZBenefit(diagnosis?: string): PhilHealthZBenefitPackage | undefined {
@@ -1101,21 +1132,23 @@ export function matchPhilHealthCaseRate(
     }
 
     if (candidates.length > 0) {
-      // Sort candidates by keyword length descending (most specific phrase wins, e.g. "severe dengue" over "dengue")
-      candidates.sort((a, b) => b.keywordLength - a.keywordLength);
-      const best = candidates[0];
-      const confirmedSession = best.caseRate.id === 'hemodialysis_session'
-        && HEMODIALYSIS_SESSION_KEYWORDS.has(best.matchedKeyword);
-
-      return {
-        rate: best.caseRate.rate,
-        matchedName: best.caseRate.name,
-        isEstimated: !confirmedSession,
-        note: confirmedSession
-          ? 'PhilHealth benefits table and Circular 2024-0023 Tamang Sagot: ₱6,350 per hemodialysis session. That circular sets 156 sessions a year for the adjusted hemodialysis package. Ask the dialysis unit whether the package applies.'
-          : `Planning benchmark of ₱${best.caseRate.rate.toLocaleString('en-PH')} for ${best.caseRate.name}. This is not an official case-rate deduction. Ask the hospital billing desk for the procedure code and the amount on the bill.`,
-        caseRate: best.caseRate,
-      };
+      const sessionKind = dialysisSessionKind(cleanDiag);
+      const eligible = candidates.filter((candidate) =>
+        candidate.caseRate.id !== 'hemodialysis_session' || sessionKind === 'hemodialysis');
+      eligible.sort((a, b) => b.keywordLength - a.keywordLength);
+      const best = eligible[0];
+      if (best) {
+        const confirmedSession = best.caseRate.id === 'hemodialysis_session' && sessionKind === 'hemodialysis';
+        return {
+          rate: best.caseRate.rate,
+          matchedName: best.caseRate.name,
+          isEstimated: !confirmedSession,
+          note: confirmedSession
+            ? 'PhilHealth benefits table and Circular 2024-0023 Tamang Sagot: ₱6,350 per hemodialysis session. That circular sets 156 sessions a year for the adjusted hemodialysis package. Ask the dialysis unit whether the package applies.'
+            : `Planning benchmark of ₱${best.caseRate.rate.toLocaleString('en-PH')} for ${best.caseRate.name}. This is not an official case-rate deduction. Ask the hospital billing desk for the procedure code and the amount on the bill.`,
+          caseRate: best.caseRate,
+        };
+      }
     }
   }
 

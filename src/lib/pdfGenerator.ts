@@ -12,7 +12,7 @@ import type { WorkerWorksheetFields } from './storage.ts';
 import { PAGE_WIDTH, PAGE_HEIGHT, MARGIN_LEFT, MARGIN_RIGHT, USABLE_WIDTH, drawOfficialHeader, drawSectionBanner, drawFieldCell, appendVaultAttachments, packetAscii, packetFieldValue, drawPacketHeader, drawPacketParagraph, drawPacketChecklist, drawPacketFooter } from './pdf/pdfPrimitives.ts';
 import { buildEducationPacketPages, type EducationWorksheetSelection } from './pdf/educationPdfBuilder.ts';
 import { buildWorkerWorksheetPages, type WorkerWorksheetSelection } from './pdf/workerPdfBuilder.ts';
-import { PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck } from './billingCalculator.ts';
+import { PHILHEALTH_BILL_CHECK_NOTE, philhealthBillCheckSuffix, savedPhilHealthNeedsBillCheck } from './billingCalculator.ts';
 import { getBurialAidSheetContent } from './medicalEmergencyGuides.ts';
 import { registerPrintArtifact } from './printLifecycle.ts';
 import { getWipeGeneration, isWipeFailedFrozen, isWipingInProgress } from './storage.ts';
@@ -134,10 +134,18 @@ export function buildMalasakitUnifiedForm(
   const formatPhp = (val: number) => `PHP ${val.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
 
   drawFieldCell(doc, '1. Kabuuang Bill (Gross Hospital Charges)', formatPhp(medCase.totalHospitalBill), MARGIN_LEFT, y, col4, 9);
-  drawFieldCell(doc, '2. PhilHealth Case Rate Bawas', `${formatPhp(medCase.philhealthDeduction)}${savedPhilHealthNeedsBillCheck(medCase) ? ' - check the hospital bill' : ''}`, MARGIN_LEFT + col4, y, col4, 9);
+  drawFieldCell(doc, '2. PhilHealth Case Rate Bawas', formatPhp(medCase.philhealthDeduction), MARGIN_LEFT + col4, y, col4, 9);
   drawFieldCell(doc, '3. Senior/PWD 20% Discount', formatPhp(medCase.seniorPwdDiscount), MARGIN_LEFT + col2, y, col4, 9);
   drawFieldCell(doc, '4. Netong Balanse na Kailangan ng Tulong', formatPhp(medCase.netRemainingBalance), MARGIN_LEFT + col2 + col4, y, col4, 9);
   y += 9;
+  if (savedPhilHealthNeedsBillCheck(medCase)) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(30, 41, 59);
+    const noteLines = doc.splitTextToSize(PHILHEALTH_BILL_CHECK_NOTE, USABLE_WIDTH - 4) as string[];
+    doc.text(noteLines, MARGIN_LEFT + 2, y + 3);
+    y += 4 + noteLines.length * 3;
+  }
 
   // Recommendation stack summary box
   doc.setFillColor(248, 250, 252);
@@ -292,7 +300,7 @@ export function buildDSWDIntakeSheet(
   drawFieldCell(doc, 'Medikal na Diagnosis', safeDiagnosis, MARGIN_LEFT + col2, y, col2, 9);
   y += 9;
 
-  const problemNarrative = packetAscii(`Ang benepisyaryo ay kasalukuyang nakikipaglaban sa karamdamang ${safeDiagnosis} sa ${safeHospitalName}. Sa kasalukuyan, may kabuuang bayarin na PHP ${medCase.totalHospitalBill.toLocaleString()} kung saan may natitirang balanse na PHP ${medCase.netRemainingBalance.toLocaleString()} matapos ibawas ang PhilHealth/Senior discounts. Humihiling ng agarang tulong pinansyal / Guarantee Letter sa DSWD AICS para sa gamot, operasyon, o laboratoryo.`);
+  const problemNarrative = packetAscii(`Ang benepisyaryo ay kasalukuyang nakikipaglaban sa karamdamang ${safeDiagnosis} sa ${safeHospitalName}. Sa kasalukuyan, may kabuuang bayarin na PHP ${medCase.totalHospitalBill.toLocaleString()} kung saan may natitirang balanse na PHP ${medCase.netRemainingBalance.toLocaleString()} matapos ibawas ang PhilHealth/Senior discounts.${philhealthBillCheckSuffix(medCase)} Humihiling ng agarang tulong pinansyal / Guarantee Letter sa DSWD AICS para sa gamot, operasyon, o laboratoryo.`);
   doc.setDrawColor(180);
   doc.rect(MARGIN_LEFT, y, USABLE_WIDTH, 14);
   doc.setFont('helvetica', 'normal');
@@ -414,9 +422,10 @@ export function buildChecklistCoverSheet(
   const applicantName = representative.isPatientHimself ? fullName : representative.fullName || 'DELA CRUZ, JUAN';
 
   // Applicant & Patient Box
+  const billCheck = savedPhilHealthNeedsBillCheck(medCase);
   doc.setFillColor(245, 247, 250);
   doc.setDrawColor(200);
-  doc.rect(MARGIN_LEFT, y, USABLE_WIDTH, 17, 'FD');
+  doc.rect(MARGIN_LEFT, y, USABLE_WIDTH, billCheck ? 22 : 17, 'FD');
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(15, 23, 42);
@@ -429,7 +438,12 @@ export function buildChecklistCoverSheet(
   doc.text(`Naglalakad: ${applicantName} (${representative.isPatientHimself ? 'Pasyente' : representative.relationshipToPatient})`, MARGIN_LEFT + USABLE_WIDTH / 2, y + 4.5);
   doc.text(`Netong Balanse: PHP ${medCase.netRemainingBalance.toLocaleString()}`, MARGIN_LEFT + USABLE_WIDTH / 2, y + 9);
   doc.text(`Petsa: ${new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })}`, MARGIN_LEFT + USABLE_WIDTH / 2, y + 13.5);
-  y += 20;
+  if (billCheck) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.5);
+    doc.text(PHILHEALTH_BILL_CHECK_NOTE, MARGIN_LEFT + 3, y + 18.5);
+  }
+  y += billCheck ? 25 : 20;
 
   // --- SECTION: STEP-BY-STEP DESK SEQUENCE ---
   y = drawSectionBanner(doc, 'Tamang Pagkakasunod-sunod ng Paglapit sa Ospital (Submission Sequence)', y);

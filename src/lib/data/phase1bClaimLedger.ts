@@ -19,9 +19,10 @@ export interface ClaimLedgerRow {
 }
 
 const CHECKED_ON = '2026-12-09';
+const NOT_READ = 'not read';
+const CIRCULAR_INDEX_2024 = 'https://www.philhealth.gov.ph/circulars/2024/';
+const ANNEX_A_URL = `${CIRCULAR_INDEX_2024}0037/AnnexA-ListofMedicalCaseRates.pdf`;
 const BENEFITS_URL = 'https://www.philhealth.gov.ph/benefits/';
-const CIRCULARS_2024 = 'https://www.philhealth.gov.ph/circulars/2024/';
-const CASE_RATE_ANNEXES = 'Annex A medical, Annex B procedure, Annex E infirmary medical, and Annex F infirmary procedure lists linked from the 2024 circular index';
 const MATERNITY_FAQ = 'https://www.philhealth.gov.ph/circulars/2026/TS-PC-2026-0005-English.pdf';
 const HEMODIALYSIS_FAQ = 'https://www.philhealth.gov.ph/circulars/2024/TS_PC2024-0023.pdf';
 
@@ -124,16 +125,23 @@ function caseRateRows(): ClaimLedgerRow[] {
         currentGuidance: 'Keep the generic figure as a planning benchmark only. Do not deduct it and do not replace every case with one hospital-code rate.',
       });
     }
+    const code = rate.code ?? '';
+    const medicalCode = /^[A-Za-z]\d/.test(code);
+    const procedureCode = /^\d/.test(code);
     return row({
       id: rate.id,
       scope: 'philhealth_case_rate',
       baseline: CASE_RATE_BASELINES[rate.id] ?? rate.id,
       issuer: 'Philippine Health Insurance Corporation',
-      sourceUrl: `${CIRCULARS_2024}0037/AnnexA-ListofMedicalCaseRates.pdf`,
+      sourceUrl: medicalCode ? ANNEX_A_URL : CIRCULAR_INDEX_2024,
       documentRef: 'PhilHealth Circular No. 2024-0037, published December 28, 2024 in The Manila Times',
-      section: CASE_RATE_ANNEXES,
-      checkedOn: CHECKED_ON,
-      effectiveDate: 'Circular published December 28, 2024. This preset was not matched to an annex row in this pass.',
+      section: medicalCode
+        ? 'Annex A medical list. This preset was not matched to a row. Annex E was not read.'
+        : procedureCode
+          ? 'Annex B procedure list. This preset was not matched to a row, and the medical Annex A URL is not used. Annex F was not read.'
+          : 'Package code. Not assigned to the medical Annex A list. Facility annexes were not read.',
+      checkedOn: NOT_READ,
+      effectiveDate: 'Annex row not read. Publication of Circular 2024-0037 is December 28, 2024.',
       disposition: 'unresolved',
       currentGuidance: 'Planning benchmark only. It is not deducted until the hospital bill states the amount.',
     });
@@ -170,15 +178,15 @@ function zRows(): ClaimLedgerRow[] {
       : 'PhilHealth benefits table, Z Benefits',
     section: revised.has(benefit.id)
       ? 'Date of effectivity: 15 days after the November 21, 2026 publication named on the 2026 circular index.'
-      : benefit.name,
-    checkedOn: CHECKED_ON,
+      : 'Benefits-table overview. Not a controlling circular.',
+    checkedOn: revised.has(benefit.id) ? CHECKED_ON : NOT_READ,
     effectiveDate: revised.has(benefit.id)
       ? 'December 6, 2026. The package amount on the benefits table is not restated as the revised rate.'
-      : 'Current public benefits table. Not a bill deduction.',
-    disposition: revised.has(benefit.id) ? 'verified_correction' : 'verified_unchanged',
+      : 'Overview figure. Not matched to a controlling circular in this pass.',
+    disposition: revised.has(benefit.id) ? 'verified_correction' : 'unresolved',
     currentGuidance: revised.has(benefit.id)
-      ? 'Show the December 6, 2026 effectivity and ask the contracted hospital which rate applies. Do not deduct the package.'
-      : 'Advisory package guidance only. It does not change the net bill.',
+      ? 'Show the December 6, 2026 effectivity. The benefits-table range is an overview figure, not the revised package term. Do not deduct the package.'
+      : 'Benefits-table overview only. It was not matched to a controlling circular and does not change the net bill.',
   }));
 }
 
@@ -290,10 +298,36 @@ function cafRows(): ClaimLedgerRow[] {
       sourceUrl: CANCER_ASSISTANCE_FUND.accessSiteLocatorUrl,
       documentRef: 'No current national checklist retrieved',
       section: 'Document names previously shown as requirements',
-      checkedOn: CHECKED_ON,
-      effectiveDate: 'Unconfirmed',
+      checkedOn: NOT_READ,
+      effectiveDate: 'Unconfirmed. No current national checklist was read.',
       disposition: 'unresolved',
       currentGuidance: 'Ask the access-site desk which documents it requires. These names are not a verified national checklist.',
+    }),
+    row({
+      id: 'caf-desk',
+      scope: 'caf_claim',
+      baseline: 'Named access-site desk',
+      issuer: 'Department of Health',
+      sourceUrl: CANCER_ASSISTANCE_FUND.accessSiteLocatorUrl,
+      documentRef: 'No current desk roster retrieved',
+      section: 'Current confirmation is with DOH or the hospital, not the 2025 list',
+      checkedOn: NOT_READ,
+      effectiveDate: 'Current desk not read.',
+      disposition: 'unresolved',
+      currentGuidance: 'Ask DOH or the hospital which desk currently receives Cancer Assistance Fund requests.',
+    }),
+    row({
+      id: 'caf-covered-uses',
+      scope: 'caf_claim',
+      baseline: CANCER_ASSISTANCE_FUND.coveredUses.join('; '),
+      issuer: 'Department of Health',
+      sourceUrl: CANCER_ASSISTANCE_FUND.statutoryBasisUrl,
+      documentRef: 'No current covered-use issuance retrieved',
+      section: 'Covered diagnostics, treatment, and supportive medicines were not matched to a current issuance',
+      checkedOn: NOT_READ,
+      effectiveDate: 'Current covered uses not read.',
+      disposition: 'unresolved',
+      currentGuidance: 'Ask the access-site desk which services the fund currently covers.',
     }),
     ...sites,
   ];
@@ -307,18 +341,20 @@ function scholarshipRows(): ClaimLedgerRow[] {
       : status === 'historical_report'
         ? 'historical'
         : 'unresolved';
+    const paranaque = program.id === 'paranaque-tulong-dunong-district-referral';
+    const sourceTitle = program.additionalSources?.[0]?.title ?? program.name;
     return row({
       id: `scholarship:${program.id}`,
       scope: 'scholarship',
       baseline: SCHOLARSHIP_BASELINES[program.id] ?? program.id,
-      issuer: program.jurisdiction === 'congressional_district' ? 'Congressional district office' : 'Local government office',
+      issuer: paranaque ? 'Commission on Higher Education, UniFAST' : program.officeName,
       sourceUrl: program.sourceUrl,
-      documentRef: program.name,
-      section: program.applicationPeriod ?? 'No application period is stored',
-      checkedOn: CHECKED_ON,
+      documentRef: paranaque ? 'UniFAST TES page. The Parañaque district bulletin is a separate 2024 intake source and does not state the national figure.' : sourceTitle,
+      section: program.sourceUrl,
+      checkedOn: status === 'inquiry' ? NOT_READ : CHECKED_ON,
       effectiveDate: status === 'historical_report' ? 'Past report or payout. Not an open call.' : 'Unconfirmed current call.',
       disposition,
-      currentGuidance: program.id === 'paranaque-tulong-dunong-district-referral'
+      currentGuidance: paranaque
         ? 'Ask the district office for the local call. PHP 7,500 is UniFAST national guidance, not the local grant.'
         : status === 'category_terms'
           ? 'Category terms only. Not proof the call is open.'

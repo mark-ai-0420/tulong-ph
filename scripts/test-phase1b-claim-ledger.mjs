@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateHospitalBill } from '../src/lib/billingCalculator.ts';
+import { calculateHospitalBill, savedPhilHealthNeedsBillCheck } from '../src/lib/billingCalculator.ts';
 import { DOH_CAF_ACCESS_SITES } from '../src/lib/data/cancerAssistanceFund.ts';
-import { lguScholarshipPrograms } from '../src/lib/data/lguScholarships.ts';
+import { getLGUScholarshipDetails, lguScholarshipPrograms } from '../src/lib/data/lguScholarships.ts';
 import {
   HOSPITAL_MATERNITY_CODE_GUIDE,
   PHILHEALTH_CASE_RATES,
   PHILHEALTH_Z_BENEFITS,
+  dialysisSessionKind,
   matchPhilHealthCaseRate,
 } from '../src/lib/data/philhealthRates.ts';
+import { treatmentCategoryForCase, withoutMisappliedHemodialysisYear, createDefaultTreatmentTracker } from '../src/lib/treatmentTracker.ts';
+import { PHASE_1B_LIVE_OBSERVATIONS } from './phase1b-live-observations.mjs';
 import { buildPhase1bClaimLedger } from '../src/lib/data/phase1bClaimLedger.ts';
 
 test('Phase 1B ledger covers every in-scope row and refuses a confirmed unsupported amount', () => {
@@ -27,7 +30,7 @@ test('Phase 1B ledger covers every in-scope row and refuses a confirmed unsuppor
   for (const entry of ledger) {
     assert.ok(entry.sourceUrl.startsWith('https://'), entry.id);
     assert.ok(entry.documentRef.length > 0, entry.id);
-    assert.ok(entry.checkedOn === '2026-12-09', entry.id);
+    assert.ok(entry.checkedOn === '2026-12-09' || entry.checkedOn === 'not read', entry.id);
     assert.ok(entry.effectiveDate.length > 0, entry.id);
     assert.ok(['verified_unchanged', 'verified_correction', 'historical', 'unresolved'].includes(entry.disposition), entry.id);
     assert.equal(entry.currentGuidance.includes('₱150,000'), false, entry.id);
@@ -122,4 +125,74 @@ test('a confirmed hemodialysis session still deducts, and an unverified yearly c
     category: 'dialysis',
   });
   assert.equal(ambiguousBill.philhealthDeductionAmount, 0);
+
+  for (const text of ['kidney dialysis', 'salang sa dialysis', 'hemoglobin', 'not hemodialysis', 'hemodialysis and APD']) {
+    const match = matchPhilHealthCaseRate(text, 'dialysis');
+    assert.equal(match.isEstimated, true, text);
+    assert.notEqual(dialysisSessionKind(text), 'hemodialysis', text);
+    const deducted = calculateHospitalBill({
+      totalBill: 20000,
+      hospitalType: 'public_doh',
+      isSeniorCitizen: false,
+      isPWD: false,
+      diagnosis: text,
+      category: 'dialysis',
+    });
+    assert.equal(deducted.philhealthDeductionAmount, 0, text);
+  }
+});
+
+test('saved bill provenance does not follow a later diagnosis, and a chemotherapy quota of 156 stays', () => {
+  const legacy = { philhealthDeduction: 90100, isAutoCalculated: true, diagnosis: 'hemodialysis', category: 'dialysis' };
+  assert.equal(savedPhilHealthNeedsBillCheck(legacy), true);
+  const confirmed = { philhealthDeduction: 6350, isAutoCalculated: true, philhealthDeductionUnconfirmed: false, diagnosis: 'pneumonia' };
+  assert.equal(savedPhilHealthNeedsBillCheck(confirmed), false);
+  const manual = { philhealthDeduction: 25000, isAutoCalculated: false, philhealthMatchedCondition: undefined };
+  assert.equal(savedPhilHealthNeedsBillCheck(manual), false);
+
+  const chemo = withoutMisappliedHemodialysisYear({
+    ...createDefaultTreatmentTracker('chemotherapy', 2026),
+    annualQuota: 156,
+    sessionsCompleted: 3,
+    glValidUntil: '2026-09-01',
+    entries: [{ id: 'c1', date: '2026-02-01', facility: 'City Hospital', notes: '' }],
+  });
+  assert.equal(chemo.annualQuota, 156);
+  assert.equal(chemo.sessionsCompleted, 3);
+  assert.equal(chemo.entries.length, 1);
+  assert.equal(treatmentCategoryForCase({ category: 'dialysis', diagnosis: 'dialysis' }), undefined);
+  assert.equal(treatmentCategoryForCase({ category: 'dialysis', diagnosis: 'hemodialysis session' }), 'hemodialysis');
+});
+
+test('Bulacan checklist and Parañaque district text stay dated in rendered locales', () => {
+  const bulacan = lguScholarshipPrograms.find((program) => program.id === 'bulacan-tulong-pang-edukasyon');
+  for (const language of ['en', 'taglish', 'cebuano', 'ilocano']) {
+    const details = getLGUScholarshipDetails(bulacan, language);
+    assert.match(details.documents, /2025/);
+    assert.doesNotMatch(details.documents, /Ihanda ang request letter|Iandam ang request letter|Isagana ti request letter/);
+  }
+  const paranaque = buildPhase1bClaimLedger().find((entry) => entry.id === 'scholarship:paranaque-tulong-dunong-district-referral');
+  assert.equal(paranaque.issuer.includes('UniFAST'), true);
+  assert.equal(paranaque.issuer.includes('district office'), false);
+  const procedure = buildPhase1bClaimLedger().find((entry) => entry.id === 'appendectomy');
+  assert.equal(procedure.sourceUrl.includes('AnnexA'), false);
+  assert.equal(procedure.checkedOn, 'not read');
+  const overview = buildPhase1bClaimLedger().find((entry) => entry.id === 'z:breast_cancer');
+  assert.equal(overview.disposition, 'unresolved');
+  assert.equal(overview.checkedOn, 'not read');
+});
+
+test('required live observations name the missing proof actions', () => {
+  const ids = PHASE_1B_LIVE_OBSERVATIONS.map((item) => item.id);
+  assert.deepEqual(ids, [
+    'scholarship-sources-and-paranaque',
+    'ambiguous-dialysis-roadmap-print',
+    'z-terms-versus-overview',
+    'fractional-post-relief-cap',
+    'old-balance-and-manual-override-exports',
+  ]);
+  for (const item of PHASE_1B_LIVE_OBSERVATIONS) {
+    assert.ok(item.action.length > 40, item.id);
+    assert.ok(item.expected.length > 40, item.id);
+  }
 });

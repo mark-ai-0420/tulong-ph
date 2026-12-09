@@ -125,12 +125,20 @@ export const PHILHEALTH_BILL_CHECK_NOTE =
   'This saved PhilHealth amount was not confirmed against a current case rate. Check it on the hospital bill.';
 
 export function savedPhilHealthNeedsBillCheck(input: {
-  diagnosis?: string;
-  category?: CalculationInput['category'];
-  totalHospitalBill?: number;
   philhealthDeduction: number;
   isAutoCalculated?: boolean;
+  philhealthDeductionUnconfirmed?: boolean;
 }): boolean {
-  if (input.isAutoCalculated !== true || !(input.philhealthDeduction > 0)) return false;
-  return matchPhilHealthCaseRate(input.diagnosis, input.category, input.totalHospitalBill).isEstimated;
+  if (!(input.philhealthDeduction > 0)) return false;
+  if (input.philhealthDeductionUnconfirmed === false) return false;
+  if (input.philhealthDeductionUnconfirmed === true) return true;
+  return input.isAutoCalculated === true;
+}
+
+export function philhealthBillCheckSuffix(input: {
+  philhealthDeduction: number;
+  isAutoCalculated?: boolean;
+  philhealthDeductionUnconfirmed?: boolean;
+}): string {
+  return savedPhilHealthNeedsBillCheck(input) ? ` ${PHILHEALTH_BILL_CHECK_NOTE}` : '';
 }

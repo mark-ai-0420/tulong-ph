@@ -5,6 +5,7 @@ import { execSync } from 'node:child_process';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert';
+import { PHASE_1B_LIVE_OBSERVATIONS } from './phase1b-live-observations.mjs';
 
 const E2E_TMP_DIR = process.env.E2E_TMP_DIR || os.tmpdir();
 const e2eTmpPath = (...segments) => path.join(E2E_TMP_DIR, ...segments);
@@ -1785,6 +1786,7 @@ async function runE2ETests() {
     console.log(`  ✓ Auto-calculated Senior/PWD relief: ₱${seniorPwdVal}`);
     console.log(`  ✓ Net remaining balance display: ${netRemainingText?.trim()}`);
 
+    assert.ok(PHASE_1B_LIVE_OBSERVATIONS.some((item) => item.id === 'old-balance-and-manual-override-exports'));
     assert.strictEqual(Number(philHealthVal), 0, 'An unverified pneumonia preset is not an automatic PhilHealth deduction');
     assert.strictEqual(Number(seniorPwdVal), 28571.43, 'Senior PWD relief for 100k private bill should be 28,571.43');
     assert.ok(netRemainingText?.includes('71,428.57') || netRemainingText?.includes('71,429'), `Net remaining balance text should show ₱ 71,428.57 (got ${netRemainingText?.trim()})`);

@@ -11,6 +11,7 @@ import {
   FileText,
   Send,
 } from 'lucide-react';
+import { philhealthBillCheckSuffix } from '@/lib/billingCalculator';
 import {
   PatientProfile,
   RepresentativeProfile,
@@ -53,7 +54,7 @@ Mahal na Pangulo:
 
 Ako po si ${representativeName}, naninirahan sa ${patient.address.barangay || 'aming barangay'}, ${patient.address.cityMunicipality || 'aming lungsod'}, ${patient.address.province || ''}, ay buong-pagpapakumbabang lumalapit sa inyong butihing tanggapan sa Presidential Action Center (PACe) upang humiling ng tulong medikal sa pamamagitan ng Guarantee Letter (GL) para sa aking ${relationshipLabel} na si ${patientFullName}.
 
-Ang pasyente po ay kasalukuyang sumasailalim sa gamutan sa ${medicalCase.hospitalName || 'ospital'} dahil sa ${medicalCase.diagnosis || 'karamdaman'}. Ang aming natitirang babayarin sa ospital matapos maibawas ang PhilHealth ay humigit-kumulang ₱${medicalCase.netRemainingBalance.toLocaleString()} (mula sa kabuuang bill na ₱${medicalCase.totalHospitalBill.toLocaleString()}).
+Ang pasyente po ay kasalukuyang sumasailalim sa gamutan sa ${medicalCase.hospitalName || 'ospital'} dahil sa ${medicalCase.diagnosis || 'karamdaman'}. Ang aming natitirang babayarin sa ospital matapos maibawas ang PhilHealth ay humigit-kumulang ₱${medicalCase.netRemainingBalance.toLocaleString()} (mula sa kabuuang bill na ₱${medicalCase.totalHospitalBill.toLocaleString()}).${philhealthBillCheckSuffix(medicalCase)}
 
 Dahil po sa labis na kakapusan sa pananalapi at mataas na gastusin sa operasyon at gamutan, naubos na po ang limitasyon ng aming lokal na pondo sa Malasakit Center. Kalakip po ng liham na ito ang Certified Medical Abstract, Running Statement of Account mula sa ospital, Social Case Study Report mula sa aming MSWDO, at patunay ng aming pagkakakilanlan.
 
@@ -74,7 +75,7 @@ Dear Mr. President:
 
 I am writing to humbly request financial and medical assistance through a Guarantee Letter (GL) from the Presidential Action Center (PACe) on behalf of my ${relationshipLabel}, ${patientFullName}.
 
-The patient is currently admitted at ${medicalCase.hospitalName || 'the hospital'} diagnosed with ${medicalCase.diagnosis || 'medical illness'}. Our remaining hospital balance after initial PhilHealth case rate deductions stands at approximately ₱${medicalCase.netRemainingBalance.toLocaleString()} (out of a total hospital bill of ₱${medicalCase.totalHospitalBill.toLocaleString()}).
+The patient is currently admitted at ${medicalCase.hospitalName || 'the hospital'} diagnosed with ${medicalCase.diagnosis || 'medical illness'}. Our remaining hospital balance after initial PhilHealth case rate deductions stands at approximately ₱${medicalCase.netRemainingBalance.toLocaleString()} (out of a total hospital bill of ₱${medicalCase.totalHospitalBill.toLocaleString()}).${philhealthBillCheckSuffix(medicalCase)}
 
 Due to extreme financial incapacity and catastrophic medical costs, our family has exhausted available in-hospital assistance. Attached to this letter are the Certified Medical Abstract, Running Statement of Account, Social Case Study Report (SCSR) issued by our City/Municipal Social Welfare and Development Office, and our valid government identification.
 

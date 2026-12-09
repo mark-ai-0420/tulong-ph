@@ -52,7 +52,7 @@ function site(
 
 /**
  * DOH Cancer Assistance Fund access-site snapshot across Luzon, Visayas, and Mindanao.
- * Confirm current participation and the correct desk through the DOH locator before visiting.
+ * The linked list is a 2025 reference. Confirm current participation and the desk with DOH or the hospital.
  */
 export const DOH_CAF_ACCESS_SITES: CAFAccessSite[] = [
   site('amc', 'Amang Rodriguez Memorial Medical Center', 'National Capital Region', 'NCR', 'Luzon', 'Marikina City'),

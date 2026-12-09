@@ -638,6 +638,7 @@ export function TriageStep2Hospital({
       seniorPwdDiscount: breakdown.totalSeniorPwdRelief,
       netRemainingBalance: breakdown.netRemainingBalance,
       isAutoCalculated: true,
+      philhealthDeductionUnconfirmed: breakdown.isPhilhealthEstimated && breakdown.philhealthDeductionAmount > 0,
       philhealthMatchedCondition: breakdown.philhealthMatchedCondition,
       seniorPwdVatExempt: breakdown.vatAmountRemoved,
       seniorPwdDiscountAmount: breakdown.seniorPwdDiscountAmount,
@@ -1465,8 +1466,10 @@ export function TriageStep2Hospital({
                         philhealthDeduction: philhealth,
                         netRemainingBalance: net,
                         isAutoCalculated: false,
+                        philhealthDeductionUnconfirmed: false,
+                        philhealthMatchedCondition: undefined,
                       });
-                    }
+                    }}
                     placeholder="₱ 18,000"
                     className="w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border border-slate-300 text-base sm:text-sm font-bold text-emerald-800 focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
                   />
@@ -1508,6 +1511,9 @@ export function TriageStep2Hospital({
                     : medicalCase.netRemainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
+              {savedPhilHealthNeedsBillCheck(medicalCase) && (
+                <p className="text-xs leading-relaxed text-slate-600">{PHILHEALTH_BILL_CHECK_NOTE}</p>
+              )}
 
               {(liveRateMatch.caseRate && liveRateMatch.isEstimated) && (
                 <p className="text-xs leading-relaxed text-slate-700">

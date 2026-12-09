@@ -51,7 +51,7 @@
 
 ### 🟠 MUST HAVE
 3. **PhilHealth Z-Benefits, Konsulta/YAKAP Outpatient & Cancer Assistance Fund (CAF - RA 11215) Calculator**
-   - **Context**: `src/lib/data/philhealthRates.ts` covers 35+ All Case Rates (ACR) under Circular 2024-0037, whereas catastrophic Z-Benefit packages (breast, prostate, cervical, colon cancer, pediatric ALL, kidney transplant, CABG/heart surgery, peritoneal dialysis) and the **DOH Cancer Assistance Fund (CAF)** under RA 11215 (National Integrated Cancer Control Act) follow distinct package ceilings and designated access sites.
+   - **Context**: `src/lib/data/philhealthRates.ts` keeps planning presets. Unmatched presets are not attributed to a read Circular 2024-0037 annex row. Z-Benefit packages and the **DOH Cancer Assistance Fund (CAF)** under RA 11215 stay advisory.
    - **Scope**: Expand `philhealthRates.ts`, `billingCalculator.ts`, and `triageEngine.ts` to model PhilHealth Z-Benefit packages, hemodialysis guidance, and DOH Cancer Assistance Fund (CAF) access sites.
    - **Status**: The estimate deducts only an identified hemodialysis session at ₱6,350. Circular 2024-0023 sets 156 sessions a year for that package. Other case-rate presets, Z packages, and the Cancer Assistance Fund stay advisory and are not deducted. The fund has no confirmed peso ceiling in this app.
 4. **Expanded Outpatient Diagnostics, Lab & Prescription Assistance Triage**

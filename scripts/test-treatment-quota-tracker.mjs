@@ -10,6 +10,7 @@ import {
   createDefaultTreatmentTracker,
   removeSessionEntry,
   resetCalendarYear,
+  treatmentCategoryForCase,
   withoutMisappliedHemodialysisYear,
 } from '../src/lib/treatmentTracker.ts';
 
@@ -228,6 +229,7 @@ async function renderTrackerCard({ savedTracker, medicalCase, language = 'en', r
       createDefaultTreatmentTracker,
       removeSessionEntry,
       resetCalendarYear,
+      treatmentCategoryForCase,
       withoutMisappliedHemodialysisYear,
     },
     '@/lib/glTracking': { formatDateInput: () => '2026-01-01' },
@@ -271,7 +273,7 @@ test('treatment quota card uses Taglish for Hiligaynon and Waray in all four ale
   ];
   for (const { alerts, ...overrides } of cases) {
     const savedTracker = { ...createDefaultTreatmentTracker('hemodialysis', 2026), annualQuota: 156, ...overrides };
-    const fixture = { savedTracker, medicalCase: { category: 'dialysis' }, todayIso };
+    const fixture = { savedTracker, medicalCase: { category: 'dialysis', diagnosis: 'hemodialysis session' }, todayIso };
     const taglish = await renderTrackerCard({ ...fixture, language: 'taglish' });
     const advice = calculateTreatmentQuota(savedTracker, todayIso).alertAdvice;
     const expectedAlerts = alerts.map(key => advice[key].taglish);
@@ -308,8 +310,8 @@ test('explicit case category takes precedence over conflicting diagnosis keyword
     medicalCase: { category: 'dialysis', diagnosis: 'Chemotherapy follow-up' },
   });
   const dialysisText = getTextContent(dialysis.tree);
-  assert.match(dialysisText, /Hemodialysis/);
-  assert.match(dialysisText, /Circular 2024-0023 package year/);
+  assert.equal(dialysisText.includes('Circular 2024-0023 package year'), false);
+  assert.equal(dialysisText.includes('0 / 156'), false);
 
   const chemotherapy = await renderTrackerCard({
     savedTracker: null,

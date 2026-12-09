@@ -50,6 +50,7 @@ import {
   formatBytes,
   getStandardizedDocFileName,
 } from '@/lib/compressor';
+import { PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck } from '@/lib/billingCalculator';
 import { getWipeGeneration, saveDocuments } from '@/lib/storage';
 import { DocumentType } from '@/types/assistance';
 
@@ -303,7 +304,7 @@ export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
     const patientDisplay = fullName || 'Pasyente';
     const hospitalDisplay = medicalCase.hospitalName || 'Pampublikong Ospital';
     const diagnosisDisplay = medicalCase.diagnosis || 'Medikal na Kasong Pang-ayuda';
-    const balanceDisplay = `₱${medicalCase.netRemainingBalance.toLocaleString()}`;
+    const balanceDisplay = `₱${medicalCase.netRemainingBalance.toLocaleString()}${savedPhilHealthNeedsBillCheck(medicalCase) ? ` ${PHILHEALTH_BILL_CHECK_NOTE}` : ''}`;
     const forms = {
       complete_packet: {
         generate: () => generateCompleteHospitalPacketPdf(patient, representative, medicalCase, documents, includeVaultAttachments),

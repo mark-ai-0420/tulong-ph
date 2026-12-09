@@ -1,3 +1,4 @@
+import { dialysisSessionKind } from './data/philhealthRates.ts';
 import type { LocalizedMap } from '@/lib/i18n';
 
 export type TreatmentCategory = 'hemodialysis' | 'peritoneal_dialysis' | 'chemotherapy';
@@ -136,11 +137,26 @@ export function calculateTreatmentQuota(
 
 const LEGACY_NON_HEMODIALYSIS_SESSION_YEAR = 156;
 
-/** A saved 156-session year belongs to the hemodialysis package, not to peritoneal dialysis. */
+export function treatmentCategoryForCase(input?: { category?: string; diagnosis?: string }): TreatmentCategory | undefined {
+  const diagnosis = input?.diagnosis ?? '';
+  const kind = dialysisSessionKind(diagnosis);
+  if (input?.category === 'chemotherapy') return 'chemotherapy';
+  if (input?.category === 'dialysis') {
+    if (kind === 'hemodialysis') return 'hemodialysis';
+    if (kind === 'peritoneal') return 'peritoneal_dialysis';
+    return undefined;
+  }
+  if (kind === 'hemodialysis') return 'hemodialysis';
+  if (kind === 'peritoneal') return 'peritoneal_dialysis';
+  if (/\b(chemotherapy|chemo)\b/i.test(diagnosis)) return 'chemotherapy';
+  return undefined;
+}
+
+/** A saved 156-session year on peritoneal dialysis is the hemodialysis package year, not a peritoneal quota. Other categories keep an entered 156. */
 export function withoutMisappliedHemodialysisYear(
   tracker: TreatmentSessionTracker,
 ): TreatmentSessionTracker {
-  if (tracker.category === 'hemodialysis' || tracker.annualQuota !== LEGACY_NON_HEMODIALYSIS_SESSION_YEAR) {
+  if (tracker.category !== 'peritoneal_dialysis' || tracker.annualQuota !== LEGACY_NON_HEMODIALYSIS_SESSION_YEAR) {
     return tracker;
   }
   return { ...tracker, annualQuota: null };

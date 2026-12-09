@@ -14,6 +14,7 @@ import {
   MedicalCase,
   ApplicationRecord,
 } from '@/types/assistance';
+import { philhealthBillCheckSuffix } from '@/lib/billingCalculator';
 import { Language, translations } from '@/lib/i18n';
 
 interface SenateAssistantProps {
@@ -62,11 +63,11 @@ export const SenateAssistant: React.FC<SenateAssistantProps> = ({
 
   const formalJustificationTl = `Ako po si ${representativeName}, lumalapit sa Kagalang-galang na Senado ng Pilipinas upang humingi ng tulong medikal sa pamamagitan ng Guarantee Letter (GL) para sa aking ${relationshipLabel} na si ${patientFullName}. Siya po ay kasalukuyang sumasailalim sa gamutan sa ${
     medicalCase.hospitalName || 'ospital'
-  } dahil sa ${medicalCase.diagnosis || 'sakit'}. Ang aming natitirang babayarin matapos ang PhilHealth deduction ay humigit-kumulang ₱${medicalCase.netRemainingBalance.toLocaleString()}. Dahil po sa kakapusan sa pananalapi, labis po kaming umaasa sa inyong tanggapan upang maibsan ang aming bayarin. Maraming salamat po sa inyong malasakit.`;
+  } dahil sa ${medicalCase.diagnosis || 'sakit'}. Ang aming natitirang babayarin matapos ang PhilHealth deduction ay humigit-kumulang ₱${medicalCase.netRemainingBalance.toLocaleString()}.${philhealthBillCheckSuffix(medicalCase)} Dahil po sa kakapusan sa pananalapi, labis po kaming umaasa sa inyong tanggapan upang maibsan ang aming bayarin. Maraming salamat po sa inyong malasakit.`;
 
   const formalJustificationEn = `I am writing to formally request medical assistance via a Guarantee Letter (GL) from the Senate Public Assistance Office on behalf of my ${relationshipLabel}, ${patientFullName}. The patient is currently receiving treatment at ${
     medicalCase.hospitalName || 'the hospital'
-  } for ${medicalCase.diagnosis || 'medical condition'}. Our remaining balance after PhilHealth case rate deductions stands at ₱${medicalCase.netRemainingBalance.toLocaleString()}. Given our limited household financial resources, any assistance granted will go a long way in ensuring continued medical care. Thank you very much for your public service.`;
+  } for ${medicalCase.diagnosis || 'medical condition'}. Our remaining balance after PhilHealth case rate deductions stands at ₱${medicalCase.netRemainingBalance.toLocaleString()}.${philhealthBillCheckSuffix(medicalCase)} Given our limited household financial resources, any assistance granted will go a long way in ensuring continued medical care. Thank you very much for your public service.`;
 
   const justification = language === 'taglish' ? formalJustificationTl : formalJustificationEn;
 
