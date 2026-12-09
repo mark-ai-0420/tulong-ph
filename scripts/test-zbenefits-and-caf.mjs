@@ -65,7 +65,8 @@ test('Hemodialysis uses the ₱6,350 session rate', () => {
   assert.equal(matched.rate, 6350);
   assert.equal(matched.isEstimated, false);
   assert.equal(fallback.rate, 6350);
-  assert.equal(matched.note.includes('156'), false);
+  assert.equal(fallback.isEstimated, true);
+  assert.match(matched.note, /156/);
 });
 
 test('Z Benefit matcher finds cancer, transplant, heart, and dialysis packages', () => {
@@ -126,8 +127,8 @@ test('Cancer, dialysis, and high-cost outpatient guidance are injected into tria
   const dialysisStep = dialysisResult.steps.find((step) => step.agencyId === 'philhealth_dialysis_support');
   assert.ok(dialysisStep);
   assert.match(dialysisStep.explanationEn, /₱6,350/);
-  assert.match(dialysisStep.explanationEn, /90-day/);
-  assert.equal(dialysisStep.explanationEn.includes('156'), false);
+  assert.match(dialysisStep.explanationEn, /156/);
+  assert.equal(dialysisStep.explanationEn.includes('90-day'), false);
   assert.match(dialysisStep.explanationEn, /EPO, dialyzer, and iron sucrose/);
 
   const imagingResult = calculateAidStacking(patient, {
@@ -137,6 +138,15 @@ test('Cancer, dialysis, and high-cost outpatient guidance are injected into tria
     admissionStatus: 'outpatient',
   });
   assert.ok(imagingResult.steps.some((step) => step.agencyId === 'dswd_aics_quotations'));
+
+  const kidneyResult = calculateAidStacking(patient, {
+    ...medicalCase,
+    category: 'hospitalization',
+    diagnosis: 'kidney transplant',
+  });
+  const kidneyStep = kidneyResult.steps.find((step) => step.agencyId === 'philhealth_z_benefit');
+  assert.ok(kidneyStep);
+  assert.match(kidneyStep.explanationEn, /December 6, 2026/);
 });
 
 test('APD and PD First diagnoses inject dialysis guidance under hospitalization', () => {

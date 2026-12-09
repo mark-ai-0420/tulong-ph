@@ -9,7 +9,7 @@ import { Language, translations } from '@/lib/i18n';
 
 import { MALASAKIT_CENTERS_DIRECTORY, MalasakitCenterLocation } from '@/lib/data/malasakitCenters';
 
-import { computeStatutoryDeductions, DetailedBillBreakdown } from '@/lib/billingCalculator';
+import { computeStatutoryDeductions, DetailedBillBreakdown, PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck } from '@/lib/billingCalculator';
 import { HOSPITAL_MATERNITY_CODE_GUIDE, MATERNITY_CODE_GUIDE_NOTE, matchPhilHealthCaseRate } from '@/lib/data/philhealthRates';
 
 const optionalLabel: Record<Language, string> = {
@@ -1457,12 +1457,15 @@ export function TriageStep2Hospital({
                     inputMode="numeric"
                     min="0"
                     value={medicalCase.philhealthDeduction || ''}
-                    onChange={(e) =>
-                      handleBillChange(
-                        medicalCase.totalHospitalBill,
-                        Number(e.target.value) || 0,
-                        medicalCase.seniorPwdDiscount
-                      )
+                    onChange={(e) => {
+                      const philhealth = Number(e.target.value) || 0;
+                      const net = Math.max(0, Math.round((medicalCase.totalHospitalBill - philhealth - medicalCase.seniorPwdDiscount) * 100) / 100);
+                      onUpdateMedicalCase({
+                        ...medicalCase,
+                        philhealthDeduction: philhealth,
+                        netRemainingBalance: net,
+                        isAutoCalculated: false,
+                      });
                     }
                     placeholder="₱ 18,000"
                     className="w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border border-slate-300 text-base sm:text-sm font-bold text-emerald-800 focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
@@ -1570,8 +1573,8 @@ export function TriageStep2Hospital({
                             -₱{medicalCase.philhealthDeduction.toLocaleString()}
                           </span>
                         </div>
-                        {(liveRateMatch.isEstimated || autoCalculationState?.isPhilhealthEstimated) && (
-                          <p className="text-xs font-normal leading-relaxed text-slate-600">{copy.planningNote[language]}</p>
+                        {savedPhilHealthNeedsBillCheck(medicalCase) && (
+                          <p className="text-xs font-normal leading-relaxed text-slate-600">{PHILHEALTH_BILL_CHECK_NOTE}</p>
                         )}
                       </div>
                     )}

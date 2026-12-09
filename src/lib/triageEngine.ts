@@ -8,7 +8,7 @@ import type {
   TriageResult,
 } from '../types/assistance.ts';
 import { CANCER_ASSISTANCE_FUND, getCancerAssistanceFundSitesForLocation } from './data/cancerAssistanceFund.ts';
-import { matchPhilHealthZBenefit, Z_PACKAGE_TRANSITION_NOTE } from './data/philhealthRates.ts';
+import { matchPhilHealthZBenefit, REVISED_Z_PACKAGE_IDS, Z_PACKAGE_TRANSITION_NOTE } from './data/philhealthRates.ts';
 
 export type { TriageResult };
 
@@ -222,6 +222,27 @@ function addConditionSpecificGuidance(
     });
   }
 
+  if (!isCancerCase && matchedZBenefit && REVISED_Z_PACKAGE_IDS.includes(matchedZBenefit.id)) {
+    guidanceSteps.push({
+      stepNumber: result.steps.length + guidanceSteps.length + 1,
+      agencyId: 'philhealth_z_benefit',
+      agencyName: 'PhilHealth Z Benefits',
+      actionTitleEn: `Ask about the ${matchedZBenefit.name} Z Benefit package`,
+      actionTitleTl: `Magtanong tungkol sa Z Benefit para sa ${matchedZBenefit.name}`,
+      explanationEn: `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. The contracted hospital team must confirm clinical criteria, covered services, and pre-authorization. This is a provider-paid package, not a cash grant. ${Z_PACKAGE_TRANSITION_NOTE}`,
+      explanationTl: `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. Ipa-check sa contracted hospital ang clinical criteria, covered services, at pre-authorization. Benepisyo ito sa provider at hindi cash grant. ${Z_PACKAGE_TRANSITION_NOTE}`,
+      targetExpense: 'Eligible services at a contracted provider',
+      estimatedTime: 'Provider assessment and pre-authorization',
+      priorityScore: 98,
+      requiredDocuments: ['clinical_abstract', 'patient_valid_id'],
+      pathwayScope: 'all',
+      badgeTagEn: 'Provider assessment required',
+      badgeTagTl: 'Kailangan ng assessment ng provider',
+      warningNoteEn: 'Package ceilings are not guaranteed awards. The contracted hospital and PhilHealth confirm eligibility and approved services.',
+      warningNoteTl: 'Hindi garantisadong matatanggap ang pinakamataas na package. Ospital at PhilHealth ang magkukumpirma ng kwalipikasyon at aprubadong serbisyo.',
+    });
+  }
+
   if (isDialysisCase) {
     const isPeritonealDialysis = /peritoneal dialysis|\bcapd\b|\bapd\b|\bpd first\b/i.test(diagnosis);
     const zPackage = isPeritonealDialysis ? matchPhilHealthZBenefit(diagnosis) : undefined;
@@ -237,10 +258,10 @@ function addConditionSpecificGuidance(
         : 'Ipa-check ang hemodialysis sessions at mga supply na hindi kasama',
       explanationEn: isPeritonealDialysis
         ? `The PhilHealth benefits table lists peritoneal dialysis by age and daily bag regimen. ${zPackage?.amountLabel || 'Ask the accredited PD provider to confirm the applicable package and related benefits.'} This is guidance only and is not a bill deduction. Ask the provider to itemize any uncovered medicines or supplies.`
-        : 'The PhilHealth benefits table lists ₱6,350 per hemodialysis session. That table also describes a 90-day yearly limit, with one session counted as one day. Ask the dialysis unit which limit applies, and which supplies such as EPO, dialyzer, and iron sucrose are uncovered, then ask Malasakit, PCSO, or DSWD about a documented gap.',
+        : 'Circular 2024-0023 lists ₱6,350 per hemodialysis session and 156 sessions a year for the adjusted hemodialysis package. Ask the dialysis unit whether that package applies, and which supplies such as EPO, dialyzer, and iron sucrose are uncovered, then ask Malasakit, PCSO, or DSWD about a documented gap.',
       explanationTl: isPeritonealDialysis
         ? `Nakasaad sa PhilHealth benefits table ang peritoneal dialysis ayon sa edad at dami ng PD bags kada araw. ${zPackage?.amountLabel || 'Ipa-confirm sa accredited PD provider ang tamang package at kaugnay na benepisyo.'} Gabay lamang ito at hindi bawas sa bill. Ipa-itemize ang gamot o supply na hindi sakop.`
-        : 'Nakasaad sa PhilHealth benefits table ang ₱6,350 bawat hemodialysis session. Inilalarawan din ng table ang 90-araw na limit kada taon, at isang araw ang bawat session. Itanong sa dialysis unit kung aling limit ang umiiral, at kung may hindi sakop na EPO, dialyzer, at iron sucrose. Itanong sa Malasakit, PCSO, o DSWD ang dokumentadong kakulangan.',
+        : 'Nakasaad sa Circular 2024-0023 ang ₱6,350 bawat hemodialysis session at 156 sessions sa isang taon para sa adjusted hemodialysis package. Itanong sa dialysis unit kung iyon ang package, at kung may hindi sakop na EPO, dialyzer, at iron sucrose. Itanong sa Malasakit, PCSO, o DSWD ang dokumentadong kakulangan.',
       targetExpense: 'Dialysis sessions and documented gaps in prescribed medicines or supplies',
       estimatedTime: 'Confirm at the dialysis unit and hospital social service desk',
       priorityScore: 96,

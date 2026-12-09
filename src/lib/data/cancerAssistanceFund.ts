@@ -32,7 +32,7 @@ export const CANCER_ASSISTANCE_FUND = {
   accessSiteLocatorUrl: 'https://tinyurl.com/CAF-Access-Sites',
   accessSiteSnapshotAsOf: '2025 locator',
   accessSiteSnapshotSourceUrl: 'https://tinyurl.com/CAF-Access-Sites',
-  accessSiteSnapshotNote: 'The linked locator has been described as a 2025 list of 34 sites. It is a historical reference, not proof of current participation. Two app entries were not in that list. Omission is not proof a site stopped.',
+  accessSiteSnapshotNote: 'The linked locator, read on December 9, 2026, is titled Region CAF Access Sites 2025 and lists 34 sites. It is a dated reference, not proof of current participation. Oriental Mindoro Provincial Hospital and Democrito O. Plaza Memorial Provincial Hospital are not in that list. Omission is not proof a site stopped.',
 } as const;
 
 const DEFAULT_CAF_CONTACT_DESK =

@@ -120,3 +120,17 @@ export function calculateHospitalBill(input: CalculationInput): DetailedBillBrea
 }
 
 export const computeStatutoryDeductions = calculateHospitalBill;
+
+export const PHILHEALTH_BILL_CHECK_NOTE =
+  'This saved PhilHealth amount was not confirmed against a current case rate. Check it on the hospital bill.';
+
+export function savedPhilHealthNeedsBillCheck(input: {
+  diagnosis?: string;
+  category?: CalculationInput['category'];
+  totalHospitalBill?: number;
+  philhealthDeduction: number;
+  isAutoCalculated?: boolean;
+}): boolean {
+  if (input.isAutoCalculated !== true || !(input.philhealthDeduction > 0)) return false;
+  return matchPhilHealthCaseRate(input.diagnosis, input.category, input.totalHospitalBill).isEstimated;
+}

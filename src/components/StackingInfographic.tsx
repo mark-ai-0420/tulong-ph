@@ -59,7 +59,7 @@ const copy: Record<Language, {
       [
         'Diskwento para sa Senior Citizen at PWD',
         '20% diskwento at 12% VAT exemption',
-        'Karaniwang kinukuwenta matapos ang bawas ng PhilHealth',
+        'Sa estimate, kinukuha ito bago ang kumpirmadong PhilHealth case rate',
         'Sa mga gastusing saklaw ng batas, kabilang ang bayad sa doktor, laboratoryo, diagnostic imaging at gamot sa botika ng ospital.',
         'Ipakita ang OSCA ID o PWD ID sa billing. Kung parehong kwalipikado, isa lang sa dalawang diskwento ang maaaring gamitin.',
       ],
@@ -115,7 +115,7 @@ const copy: Record<Language, {
       [
         'Diskuwento sa Senior Citizen ug PWD',
         '20% nga diskuwento ug 12% nga eksemsiyon sa VAT',
-        'Kasagarang kuwentahon human sa bawas sa PhilHealth',
+        'Sa estimate, kuhaon kini una sa kumpirmadong PhilHealth case rate',
         'Alang sa bayranang sakop sa balaod, sama sa bayad sa doktor, laboratoryo, diagnostic imaging ug tambal sa botika sa ospital.',
         'Ipakita sa billing ang OSCA ID o PWD ID. Kon kuwalipikado sa duha, usa ra sa duha ka diskuwento ang magamit.',
       ],
@@ -171,7 +171,7 @@ const copy: Record<Language, {
       [
         'Diskuwento para sa Senior Citizen kag PWD',
         '20% nga diskuwento kag 12% nga eksemsiyon sa VAT',
-        'Masami ginakwenta pagkatapos sang buhin sang PhilHealth',
+        'Sa estimate, kuhaon ini antes ang kumpirmado nga PhilHealth case rate',
         'Para sa mga balayran nga sakop sang layi, pareho sang bayad sa doktor, laboratoryo, diagnostic imaging kag bulong sa botika sang ospital.',
         'Ipakita sa billing ang OSCA ID ukon PWD ID. Kon kwalipikado sa duha, isa lang sa duha ka diskuwento ang magamit.',
       ],
@@ -227,7 +227,7 @@ const copy: Record<Language, {
       [
         'Diskwento para ha Senior Citizen ngan PWD',
         '20% nga diskwento ngan 12% nga eksemsyon ha VAT',
-        'Kasagaran nga ginkukwenta katapos han iban tikang ha PhilHealth',
+        'Ha estimate, kuhaon ini antes han nakumpirma nga PhilHealth case rate',
         'Para ha baraydan nga sakop han balaud, sugad han bayad ha doktor, laboratoryo, diagnostic imaging ngan bulong ha botika han ospital.',
         'Ipakita ha billing an OSCA ID o PWD ID. Kon kwalipikado ha duha, usa la nga diskwento an puydi gamiton.',
       ],
@@ -283,7 +283,7 @@ const copy: Record<Language, {
       [
         'Diskuento para iti Senior Citizen ken PWD',
         '20% a diskuento ken 12% nga eksemsion iti VAT',
-        'Gagangay a makuenta kalpasan ti ikkat ti PhilHealth',
+        'Iti estimate, makuenta daytoy sakbay ti nakumpirma a PhilHealth case rate',
         'Para kadagiti bayadan a sakupen ti linteg, kas iti bayad iti doktor, laboratorio, diagnostic imaging ken agas iti botika ti ospital.',
         'Ipakitam iti billing ti OSCA ID wenno PWD ID. No kualipikado iti dua, maysa laeng a diskuento ti mabalin nga usaren.',
       ],
@@ -339,7 +339,7 @@ const copy: Record<Language, {
       [
         'Senior Citizen and PWD discounts',
         '20% discount and 12% VAT exemption',
-        'Usually calculated after the PhilHealth deduction',
+        'In this estimate, calculated before a confirmed PhilHealth case rate',
         'Applies to eligible charges such as doctor fees, lab tests, diagnostic imaging and hospital pharmacy medicines.',
         'Show the OSCA ID or PWD ID to billing. Patients who qualify for both may use one of the discounts.',
       ],

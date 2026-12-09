@@ -10,6 +10,7 @@ import {
   createDefaultTreatmentTracker,
   removeSessionEntry,
   resetCalendarYear,
+  withoutMisappliedHemodialysisYear,
   type TreatmentCategory,
   type TreatmentSessionTracker,
 } from '@/lib/treatmentTracker';
@@ -31,6 +32,7 @@ const COPY: LocalizedMap<{
   noQuota: string;
   continuous: string;
   askDialysisLimit: string;
+  hemodialysisPackageYear: string;
   glActive: string;
   glNoDate: string;
   glExpired: string;
@@ -61,7 +63,7 @@ const COPY: LocalizedMap<{
     title: 'Treatment Session Tracker',
     description: 'I-save sa device ang treatment dates at bilang. Kumpirmahin ang coverage at quota sa inyong facility.',
     sessions: 'sessions', completed: 'Nagamit', remaining: 'Natitira', noQuota: 'Walang annual session quota na itinakda',
-    continuous: 'Tuluy-tuloy na regimen', askDialysisLimit: 'Itanong ang yearly limit sa dialysis unit', glActive: 'Active', glNoDate: 'Walang GL date', glExpired: 'Expired',
+    continuous: 'Tuluy-tuloy na regimen', askDialysisLimit: 'Itanong ang yearly limit sa dialysis unit', hemodialysisPackageYear: 'Ang 156 sessions ay package year sa Circular 2024-0023 para sa adjusted hemodialysis package. Itanong sa dialysis unit kung iyon ang package.', glActive: 'Active', glNoDate: 'Walang GL date', glExpired: 'Expired',
     glDays: 'araw na lang', glValidUntil: 'Valid ang GL hanggang', cadence: 'Sessions kada linggo',
     plannedCycles: 'Planned chemo cycles', projected: 'Tantiyang mauubos', recordSession: '+ Itala ang Session',
     hideForm: 'Itago ang form', sessionDate: 'Petsa ng session', facility: 'Pasilidad / ospital', notes: 'Notes (opsyonal)',
@@ -77,7 +79,7 @@ const COPY: LocalizedMap<{
     title: 'Talaan sa Treatment Session',
     description: 'I-save sa device ang mga petsa ug ihap sa treatment. Kumpirmaha ang coverage ug quota sa inyong pasilidad.',
     sessions: 'session', completed: 'Nagamit', remaining: 'Nahibilin', noQuota: 'Walay gitakdang tinuig nga session quota',
-    continuous: 'Padayon nga regimen', askDialysisLimit: 'Pangutan-a ang dialysis unit sa tinuig nga limit', glActive: 'Aktibo', glNoDate: 'Walay petsa sa GL', glExpired: 'Expired',
+    continuous: 'Padayon nga regimen', askDialysisLimit: 'Pangutan-a ang dialysis unit sa tinuig nga limit', hemodialysisPackageYear: 'Ang 156 sessions kay package year sa Circular 2024-0023 para sa adjusted hemodialysis package. Ipakumpirma sa dialysis unit kon mao ba kini ang package.', glActive: 'Aktibo', glNoDate: 'Walay petsa sa GL', glExpired: 'Expired',
     glDays: 'ka adlaw na lang', glValidUntil: 'Balido ang GL hangtod', cadence: 'Session kada semana',
     plannedCycles: 'Giplanong chemo cycles', projected: 'Gibanabanang mahurot', recordSession: '+ Itala ang Session',
     hideForm: 'Itago ang form', sessionDate: 'Petsa sa session', facility: 'Pasilidad / ospital', notes: 'Mga nota (opsyonal)',
@@ -93,7 +95,7 @@ const COPY: LocalizedMap<{
     title: 'Pagilasinan ti Treatment Session',
     description: 'Idulin ditoy device dagiti petsa ken bilang ti treatment. Pasingkedan ti coverage ken quota iti pasilidad.',
     sessions: 'session', completed: 'Nausar', remaining: 'Nabati', noQuota: 'Awan ti naituding a quota ti session iti tawen',
-    continuous: 'Agtultuloy a regimen', askDialysisLimit: 'Saludsoden ti dialysis unit ti limit iti tawen', glActive: 'Aktibo', glNoDate: 'Awan ti petsa ti GL', glExpired: 'Napaayen',
+    continuous: 'Agtultuloy a regimen', askDialysisLimit: 'Saludsoden ti dialysis unit ti limit iti tawen', hemodialysisPackageYear: 'Ti 156 a session ket package year iti Circular 2024-0023 para iti adjusted hemodialysis package. Saludsoden ti dialysis unit no dayta ti package.', glActive: 'Aktibo', glNoDate: 'Awan ti petsa ti GL', glExpired: 'Napaayen',
     glDays: 'nga aldaw pay', glValidUntil: 'Valid ti GL agingga', cadence: 'Session iti tunggal lawas',
     plannedCycles: 'Naplano a chemo cycles', projected: 'Pakaammo a maibus', recordSession: '+ Itala ti Session',
     hideForm: 'Ilemmeng ti form', sessionDate: 'Petsa ti session', facility: 'Pasilidad / ospital', notes: 'Nota (opsyonal)',
@@ -109,7 +111,7 @@ const COPY: LocalizedMap<{
     title: 'Treatment Session Tracker',
     description: 'Save treatment dates and counts on this device. Confirm coverage and quota with your facility.',
     sessions: 'sessions', completed: 'Used', remaining: 'Remaining', noQuota: 'No annual session quota is set',
-    continuous: 'Continuous regimen', askDialysisLimit: 'Ask the dialysis unit for the yearly limit', glActive: 'Active', glNoDate: 'No GL date', glExpired: 'Expired',
+    continuous: 'Continuous regimen', askDialysisLimit: 'Ask the dialysis unit for the yearly limit', hemodialysisPackageYear: '156 sessions is the Circular 2024-0023 package year for the adjusted hemodialysis package. Ask the dialysis unit whether that package applies.', glActive: 'Active', glNoDate: 'No GL date', glExpired: 'Expired',
     glDays: 'days left', glValidUntil: 'GL valid until', cadence: 'Sessions per week',
     plannedCycles: 'Planned chemo cycles', projected: 'Estimated exhaustion', recordSession: '+ Record a Session',
     hideForm: 'Hide form', sessionDate: 'Session date', facility: 'Facility / hospital', notes: 'Notes (optional)',
@@ -170,9 +172,14 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
     void loadTreatmentTracker().then(saved => {
       if (!active) return;
       const matchesCategory = saved && requestedCategory && saved.category !== requestedCategory;
-      setTracker(matchesCategory
+      const loaded = matchesCategory
         ? createDefaultTreatmentTracker(requestedCategory)
-        : saved ?? (requestedCategory ? createDefaultTreatmentTracker(requestedCategory) : null));
+        : saved ?? (requestedCategory ? createDefaultTreatmentTracker(requestedCategory) : null);
+      const presented = loaded ? withoutMisappliedHemodialysisYear(loaded) : null;
+      if (!readOnly && presented && saved && presented !== saved && !matchesCategory) {
+        void saveTreatmentTracker(presented).catch(() => setStorageError(true));
+      }
+      setTracker(presented);
       setLoadedCategory(requestedCategory ?? null);
     }).catch(() => {
       if (active) {
@@ -181,7 +188,7 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
       }
     });
     return () => { active = false; };
-  }, [requestedCategory]);
+  }, [readOnly, requestedCategory]);
 
   const persist = (next: TreatmentSessionTracker | null) => {
     if (readOnly) return;
@@ -240,6 +247,9 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
           <h2 id={`${id}-title`} className="text-base font-bold text-slate-900">{copy.title}</h2>
           <p className="text-xs leading-relaxed text-slate-600">{copy.category[tracker.category]} · {tracker.year}</p>
           <p className="text-xs leading-relaxed text-slate-600">{copy.description}</p>
+          {tracker.category === 'hemodialysis' && tracker.annualQuota === 156 && (
+            <p className="text-xs leading-relaxed text-slate-700">{copy.hemodialysisPackageYear}</p>
+          )}
         </div>
         {tracker.annualQuota === null ? (
           <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-950">{tracker.category === 'hemodialysis' ? copy.askDialysisLimit : copy.continuous}</span>

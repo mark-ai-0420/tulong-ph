@@ -13,6 +13,9 @@ import { buildBurialShareText, getBurialAidStackingGuide, getPhilHealthPosGuide 
 import { getQrPosterCopy } from '../src/lib/pdf/qrPosterPdfBuilder.ts';
 import { parseDialableNumber } from '../src/lib/phoneUtils.ts';
 import { buildEducationShareText, buildMedicalShareText, buildWorkerShareText } from '../src/lib/shareChecklist.ts';
+import { PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck } from '../src/lib/billingCalculator.ts';
+import { CANCER_ASSISTANCE_FUND, getCancerAssistanceFundSitesForLocation } from '../src/lib/data/cancerAssistanceFund.ts';
+import { matchPhilHealthZBenefit, REVISED_Z_PACKAGE_IDS, Z_PACKAGE_TRANSITION_NOTE } from '../src/lib/data/philhealthRates.ts';
 import { calculateAidStacking } from '../src/lib/triageEngine.ts';
 import { buildHrDemandLetter, getJobLoss72HourSteps, getUnremittedContributionsGuide, getWorkerJobLossCopy } from '../src/lib/workerJobLossGuide.ts';
 
@@ -493,8 +496,9 @@ test('Waray roadmap renders native document overrides and retains the engine fal
       },
       '@/lib/medicalEmergencyGuides': { buildBurialShareText, shouldShowBurialGuide: () => false },
       '@/lib/data/malasakitCenters': { MALASAKIT_CENTERS_DIRECTORY: [] },
-      '@/lib/data/philhealthRates': {},
-      '@/lib/data/cancerAssistanceFund': {},
+      '@/lib/billingCalculator': { PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck },
+      '@/lib/data/philhealthRates': { matchPhilHealthZBenefit, REVISED_Z_PACKAGE_IDS, Z_PACKAGE_TRANSITION_NOTE },
+      '@/lib/data/cancerAssistanceFund': { CANCER_ASSISTANCE_FUND, getCancerAssistanceFundSitesForLocation },
       '@/lib/documentVault': { DOCUMENT_SLOTS },
       '@/lib/phoneUtils': { parseDialableNumber },
     },

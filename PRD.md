@@ -23,7 +23,7 @@ TulongPH ([https://tulongph.vercel.app](https://tulongph.vercel.app)) is an open
 ## Goals
 
 - Provide accurate deduction order and stacking estimates for medical hospital bills:
-  $$\text{Total Bill} \rightarrow \text{PhilHealth Case Rate / Z-Benefit} \rightarrow \text{Senior/PWD} \rightarrow \text{Malasakit (MAIP)} \rightarrow \text{PCSO / PACe / Senate} \rightarrow \text{DSWD AICS}$$
+  The estimate applies VAT removal and Senior/PWD relief before a confirmed PhilHealth case rate. Z Benefits stay advisory and are not a deduction step.
 - Provide deterministic scholarship eligibility matching (`/edukasyon`) and worker benefit, SEnA wage, pension, and MP2 calculators (`/manggagawa`).
 - Generate pixel-accurate, pre-filled printable intake sheets and worksheets across all three pillars using a reusable 16-slot `<2MB` client-side document vault.
 - Maintain 100% client-side privacy with 1-click Pisonet wipe, automatic idle privacy wipe, a dedicated `/privacy` center with `.tulongph` encrypted backup/restore for personal devices, and a dedicated `/install` PWA guide.

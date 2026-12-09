@@ -12,6 +12,7 @@ import type { WorkerWorksheetFields } from './storage.ts';
 import { PAGE_WIDTH, PAGE_HEIGHT, MARGIN_LEFT, MARGIN_RIGHT, USABLE_WIDTH, drawOfficialHeader, drawSectionBanner, drawFieldCell, appendVaultAttachments, packetAscii, packetFieldValue, drawPacketHeader, drawPacketParagraph, drawPacketChecklist, drawPacketFooter } from './pdf/pdfPrimitives.ts';
 import { buildEducationPacketPages, type EducationWorksheetSelection } from './pdf/educationPdfBuilder.ts';
 import { buildWorkerWorksheetPages, type WorkerWorksheetSelection } from './pdf/workerPdfBuilder.ts';
+import { PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck } from './billingCalculator.ts';
 import { getBurialAidSheetContent } from './medicalEmergencyGuides.ts';
 import { registerPrintArtifact } from './printLifecycle.ts';
 import { getWipeGeneration, isWipeFailedFrozen, isWipingInProgress } from './storage.ts';
@@ -133,7 +134,7 @@ export function buildMalasakitUnifiedForm(
   const formatPhp = (val: number) => `PHP ${val.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`;
 
   drawFieldCell(doc, '1. Kabuuang Bill (Gross Hospital Charges)', formatPhp(medCase.totalHospitalBill), MARGIN_LEFT, y, col4, 9);
-  drawFieldCell(doc, '2. PhilHealth Case Rate Bawas', formatPhp(medCase.philhealthDeduction), MARGIN_LEFT + col4, y, col4, 9);
+  drawFieldCell(doc, '2. PhilHealth Case Rate Bawas', `${formatPhp(medCase.philhealthDeduction)}${savedPhilHealthNeedsBillCheck(medCase) ? ' - check the hospital bill' : ''}`, MARGIN_LEFT + col4, y, col4, 9);
   drawFieldCell(doc, '3. Senior/PWD 20% Discount', formatPhp(medCase.seniorPwdDiscount), MARGIN_LEFT + col2, y, col4, 9);
   drawFieldCell(doc, '4. Netong Balanse na Kailangan ng Tulong', formatPhp(medCase.netRemainingBalance), MARGIN_LEFT + col2 + col4, y, col4, 9);
   y += 9;

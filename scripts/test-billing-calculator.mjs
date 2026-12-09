@@ -185,6 +185,27 @@ test('Test 5: Boundary conditions', () => {
 });
 
 
+test('a confirmed hemodialysis deduction is capped at the post-relief balance and not at the gross bill', () => {
+  const capped = calculateHospitalBill({
+    totalBill: 8123.45,
+    hospitalType: 'private',
+    isSeniorCitizen: true,
+    isPWD: false,
+    diagnosis: 'hemodialysis',
+    category: 'dialysis',
+  });
+  assert.ok(capped.philhealthDeductionAmount > 0);
+  assert.ok(capped.totalSeniorPwdRelief > 0);
+  assert.ok(6350 > capped.balanceAfterSeniorPwd);
+  assert.ok(6350 < capped.totalBill);
+  assert.strictEqual(capped.philhealthDeductionAmount, capped.balanceAfterSeniorPwd);
+  assert.strictEqual(capped.netRemainingBalance, 0);
+  assert.strictEqual(
+    toCentavos(capped.totalBill) - toCentavos(capped.totalSeniorPwdRelief) - toCentavos(capped.philhealthDeductionAmount),
+    toCentavos(capped.netRemainingBalance),
+  );
+});
+
 test('Test 6: Integer-centavo reconciliation, fractional private bill, capped deduction, zero bill, and DOH indigent/4Ps NBB', () => {
   // Fractional private hospital bill (PHP 12,345.67, Senior Citizen, Pneumonia)
   const fractional = calculateHospitalBill({

@@ -10,15 +10,16 @@ import {
   createDefaultTreatmentTracker,
   removeSessionEntry,
   resetCalendarYear,
+  withoutMisappliedHemodialysisYear,
 } from '../src/lib/treatmentTracker.ts';
 
 const session = (id, date = '2026-01-01') => ({ id, date, facility: 'City Hospital', notes: '' });
 
-test('hemodialysis does not invent a 156-session year, and a stated quota still projects', () => {
+test('hemodialysis uses the Circular 2024-0023 package year, and a stated quota still projects', () => {
   const tracker = createDefaultTreatmentTracker('hemodialysis', 2026);
-  const unset = calculateTreatmentQuota({ ...tracker, sessionsCompleted: 42 }, '2026-01-01');
-  assert.equal(tracker.annualQuota, null);
-  assert.equal(unset.annualRemaining, null);
+  const packaged = calculateTreatmentQuota({ ...tracker, sessionsCompleted: 42 }, '2026-01-01');
+  assert.equal(tracker.annualQuota, 156);
+  assert.equal(packaged.annualRemaining, 114);
 
   const stated = calculateTreatmentQuota({ ...tracker, annualQuota: 90, sessionsCompleted: 42 }, '2026-01-01');
   assert.equal(stated.annualRemaining, 48);
@@ -32,6 +33,25 @@ test('chemotherapy cycles default to 12 and calculate remaining cycles', () => {
   assert.equal(tracker.annualQuota, 12);
   assert.equal(calculation.annualRemaining, 8);
   assert.equal(calculation.percentUsed, 33.3);
+});
+
+test('a saved 156-session year on peritoneal dialysis is not treated as the hemodialysis package', () => {
+  const saved = {
+    ...createDefaultTreatmentTracker('peritoneal_dialysis', 2026),
+    annualQuota: 156,
+    sessionsCompleted: 4,
+    glValidUntil: '2026-08-01',
+    entries: [session('pd-1')],
+  };
+  const presented = withoutMisappliedHemodialysisYear(saved);
+  assert.equal(presented.annualQuota, null);
+  assert.equal(presented.sessionsCompleted, 4);
+  assert.equal(presented.glValidUntil, '2026-08-01');
+  assert.equal(presented.entries.length, 1);
+  const reset = resetCalendarYear(saved, 2027);
+  assert.equal(reset.annualQuota, null);
+  assert.equal(reset.entries.length, 0);
+  assert.equal(reset.glValidUntil, '2026-08-01');
 });
 
 test('peritoneal dialysis tracks sessions without inventing an annual session quota', () => {
@@ -208,6 +228,7 @@ async function renderTrackerCard({ savedTracker, medicalCase, language = 'en', r
       createDefaultTreatmentTracker,
       removeSessionEntry,
       resetCalendarYear,
+      withoutMisappliedHemodialysisYear,
     },
     '@/lib/glTracking': { formatDateInput: () => '2026-01-01' },
     '@/lib/storage': {
@@ -288,7 +309,7 @@ test('explicit case category takes precedence over conflicting diagnosis keyword
   });
   const dialysisText = getTextContent(dialysis.tree);
   assert.match(dialysisText, /Hemodialysis/);
-  assert.match(dialysisText, /Ask the dialysis unit for the yearly limit/);
+  assert.match(dialysisText, /Circular 2024-0023 package year/);
 
   const chemotherapy = await renderTrackerCard({
     savedTracker: null,
@@ -350,7 +371,7 @@ test('treatment tracker persists locally and clearAllUserData removes it', async
 
   await storage.saveTreatmentTracker(tracker);
   assert.deepEqual(await storage.loadTreatmentTracker(), tracker);
-  assert.equal(records.get('tulong_treatment_tracker').annualQuota, null);
+  assert.equal(records.get('tulong_treatment_tracker').annualQuota, 156);
 
   await storage.clearAllUserData();
   assert.equal(records.has('tulong_treatment_tracker'), false);

@@ -119,8 +119,8 @@ All interactive controls strictly enforce the **$\ge 44\times 44\text{px}$ touch
 
 ### D. 5-Hakbang Aid Stacking Infographic (`StackingInfographic.tsx`)
 - Visual 5-layer hierarchy explaining the statutory sequence:
-  1. PhilHealth Case Rates
-  2. Senior Citizen (RA 9994) / PWD (RA 10754) 20% + 12% VAT Exemption
+  1. Senior Citizen (RA 9994) / PWD (RA 10754) VAT removal and 20% relief
+  2. Confirmed PhilHealth case rate, capped at the balance after that relief
   3. Malasakit Centers (RA 11463 / DOH MAIP)
   4. PCSO MAP + PACe (Malacañang) / Senate GL
   5. DSWD AICS & LGU Outright Cash

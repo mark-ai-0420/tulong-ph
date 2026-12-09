@@ -134,12 +134,24 @@ export function calculateTreatmentQuota(
   };
 }
 
+const LEGACY_NON_HEMODIALYSIS_SESSION_YEAR = 156;
+
+/** A saved 156-session year belongs to the hemodialysis package, not to peritoneal dialysis. */
+export function withoutMisappliedHemodialysisYear(
+  tracker: TreatmentSessionTracker,
+): TreatmentSessionTracker {
+  if (tracker.category === 'hemodialysis' || tracker.annualQuota !== LEGACY_NON_HEMODIALYSIS_SESSION_YEAR) {
+    return tracker;
+  }
+  return { ...tracker, annualQuota: null };
+}
+
 export function createDefaultTreatmentTracker(
   category: TreatmentCategory,
   year = new Date().getFullYear(),
 ): TreatmentSessionTracker {
   const quotas: Record<TreatmentCategory, number | null> = {
-    hemodialysis: null,
+    hemodialysis: 156,
     peritoneal_dialysis: null,
     chemotherapy: 12,
   };
@@ -182,10 +194,10 @@ export function resetCalendarYear(
   tracker: TreatmentSessionTracker,
   newYear: number,
 ): TreatmentSessionTracker {
-  return {
+  return withoutMisappliedHemodialysisYear({
     ...tracker,
     year: Number.isInteger(newYear) ? newYear : tracker.year,
     sessionsCompleted: 0,
     entries: [],
-  };
+  });
 }

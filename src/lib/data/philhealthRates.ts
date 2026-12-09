@@ -90,7 +90,7 @@ export const PHILHEALTH_CASE_RATES: PhilHealthCaseRate[] = [
       'critical pneumonia',
       'respiratory failure pneumonia',
     ],
-    notes: 'PhilHealth Circular 2024-0037 upward adjusted ACR',
+    notes: 'Planning benchmark. Not matched to a Circular 2024-0037 annex row in this audit.',
   },
 
   // 2. Pneumonia Moderate Risk
@@ -162,7 +162,7 @@ export const PHILHEALTH_CASE_RATES: PhilHealthCaseRate[] = [
       'dengue moderate',
       'dengue infection',
     ],
-    notes: 'Adjusted ACR under Circular 2024-0037',
+    notes: 'Planning benchmark. Not matched to a Circular 2024-0037 annex row in this audit.',
   },
 
   // 5. Hemorrhagic Stroke (Intracerebral / Subarachnoid Hemorrhage)
@@ -275,14 +275,14 @@ export const PHILHEALTH_CASE_RATES: PhilHealthCaseRate[] = [
     severity: 'standard',
     keywords: [
       'hemodialysis',
+      'haemodialysis',
       'hemo',
-      'dialysis',
       'salang sa dialysis',
       'kidney dialysis',
       'hd session',
       'blood filtration dialysis',
     ],
-    notes: 'PhilHealth benefits table: ₱6,350 per session. That table also describes a 90-day yearly limit, with one session counted as one day. A 156-session year was not confirmed there.',
+    notes: 'PhilHealth benefits table and Circular 2024-0023 Tamang Sagot: ₱6,350 per hemodialysis session, 156 sessions a year for the adjusted package. The benefits-table 90-day figure is not used as the yearly cap.',
   },
 
   // 10. Peritoneal Dialysis
@@ -964,7 +964,7 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
     amountMinimum: 865000,
     amountMaximum: 2146000,
     keywords: ['kidney transplantation', 'kidney transplant', 'renal transplantation', 'renal transplant'],
-    notes: 'The public benefits table lists living and deceased donor rates by surgery and regimen. Circular 2026-0019 may revise them 15 days after publication. Guidance only, not a bill deduction.',
+    notes: 'The public benefits table lists living and deceased donor rates by surgery and regimen. Circular 2026-0019 was published November 21, 2026 and takes effect December 6, 2026. Guidance only, not a bill deduction.',
     sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0019.pdf',
   },
   {
@@ -974,7 +974,7 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
     amountMinimum: 660000,
     amountMaximum: 960000,
     keywords: ['coronary artery bypass graft', 'cabg', 'coronary bypass'],
-    notes: 'The public benefits table lists standard and expanded risk. Circular 2026-0020 may revise open-heart packages 15 days after publication. Guidance only, not a bill deduction.',
+    notes: 'The public benefits table lists standard and expanded risk. Circular 2026-0020 was published November 21, 2026 and takes effect December 6, 2026. Guidance only, not a bill deduction.',
     sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf',
   },
   {
@@ -984,7 +984,7 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
     amountMinimum: 614000,
     amountMaximum: 614000,
     keywords: ['tetralogy of fallot', 'tof', 'blue baby syndrome'],
-    notes: 'The public benefits table lists ₱614,000 for total correction of tetralogy of Fallot. Circular 2026-0020 may revise this 15 days after publication. Guidance only, not a bill deduction.',
+    notes: 'The public benefits table lists ₱614,000 for total correction of tetralogy of Fallot. Circular 2026-0020 was published November 21, 2026 and takes effect December 6, 2026. Guidance only, not a bill deduction.',
     sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf',
   },
   {
@@ -994,7 +994,7 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
     amountMinimum: 498000,
     amountMaximum: 614000,
     keywords: ['ventricular septal defect', 'vsd', 'ventricular septal closure'],
-    notes: 'The public benefits table lists ₱498,000, or ₱614,000 with severe pulmonary stenosis. Circular 2026-0020 may revise this 15 days after publication. Guidance only, not a bill deduction.',
+    notes: 'The public benefits table lists ₱498,000, or ₱614,000 with severe pulmonary stenosis. Circular 2026-0020 was published November 21, 2026 and takes effect December 6, 2026. Guidance only, not a bill deduction.',
     sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf',
   },
   {
@@ -1009,8 +1009,20 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
   },
 ];
 
+export const REVISED_Z_PACKAGE_IDS = ['kidney_transplant', 'cabg', 'tetralogy_of_fallot', 'ventricular_septal_defect'] as const;
+
 export const Z_PACKAGE_TRANSITION_NOTE =
-  'Circular 2026-0019 for kidney transplantation and Circular 2026-0020 for open-heart surgery take effect 15 days after publication. This app does not state a confirmed publication date. Ask the contracted hospital whether the revision is in force and which rate, risk group, and tranche apply.';
+  'PhilHealth published Circular 2026-0019 (kidney transplantation) and Circular 2026-0020 (open-heart surgery) on November 21, 2026. Both take effect 15 days later, on December 6, 2026. Ask the contracted hospital which rate, risk group, and tranche apply. This package is guidance, not a bill deduction.';
+
+const HEMODIALYSIS_SESSION_KEYWORDS = new Set([
+  'hemodialysis',
+  'haemodialysis',
+  'hemo',
+  'salang sa dialysis',
+  'kidney dialysis',
+  'hd session',
+  'blood filtration dialysis',
+]);
 
 /** Return the most specific Z Benefit package named in a diagnosis. */
 export function matchPhilHealthZBenefit(diagnosis?: string): PhilHealthZBenefitPackage | undefined {
@@ -1092,14 +1104,15 @@ export function matchPhilHealthCaseRate(
       // Sort candidates by keyword length descending (most specific phrase wins, e.g. "severe dengue" over "dengue")
       candidates.sort((a, b) => b.keywordLength - a.keywordLength);
       const best = candidates[0];
-      const confirmedSession = best.caseRate.id === 'hemodialysis_session';
+      const confirmedSession = best.caseRate.id === 'hemodialysis_session'
+        && HEMODIALYSIS_SESSION_KEYWORDS.has(best.matchedKeyword);
 
       return {
         rate: best.caseRate.rate,
         matchedName: best.caseRate.name,
         isEstimated: !confirmedSession,
         note: confirmedSession
-          ? 'PhilHealth benefits table: ₱6,350 per hemodialysis session. Ask the dialysis unit which yearly limit applies. That table also describes a 90-day limit, with one session counted as one day.'
+          ? 'PhilHealth benefits table and Circular 2024-0023 Tamang Sagot: ₱6,350 per hemodialysis session. That circular sets 156 sessions a year for the adjusted hemodialysis package. Ask the dialysis unit whether the package applies.'
           : `Planning benchmark of ₱${best.caseRate.rate.toLocaleString('en-PH')} for ${best.caseRate.name}. This is not an official case-rate deduction. Ask the hospital billing desk for the procedure code and the amount on the bill.`,
         caseRate: best.caseRate,
       };
@@ -1112,9 +1125,9 @@ export function matchPhilHealthCaseRate(
       case 'dialysis':
         return {
           rate: 6350,
-          matchedName: 'Hemodialysis (₱6,350/session)',
-          isEstimated: false,
-          note: 'PhilHealth benefits table: ₱6,350 per hemodialysis session. Ask the dialysis unit which yearly limit applies. That table also describes a 90-day limit, with one session counted as one day.',
+          matchedName: 'Dialysis (benchmark ₱6,350/session)',
+          isEstimated: true,
+          note: 'A dialysis category without an identified hemodialysis session is not deducted. Ask the dialysis unit whether the session is hemodialysis under Circular 2024-0023 or a peritoneal package.',
         };
 
       case 'chemotherapy':
