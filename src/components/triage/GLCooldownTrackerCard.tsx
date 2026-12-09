@@ -14,6 +14,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck } from '@/lib/billingCalculator';
 import type { ApplicationRecord, Language, MedicalCase } from '@/types/assistance';
 import {
   calculateGrantedGLTotal,
@@ -374,6 +375,9 @@ export const GLCooldownTrackerCard: React.FC<GLCooldownTrackerCardProps> = ({
         <div className="min-w-0 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
           <p className="text-xs font-bold text-slate-600">{isTl ? 'Net Initial Hospital Bill' : 'Net Initial Hospital Bill'}</p>
           <p className="mt-1 break-words text-lg font-bold tabular-nums text-slate-900">{formatCurrency(initialBalance)}</p>
+          {savedPhilHealthNeedsBillCheck(medicalCase) && (
+            <p className="mt-1 text-xs leading-snug text-slate-700">{PHILHEALTH_BILL_CHECK_NOTE}</p>
+          )}
         </div>
         <div className="min-w-0 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5">
           <p className="text-xs font-bold text-emerald-950">{isTl ? 'Kabuuang na-grant na GL' : 'Total Granted GLs'}</p>
@@ -382,6 +386,9 @@ export const GLCooldownTrackerCard: React.FC<GLCooldownTrackerCardProps> = ({
         <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50 p-3.5">
           <p className="text-xs font-bold text-amber-950">{isTl ? 'Kasalukuyang net deficit' : 'Current Net Deficit'}</p>
           <p className="mt-1 break-words text-lg font-bold tabular-nums text-amber-950">{formatCurrency(netDeficit)}</p>
+          {savedPhilHealthNeedsBillCheck(medicalCase) && (
+            <p className="mt-1 text-xs leading-snug text-amber-950">{PHILHEALTH_BILL_CHECK_NOTE}</p>
+          )}
         </div>
       </div>
 

@@ -12,7 +12,7 @@ export const PHASE_1B_LIVE_OBSERVATIONS = [
   {
     id: 'z-terms-versus-overview',
     action: 'Open kidney transplant, a combined kidney transplant and APD diagnosis, and a non-revised cancer package.',
-    expected: 'Kidney and heart guidance names December 6, 2026 effectivity and labels the peso range as an overview. APD guidance uses the peritoneal package only. Other overview figures are not labeled as current package terms.',
+    expected: 'Kidney and heart guidance names December 6, 2026 and says the benefits-table amount was not verified under the revised circular. It does not show a peso range as the current term. APD guidance uses the peritoneal package only.',
   },
   {
     id: 'fractional-post-relief-cap',

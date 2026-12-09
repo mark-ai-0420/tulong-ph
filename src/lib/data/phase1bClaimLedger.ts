@@ -185,7 +185,7 @@ function zRows(): ClaimLedgerRow[] {
       : 'Overview figure. Not matched to a controlling circular in this pass.',
     disposition: revised.has(benefit.id) ? 'verified_correction' : 'unresolved',
     currentGuidance: revised.has(benefit.id)
-      ? 'Show the December 6, 2026 effectivity. The benefits-table range is an overview figure, not the revised package term. Do not deduct the package.'
+      ? 'Show the December 6, 2026 effectivity. The benefits-table amount was not verified under the revised circular. Do not deduct the package.'
       : 'Benefits-table overview only. It was not matched to a controlling circular and does not change the net bill.',
   }));
 }
@@ -333,35 +333,48 @@ function cafRows(): ClaimLedgerRow[] {
   ];
 }
 
+function scholarshipIssuer(programId: string, sourceUrl: string, officeName: string): string {
+  if (sourceUrl.includes('unifast.gov.ph')) return 'Commission on Higher Education, UniFAST';
+  if (programId === 'paranaque-tulong-dunong-district-referral') return 'Parañaque 1st Congressional District Office';
+  return officeName;
+}
+
 function scholarshipRows(): ClaimLedgerRow[] {
-  return lguScholarshipPrograms.map((program) => {
+  return lguScholarshipPrograms.flatMap((program) => {
     const status = scholarshipListingStatus(program.id);
-    const disposition: ClaimDisposition = status === 'category_terms'
-      ? 'verified_unchanged'
-      : status === 'historical_report'
-        ? 'historical'
-        : 'unresolved';
-    const paranaque = program.id === 'paranaque-tulong-dunong-district-referral';
-    const sourceTitle = program.additionalSources?.[0]?.title ?? program.name;
-    return row({
+    const primary = row({
       id: `scholarship:${program.id}`,
       scope: 'scholarship',
       baseline: SCHOLARSHIP_BASELINES[program.id] ?? program.id,
-      issuer: paranaque ? 'Commission on Higher Education, UniFAST' : program.officeName,
+      issuer: scholarshipIssuer(program.id, program.sourceUrl, program.officeName),
       sourceUrl: program.sourceUrl,
-      documentRef: paranaque ? 'UniFAST TES page. The Parañaque district bulletin is a separate 2024 intake source and does not state the national figure.' : sourceTitle,
-      section: program.sourceUrl,
-      checkedOn: status === 'inquiry' ? NOT_READ : CHECKED_ON,
+      documentRef: program.name,
+      section: program.applicationPeriod ?? 'No application cycle is stored on the primary source.',
+      checkedOn: NOT_READ,
       effectiveDate: status === 'historical_report' ? 'Past report or payout. Not an open call.' : 'Unconfirmed current call.',
-      disposition,
-      currentGuidance: paranaque
-        ? 'Ask the district office for the local call. PHP 7,500 is UniFAST national guidance, not the local grant.'
+      disposition: status === 'historical_report' ? 'historical' : 'unresolved',
+      currentGuidance: program.id === 'paranaque-tulong-dunong-district-referral'
+        ? 'The linked page is UniFAST national guidance, not the local grant.'
         : status === 'category_terms'
-          ? 'Category terms only. Not proof the call is open.'
+          ? 'Category terms only. A listing status is not a verification that the call is open.'
           : status === 'historical_report'
-            ? 'Past report or payout. Not an open call.'
-            : 'Ask the office. No confirmed current amount or deadline is stated.',
+            ? 'The linked page is a past report or payout, not the current checklist.'
+            : 'Ask the office. No confirmed current amount or deadline was read from this URL in this pass.',
     });
+    const supplements = (program.additionalSources ?? []).map((source, index) => row({
+      id: `scholarship:${program.id}:source:${index + 1}`,
+      scope: 'scholarship',
+      baseline: source.title,
+      issuer: scholarshipIssuer(program.id, source.url, program.officeName),
+      sourceUrl: source.url,
+      documentRef: source.title,
+      section: source.title,
+      checkedOn: NOT_READ,
+      effectiveDate: 'Supplemental source. Not substituted for the primary URL.',
+      disposition: 'unresolved',
+      currentGuidance: 'This document is separate from the primary listing URL. Ask the office whether it still applies.',
+    }));
+    return [primary, ...supplements];
   });
 }
 

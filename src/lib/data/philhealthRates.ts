@@ -1013,7 +1013,8 @@ export const Z_PACKAGE_TRANSITION_NOTE =
 
 const AFFIRMATIVE_HEMODIALYSIS_PHRASES = ['hemodialysis', 'haemodialysis', 'hd session', 'blood filtration dialysis'];
 const PERITONEAL_PHRASES = ['peritoneal dialysis', 'pd first', 'capd', 'automated peritoneal dialysis', 'apd'];
-const DIALYSIS_NEGATION = /\b(not|no|without|denied|never|history of|previous|former|status post|s\/p|hindi|walang|wala|dili|indi|diri|saan)\b/i;
+const BEFORE_SESSION = /\b(not|no|without|denied|never|history of|previous|former|status post|s\/p|awaiting|pending|planned|scheduled|contemplated|cancelled|canceled|deferred|postponed|hindi|walang|wala|dili|indi|diri|saan)\b/i;
+const AFTER_SESSION = /\b(not|without|denied|never|awaiting|pending|planned|scheduled|contemplated|cancelled|canceled|deferred|postponed|hindi|walang|wala|dili|indi|diri|saan)\b/i;
 
 function phraseIndex(text: string, phrase: string): number {
   const match = new RegExp(`\\b${escapeRegex(phrase)}\\b`, 'i').exec(text);
@@ -1023,7 +1024,9 @@ function phraseIndex(text: string, phrase: string): number {
 function affirmativePhrase(text: string, phrase: string): boolean {
   const index = phraseIndex(text, phrase);
   if (index < 0) return false;
-  return !DIALYSIS_NEGATION.test(text.slice(Math.max(0, index - 28), index));
+  const before = text.slice(Math.max(0, index - 40), index);
+  const after = text.slice(index + phrase.length, Math.min(text.length, index + phrase.length + 40));
+  return !BEFORE_SESSION.test(before) && !AFTER_SESSION.test(after);
 }
 
 export function hasPeritonealDialysisMarker(diagnosis?: string): boolean {
@@ -1050,7 +1053,7 @@ export function peritonealDialysisPackage(diagnosis?: string): PhilHealthZBenefi
 export function zPackageAdvisoryText(benefit: PhilHealthZBenefitPackage): string {
   const revised = (REVISED_Z_PACKAGE_IDS as readonly string[]).includes(benefit.id);
   if (revised) {
-    return `${benefit.name}. The benefits-table range is an overview figure, not the package term after December 6, 2026. ${Z_PACKAGE_TRANSITION_NOTE}`;
+    return `${benefit.name}. The benefits-table amount was not verified under the revised circular. ${Z_PACKAGE_TRANSITION_NOTE}`;
   }
   return `${benefit.name}. The benefits-table figure is an overview, not a confirmed current package term. Ask the contracted hospital which rate applies. This is guidance, not a bill deduction.`;
 }
@@ -1136,7 +1139,10 @@ export function matchPhilHealthCaseRate(
       const eligible = candidates.filter((candidate) =>
         candidate.caseRate.id !== 'hemodialysis_session' || sessionKind === 'hemodialysis');
       eligible.sort((a, b) => b.keywordLength - a.keywordLength);
-      const best = eligible[0];
+      const confirmedSessionMatch = sessionKind === 'hemodialysis'
+        ? eligible.find((candidate) => candidate.caseRate.id === 'hemodialysis_session')
+        : undefined;
+      const best = confirmedSessionMatch ?? eligible[0];
       if (best) {
         const confirmedSession = best.caseRate.id === 'hemodialysis_session' && sessionKind === 'hemodialysis';
         return {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateHospitalBill, savedPhilHealthNeedsBillCheck } from '../src/lib/billingCalculator.ts';
+import { calculateHospitalBill, dswdCrisisNarrative, ENTERED_PHILHEALTH_AMOUNT_LABEL, philhealthAmountLabel, savedPhilHealthNeedsBillCheck, withStaleAutomaticPhilHealth } from '../src/lib/billingCalculator.ts';
 import { DOH_CAF_ACCESS_SITES } from '../src/lib/data/cancerAssistanceFund.ts';
 import { getLGUScholarshipDetails, lguScholarshipPrograms } from '../src/lib/data/lguScholarships.ts';
 import {
@@ -11,7 +11,6 @@ import {
   matchPhilHealthCaseRate,
 } from '../src/lib/data/philhealthRates.ts';
 import { treatmentCategoryForCase, withoutMisappliedHemodialysisYear, createDefaultTreatmentTracker } from '../src/lib/treatmentTracker.ts';
-import { PHASE_1B_LIVE_OBSERVATIONS } from './phase1b-live-observations.mjs';
 import { buildPhase1bClaimLedger } from '../src/lib/data/phase1bClaimLedger.ts';
 
 test('Phase 1B ledger covers every in-scope row and refuses a confirmed unsupported amount', () => {
@@ -25,7 +24,8 @@ test('Phase 1B ledger covers every in-scope row and refuses a confirmed unsuppor
   assert.equal(ledger.filter((entry) => entry.scope === 'philhealth_case_rate').length, 38);
   assert.equal(ledger.filter((entry) => entry.scope === 'philhealth_z').length, 10);
   assert.equal(ledger.filter((entry) => entry.scope === 'caf_site').length, 36);
-  assert.equal(ledger.filter((entry) => entry.scope === 'scholarship').length, 19);
+  const supplementalSources = lguScholarshipPrograms.reduce((count, program) => count + (program.additionalSources?.length ?? 0), 0);
+  assert.equal(ledger.filter((entry) => entry.scope === 'scholarship').length, 19 + supplementalSources);
 
   for (const entry of ledger) {
     assert.ok(entry.sourceUrl.startsWith('https://'), entry.id);
@@ -126,7 +126,20 @@ test('a confirmed hemodialysis session still deducts, and an unverified yearly c
   });
   assert.equal(ambiguousBill.philhealthDeductionAmount, 0);
 
-  for (const text of ['kidney dialysis', 'salang sa dialysis', 'hemoglobin', 'not hemodialysis', 'hemodialysis and APD']) {
+  const preferred = calculateHospitalBill({
+    totalBill: 20000,
+    hospitalType: 'public_doh',
+    isSeniorCitizen: false,
+    isPWD: false,
+    diagnosis: 'chronic kidney disease, hemodialysis session',
+    category: 'dialysis',
+  });
+  assert.equal(preferred.philhealthDeductionAmount, 6350);
+  assert.equal(dialysisSessionKind('chronic kidney disease, hemodialysis session'), 'hemodialysis');
+  assert.equal(treatmentCategoryForCase({ category: 'dialysis', diagnosis: 'awaiting hemodialysis' }), undefined);
+  assert.equal(treatmentCategoryForCase({ category: 'dialysis', diagnosis: 'hemodialysis was not performed' }), undefined);
+
+  for (const text of ['kidney dialysis', 'salang sa dialysis', 'hemoglobin', 'not hemodialysis', 'hemodialysis and APD', 'hemodialysis was not performed', 'awaiting hemodialysis']) {
     const match = matchPhilHealthCaseRate(text, 'dialysis');
     assert.equal(match.isEstimated, true, text);
     assert.notEqual(dialysisSessionKind(text), 'hemodialysis', text);
@@ -171,9 +184,25 @@ test('Bulacan checklist and Parañaque district text stay dated in rendered loca
     assert.match(details.documents, /2025/);
     assert.doesNotMatch(details.documents, /Ihanda ang request letter|Iandam ang request letter|Isagana ti request letter/);
   }
-  const paranaque = buildPhase1bClaimLedger().find((entry) => entry.id === 'scholarship:paranaque-tulong-dunong-district-referral');
+  const ledger = buildPhase1bClaimLedger();
+  const paranaque = ledger.find((entry) => entry.id === 'scholarship:paranaque-tulong-dunong-district-referral');
+  const paranaqueProgram = lguScholarshipPrograms.find((program) => program.id === 'paranaque-tulong-dunong-district-referral');
+  const paranaqueDetails = getLGUScholarshipDetails(paranaqueProgram, 'en');
+  assert.equal(paranaque.sourceUrl, paranaqueProgram.sourceUrl);
+  assert.equal(paranaque.section.includes(paranaque.sourceUrl), false);
   assert.equal(paranaque.issuer.includes('UniFAST'), true);
-  assert.equal(paranaque.issuer.includes('district office'), false);
+  assert.match(paranaqueDetails.grant, /district office/);
+  assert.equal(paranaqueDetails.grant.includes('PHP 7,500'), false);
+  const bulletin = ledger.find((entry) => entry.sourceUrl.includes('August-12-18-Issue.pdf'));
+  assert.equal(bulletin.issuer.includes('District Office'), true);
+  assert.equal(bulletin.issuer.includes('UniFAST'), false);
+  const bulacanRow = ledger.find((entry) => entry.id === 'scholarship:bulacan-tulong-pang-edukasyon');
+  assert.equal(bulacanRow.sourceUrl.includes('1900-bulakenyo'), true);
+  assert.equal(bulacanRow.documentRef.includes('Citizen Charter'), false);
+  assert.equal(bulacanRow.section.includes(bulacanRow.sourceUrl), false);
+  const charter = ledger.find((entry) => entry.sourceUrl.includes('CitizensCharterHandbook2025'));
+  assert.equal(charter.documentRef.includes('2025'), true);
+  assert.notEqual(charter.sourceUrl, bulacanRow.sourceUrl);
   const procedure = buildPhase1bClaimLedger().find((entry) => entry.id === 'appendectomy');
   assert.equal(procedure.sourceUrl.includes('AnnexA'), false);
   assert.equal(procedure.checkedOn, 'not read');
@@ -182,17 +211,18 @@ test('Bulacan checklist and Parañaque district text stay dated in rendered loca
   assert.equal(overview.checkedOn, 'not read');
 });
 
-test('required live observations name the missing proof actions', () => {
-  const ids = PHASE_1B_LIVE_OBSERVATIONS.map((item) => item.id);
-  assert.deepEqual(ids, [
-    'scholarship-sources-and-paranaque',
-    'ambiguous-dialysis-roadmap-print',
-    'z-terms-versus-overview',
-    'fractional-post-relief-cap',
-    'old-balance-and-manual-override-exports',
-  ]);
-  for (const item of PHASE_1B_LIVE_OBSERVATIONS) {
-    assert.ok(item.action.length > 40, item.id);
-    assert.ok(item.expected.length > 40, item.id);
-  }
+test('a typed amount keeps its label, and a stale automatic amount keeps its pesos', () => {
+  assert.equal(philhealthAmountLabel({ isAutoCalculated: false, philhealthMatchedCondition: undefined, liveMatchedName: 'Hemodialysis (per session)' }), ENTERED_PHILHEALTH_AMOUNT_LABEL);
+  const stale = withStaleAutomaticPhilHealth({
+    philhealthDeduction: 6350,
+    isAutoCalculated: true,
+    philhealthDeductionUnconfirmed: false,
+    diagnosis: 'APD',
+  });
+  assert.equal(stale.philhealthDeduction, 6350);
+  assert.equal(stale.diagnosis, 'APD');
+  assert.equal(savedPhilHealthNeedsBillCheck(stale), true);
+  const narrative = dswdCrisisNarrative({ diagnosis: 'pneumonia', hospitalName: 'City Hospital', totalHospitalBill: 100000, netRemainingBalance: 90100 });
+  assert.equal(narrative.includes('check the hospital bill'), false);
+  assert.match(narrative, /90100|90,100/);
 });

@@ -9,7 +9,7 @@ import { Language, translations } from '@/lib/i18n';
 
 import { MALASAKIT_CENTERS_DIRECTORY, MalasakitCenterLocation } from '@/lib/data/malasakitCenters';
 
-import { computeStatutoryDeductions, DetailedBillBreakdown, PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck } from '@/lib/billingCalculator';
+import { computeStatutoryDeductions, DetailedBillBreakdown, PHILHEALTH_BILL_CHECK_NOTE, philhealthAmountLabel, savedPhilHealthNeedsBillCheck, withStaleAutomaticPhilHealth } from '@/lib/billingCalculator';
 import { HOSPITAL_MATERNITY_CODE_GUIDE, MATERNITY_CODE_GUIDE_NOTE, matchPhilHealthCaseRate } from '@/lib/data/philhealthRates';
 
 const optionalLabel: Record<Language, string> = {
@@ -608,13 +608,13 @@ export function TriageStep2Hospital({
   // Auto-calculate net bill (manual overrides clamp to non-negative centavos)
   const handleBillChange = (total: number, philhealth: number, seniorPwd: number) => {
     const net = Math.max(0, Math.round((total - philhealth - seniorPwd) * 100) / 100);
-    onUpdateMedicalCase({
+    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
       ...medicalCase,
       totalHospitalBill: total,
       philhealthDeduction: philhealth,
       seniorPwdDiscount: seniorPwd,
       netRemainingBalance: net,
-    });
+    }));
   };
 
   // 1-Click Auto-Compute (PhilHealth & Senior/PWD)
@@ -704,10 +704,11 @@ export function TriageStep2Hospital({
     medicalCase.category,
     medicalCase.totalHospitalBill
   );
-  const matchedCondition =
-    medicalCase.philhealthMatchedCondition ||
-    autoCalculationState?.philhealthMatchedCondition ||
-    liveRateMatch.matchedName;
+  const matchedCondition = philhealthAmountLabel({
+    isAutoCalculated: medicalCase.isAutoCalculated,
+    philhealthMatchedCondition: medicalCase.philhealthMatchedCondition,
+    liveMatchedName: medicalCase.isAutoCalculated ? liveRateMatch.matchedName : undefined,
+  });
   const showMaternityGuide = liveRateMatch.caseRate?.id === 'cesarean_section' || liveRateMatch.caseRate?.id === 'normal_delivery';
 
   return (
@@ -740,7 +741,7 @@ export function TriageStep2Hospital({
                 value={medicalCase.category}
                 onChange={(e) => {
                   const category = e.target.value as EmergencyCategory;
-                  onUpdateMedicalCase({ ...medicalCase, category });
+                  onUpdateMedicalCase(withStaleAutomaticPhilHealth({ ...medicalCase, category }));
                   if (category === 'burial_funeral') {
                     clearFieldError('diagnosis');
                     clearFieldError('hospitalName');
@@ -873,7 +874,7 @@ export function TriageStep2Hospital({
                 aria-describedby={isFieldInvalid('diagnosis') ? 'case-diagnosis-error' : undefined}
                 value={medicalCase.diagnosis}
                 onChange={(e) => {
-                  onUpdateMedicalCase({ ...medicalCase, diagnosis: e.target.value });
+                  onUpdateMedicalCase(withStaleAutomaticPhilHealth({ ...medicalCase, diagnosis: e.target.value }));
                   clearFieldError('diagnosis');
                 }}
                 onBlur={() => setTouched((prev) => ({ ...prev, diagnosis: true }))}
@@ -1461,6 +1462,7 @@ export function TriageStep2Hospital({
                     onChange={(e) => {
                       const philhealth = Number(e.target.value) || 0;
                       const net = Math.max(0, Math.round((medicalCase.totalHospitalBill - philhealth - medicalCase.seniorPwdDiscount) * 100) / 100);
+                      setAutoCalculationState(null);
                       onUpdateMedicalCase({
                         ...medicalCase,
                         philhealthDeduction: philhealth,

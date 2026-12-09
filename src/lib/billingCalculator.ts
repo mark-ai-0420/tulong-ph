@@ -142,3 +142,36 @@ export function philhealthBillCheckSuffix(input: {
 }): string {
   return savedPhilHealthNeedsBillCheck(input) ? ` ${PHILHEALTH_BILL_CHECK_NOTE}` : '';
 }
+
+export const ENTERED_PHILHEALTH_AMOUNT_LABEL = 'Entered amount';
+
+export function philhealthAmountLabel(input: {
+  isAutoCalculated?: boolean;
+  philhealthMatchedCondition?: string;
+  liveMatchedName?: string;
+}): string {
+  if (input.isAutoCalculated === false) return ENTERED_PHILHEALTH_AMOUNT_LABEL;
+  return input.philhealthMatchedCondition || input.liveMatchedName || '';
+}
+
+export function withStaleAutomaticPhilHealth<T extends {
+  isAutoCalculated?: boolean;
+  philhealthDeduction: number;
+  philhealthDeductionUnconfirmed?: boolean;
+}>(medicalCase: T): T {
+  if (medicalCase.isAutoCalculated && medicalCase.philhealthDeduction > 0) {
+    return { ...medicalCase, philhealthDeductionUnconfirmed: true };
+  }
+  return medicalCase;
+}
+
+export function dswdCrisisNarrative(input: {
+  diagnosis?: string;
+  hospitalName?: string;
+  totalHospitalBill: number;
+  netRemainingBalance: number;
+}): string {
+  const diagnosis = input.diagnosis || 'N/A';
+  const hospital = input.hospitalName || 'N/A';
+  return `Ang benepisyaryo ay kasalukuyang nakikipaglaban sa karamdamang ${diagnosis} sa ${hospital}. Sa kasalukuyan, may kabuuang bayarin na PHP ${input.totalHospitalBill.toLocaleString()} kung saan may natitirang balanse na PHP ${input.netRemainingBalance.toLocaleString()} matapos ibawas ang PhilHealth/Senior discounts. Humihiling ng agarang tulong pinansyal / Guarantee Letter sa DSWD AICS para sa gamot, operasyon, o laboratoryo.`;
+}

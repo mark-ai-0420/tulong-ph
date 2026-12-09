@@ -286,6 +286,26 @@ test('treatment quota card uses Taglish for Hiligaynon and Waray in all four ale
   }
 });
 
+test('a saved tracker stays visible when the current dialysis case is unidentified', async () => {
+  const savedTracker = {
+    ...createDefaultTreatmentTracker('hemodialysis', 2026),
+    annualQuota: 156,
+    sessionsCompleted: 2,
+    glValidUntil: '2026-09-01',
+    entries: [{ id: 'kept', date: '2026-02-01', facility: 'City Hospital', notes: 'morning' }],
+  };
+  const card = await renderTrackerCard({
+    savedTracker,
+    medicalCase: { category: 'dialysis', diagnosis: 'dialysis' },
+  });
+  const text = getTextContent(card.tree);
+  assert.match(text, /City Hospital/);
+  assert.match(text, /GL valid until/);
+  assert.equal(text.includes('0 / 156'), false);
+  assert.equal(text.includes('Circular 2024-0023 package year'), false);
+  assert.equal(card.writes.length, 0);
+});
+
 test('saved tracker adapts to the treatment category requested by the active case', async () => {
   const saved = {
     ...createDefaultTreatmentTracker('hemodialysis', 2026),

@@ -165,7 +165,7 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
       if (!active) return;
       const matchesCategory = Boolean(saved && requestedCategory && saved.category !== requestedCategory);
       const loaded = !requestedCategory
-        ? null
+        ? saved ?? null
         : matchesCategory
           ? createDefaultTreatmentTracker(requestedCategory)
           : saved ?? createDefaultTreatmentTracker(requestedCategory);
@@ -194,7 +194,13 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
 
   if (loadedCategory !== (requestedCategory ?? null) || !tracker) return null;
 
-  const calculation = calculateTreatmentQuota(tracker);
+  const unidentifiedDialysis = !requestedCategory && (
+    medicalCase?.category === 'dialysis' || /\bdialysis\b/i.test(medicalCase?.diagnosis ?? '')
+  );
+  const displayTracker = unidentifiedDialysis && tracker.category === 'hemodialysis' && tracker.annualQuota === 156
+    ? { ...tracker, annualQuota: null }
+    : tracker;
+  const calculation = calculateTreatmentQuota(displayTracker);
   const { lowQuota, exhausted, glExpiringSoon, glExpired } = calculation.alertAdvice;
   const todayYear = new Date().getFullYear();
   const resetYear = todayYear > tracker.year ? todayYear : tracker.year;
@@ -241,12 +247,12 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
           <h2 id={`${id}-title`} className="text-base font-bold text-slate-900">{copy.title}</h2>
           <p className="text-xs leading-relaxed text-slate-600">{copy.category[tracker.category]} · {tracker.year}</p>
           <p className="text-xs leading-relaxed text-slate-600">{copy.description}</p>
-          {tracker.category === 'hemodialysis' && tracker.annualQuota === 156 && (
+          {displayTracker.category === 'hemodialysis' && displayTracker.annualQuota === 156 && (
             <p className="text-xs leading-relaxed text-slate-700">{copy.hemodialysisPackageYear}</p>
           )}
         </div>
-        {tracker.annualQuota === null ? (
-          <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-950">{tracker.category === 'hemodialysis' ? copy.askDialysisLimit : copy.continuous}</span>
+        {displayTracker.annualQuota === null ? (
+          <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-bold text-blue-950">{displayTracker.category === 'hemodialysis' ? copy.askDialysisLimit : copy.continuous}</span>
         ) : (
           <span className={`rounded-full border px-3 py-2 text-xs font-bold ${calculation.isExhausted ? 'border-red-200 bg-red-50 text-red-950' : 'border-emerald-200 bg-emerald-50 text-emerald-950'}`}>
             {calculation.annualRemaining} {copy.remaining.toLowerCase()}
@@ -254,11 +260,11 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
         )}
       </header>
 
-      {tracker.annualQuota !== null ? (
+      {displayTracker.annualQuota !== null ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <strong className="text-lg tabular-nums text-slate-900">
-              {calculation.sessionsCompleted} / {calculation.annualQuota} {copy.sessions}
+              {calculation.sessionsCompleted} / {displayTracker.annualQuota} {copy.sessions}
             </strong>
             <span className="text-xs font-semibold text-slate-700">{copy.remaining}: {calculation.annualRemaining}</span>
           </div>
@@ -266,9 +272,9 @@ export function TreatmentQuotaTrackerCard({ medicalCase, language, readOnly = fa
             role="progressbar"
             aria-label={`${copy.completed} / ${copy.sessions}`}
             aria-valuemin={0}
-            aria-valuemax={tracker.annualQuota}
-            aria-valuenow={Math.min(calculation.sessionsCompleted, tracker.annualQuota)}
-            aria-valuetext={`${calculation.sessionsCompleted} / ${tracker.annualQuota} ${copy.sessions}`}
+            aria-valuemax={displayTracker.annualQuota}
+            aria-valuenow={Math.min(calculation.sessionsCompleted, displayTracker.annualQuota)}
+            aria-valuetext={`${calculation.sessionsCompleted} / ${displayTracker.annualQuota} ${copy.sessions}`}
             className="h-3 overflow-hidden rounded-full bg-slate-100"
           >
             <div className={`h-full rounded-full ${calculation.isExhausted ? 'bg-red-600' : calculation.isLowQuotaWarning ? 'bg-amber-600' : 'bg-blue-900'}`} style={{ width: `${calculation.percentUsed ?? 0}%` }} />
