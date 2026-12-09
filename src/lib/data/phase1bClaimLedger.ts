@@ -179,13 +179,13 @@ function cafRows(): ClaimLedgerRow[] {
     issuer: 'Department of Health',
     sourceUrl: CANCER_ASSISTANCE_FUND.accessSiteLocatorUrl,
     documentRef: 'CAF access-site locator linked from the app',
-    section: site.in2025Locator ? 'Named in the 2025 locator description used by this audit' : 'Not named in that 2025 locator',
+    section: site.in2025Locator
+      ? 'Earlier audit described this name as present in the 2025 locator. This pass could not re-read that file.'
+      : 'Earlier audit described this name as absent from the 2025 locator. This pass could not re-read that file.',
     checkedOn: CHECKED_ON,
-    effectiveDate: '2025 locator. Not a current participation decision.',
-    disposition: site.in2025Locator ? 'historical' : 'unresolved',
-    currentGuidance: site.in2025Locator
-      ? 'Historical name. Ask the hospital whether it still participates.'
-      : 'Not in the 2025 locator. Omission is not proof the hospital stopped. Ask the hospital.',
+    effectiveDate: 'Unconfirmed. The linked locator download was not a readable PDF.',
+    disposition: 'unresolved',
+    currentGuidance: 'Ask the hospital whether it still participates. A missing name is not proof it stopped.',
   }));
   return [
     row({

@@ -120,12 +120,12 @@ const copy = {
     en: "for eligible services. An access site assesses each request under program rules and available funds.",
   },
   regionalSites: {
-    taglish: 'Mga pangalan sa 2025 locator para sa rehiyon, hindi kumpirmadong kasalukuyan:',
-    cebuano: "Mga ngalan sa 2025 locator para sa rehiyon, dili pa kumpirmado nga kasamtangan:",
-    hil: "Mga ngalan sa 2025 locator para sa rehiyon, wala pa nakumpirma nga subong:",
-    war: "Mga ngaran ha 2025 locator para ha rehiyon, diri pa nakumpirma nga yana:",
-    ilocano: "Dagiti nagan iti 2025 locator para iti rehion, saan pay a napasingkedan a agdama:",
-    en: '2025 locator names for your region, not confirmed as current:',
+    taglish: 'Mga pangalan para sa rehiyon, hindi kumpirmadong kasalukuyan:',
+    cebuano: "Mga ngalan para sa rehiyon, dili pa kumpirmado nga kasamtangan:",
+    hil: "Mga ngalan para sa rehiyon, wala pa nakumpirma nga subong:",
+    war: "Mga ngaran para ha rehiyon, diri pa nakumpirma nga yana:",
+    ilocano: "Dagiti nagan para iti rehion, saan pay a napasingkedan a agdama:",
+    en: 'Names kept for your region, not confirmed as current:',
   },
   dohLocator: {
     taglish: 'Buksan ang DOH site locator',
@@ -1124,7 +1124,7 @@ export function SpecialtyBenefitGuidanceCards({
           {accessSites.length > 0 && (
             <p className="text-xs leading-relaxed text-emerald-950">
               {copy.regionalSites[language]}{' '}
-              {accessSites.map((site) => site.in2025Locator ? site.hospitalName : `${site.hospitalName} (not in the 2025 locator)`).join(', ')}
+              {accessSites.map((site) => site.hospitalName).join(', ')}
             </p>
           )}
           <a

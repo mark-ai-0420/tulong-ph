@@ -114,6 +114,7 @@ test('Cancer, dialysis, and high-cost outpatient guidance are injected into tria
   const cafStep = cancerResult.steps.find((step) => step.agencyId === 'doh_cancer_assistance_fund');
   assert.ok(cafStep);
   assert.match(cafStep.explanationEn, /not confirmed as current/);
+  assert.equal(cafStep.explanationEn.includes('2025 locator'), false);
   assert.equal(cafStep.explanationEn.includes('150,000'), false);
 
   const dialysisResult = calculateAidStacking(patient, {

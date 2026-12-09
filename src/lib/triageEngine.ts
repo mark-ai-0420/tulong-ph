@@ -202,15 +202,14 @@ function addConditionSpecificGuidance(
       province: patient.address.province,
     });
     const nearbySiteNames = nearbySites.slice(0, 3).map((site) => site.hospitalName).join(', ');
-    const unlistedNearby = nearbySites.some((site) => site.in2025Locator === false);
     guidanceSteps.push({
       stepNumber: result.steps.length + guidanceSteps.length + 1,
       agencyId: 'doh_cancer_assistance_fund',
       agencyName: 'DOH Cancer Assistance Fund (CAF)',
       actionTitleEn: 'Ask a DOH CAF access site about eligible cancer costs',
       actionTitleTl: 'Magtanong sa DOH CAF access site tungkol sa eligible na gastusing pang-cancer',
-      explanationEn: `Ask a Cancer Assistance Fund desk about eligible diagnostics, treatment, and supportive medicines. ${CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel}${nearbySiteNames ? ` Names from the 2025 locator for this region, not confirmed as current: ${nearbySiteNames}.` : ' No name is listed for the selected region in the 2025 locator. Ask DOH or the hospital for the nearest current desk.'}${unlistedNearby ? ' At least one nearby name was not in that locator. Omission is not proof the hospital stopped participating.' : ''}`,
-      explanationTl: `Magtanong sa Cancer Assistance Fund desk tungkol sa eligible na diagnostics, gamutan, at supportive medicines. ${CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel}${nearbySiteNames ? ` Mga pangalan mula sa 2025 locator para sa rehiyon, hindi kumpirmadong kasalukuyan: ${nearbySiteNames}.` : ' Walang pangalan para sa napiling rehiyon sa 2025 locator. Magtanong sa DOH o ospital para sa pinakamalapit na kasalukuyang desk.'}${unlistedNearby ? ' May pangalan sa listahang ito na wala sa locator na iyon. Hindi patunay ng paghinto ang kawalan.' : ''}`,
+      explanationEn: `Ask a Cancer Assistance Fund desk about eligible diagnostics, treatment, and supportive medicines. ${CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel}${nearbySiteNames ? ` Names kept for this region, not confirmed as current: ${nearbySiteNames}.` : ' No name is listed for the selected region. Ask DOH or the hospital for the nearest current desk.'}`,
+      explanationTl: `Magtanong sa Cancer Assistance Fund desk tungkol sa eligible na diagnostics, gamutan, at supportive medicines. ${CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel}${nearbySiteNames ? ` Mga pangalan para sa rehiyon, hindi kumpirmadong kasalukuyan: ${nearbySiteNames}.` : ' Walang pangalan para sa napiling rehiyon. Magtanong sa DOH o ospital para sa pinakamalapit na kasalukuyang desk.'}`,
       targetExpense: 'Eligible cancer diagnostics, treatment services, and supportive medicines',
       estimatedTime: 'Ask the access-site Cancer Assistance Fund desk',
       priorityScore: 97,
