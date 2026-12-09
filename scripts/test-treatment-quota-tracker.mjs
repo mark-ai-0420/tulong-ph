@@ -14,15 +14,15 @@ import {
 
 const session = (id, date = '2026-01-01') => ({ id, date, facility: 'City Hospital', notes: '' });
 
-test('hemodialysis starts at 156 sessions and reports remaining quota and projection', () => {
+test('hemodialysis does not invent a 156-session year, and a stated quota still projects', () => {
   const tracker = createDefaultTreatmentTracker('hemodialysis', 2026);
-  const calculation = calculateTreatmentQuota({ ...tracker, sessionsCompleted: 42 }, '2026-01-01');
+  const unset = calculateTreatmentQuota({ ...tracker, sessionsCompleted: 42 }, '2026-01-01');
+  assert.equal(tracker.annualQuota, null);
+  assert.equal(unset.annualRemaining, null);
 
-  assert.equal(tracker.annualQuota, 156);
-  assert.equal(calculation.sessionsCompleted, 42);
-  assert.equal(calculation.annualRemaining, 114);
-  assert.equal(calculation.percentUsed, 26.9);
-  assert.match(calculation.projectedExhaustionDate ?? '', /^2026-\d{2}-\d{2}$/);
+  const stated = calculateTreatmentQuota({ ...tracker, annualQuota: 90, sessionsCompleted: 42 }, '2026-01-01');
+  assert.equal(stated.annualRemaining, 48);
+  assert.match(stated.projectedExhaustionDate ?? '', /^2026-\d{2}-\d{2}$/);
 });
 
 test('chemotherapy cycles default to 12 and calculate remaining cycles', () => {
@@ -45,7 +45,7 @@ test('peritoneal dialysis tracks sessions without inventing an annual session qu
 });
 
 test('low quota warning begins at 12 sessions and exhaustion has its own state', () => {
-  const tracker = createDefaultTreatmentTracker('hemodialysis', 2026);
+  const tracker = { ...createDefaultTreatmentTracker('hemodialysis', 2026), annualQuota: 156 };
 
   assert.equal(calculateTreatmentQuota({ ...tracker, sessionsCompleted: 144 }, '2026-01-01').isLowQuotaWarning, true);
   assert.equal(calculateTreatmentQuota({ ...tracker, sessionsCompleted: 143 }, '2026-01-01').isLowQuotaWarning, false);
@@ -249,7 +249,7 @@ test('treatment quota card uses Taglish for Hiligaynon and Waray in all four ale
     { sessionsCompleted: 156, glValidUntil: '2025-12-31', alerts: ['exhausted', 'glExpired'] },
   ];
   for (const { alerts, ...overrides } of cases) {
-    const savedTracker = { ...createDefaultTreatmentTracker('hemodialysis', 2026), ...overrides };
+    const savedTracker = { ...createDefaultTreatmentTracker('hemodialysis', 2026), annualQuota: 156, ...overrides };
     const fixture = { savedTracker, medicalCase: { category: 'dialysis' }, todayIso };
     const taglish = await renderTrackerCard({ ...fixture, language: 'taglish' });
     const advice = calculateTreatmentQuota(savedTracker, todayIso).alertAdvice;
@@ -288,7 +288,7 @@ test('explicit case category takes precedence over conflicting diagnosis keyword
   });
   const dialysisText = getTextContent(dialysis.tree);
   assert.match(dialysisText, /Hemodialysis/);
-  assert.match(dialysisText, /0 \/ 156 sessions/);
+  assert.match(dialysisText, /Ask the dialysis unit for the yearly limit/);
 
   const chemotherapy = await renderTrackerCard({
     savedTracker: null,
@@ -350,7 +350,7 @@ test('treatment tracker persists locally and clearAllUserData removes it', async
 
   await storage.saveTreatmentTracker(tracker);
   assert.deepEqual(await storage.loadTreatmentTracker(), tracker);
-  assert.equal(records.get('tulong_treatment_tracker').annualQuota, 156);
+  assert.equal(records.get('tulong_treatment_tracker').annualQuota, null);
 
   await storage.clearAllUserData();
   assert.equal(records.has('tulong_treatment_tracker'), false);

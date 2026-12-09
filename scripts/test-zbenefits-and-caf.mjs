@@ -65,7 +65,7 @@ test('Hemodialysis uses the ₱6,350 session rate', () => {
   assert.equal(matched.rate, 6350);
   assert.equal(matched.isEstimated, false);
   assert.equal(fallback.rate, 6350);
-  assert.equal(6350 * 156, 990600);
+  assert.equal(matched.note.includes('156'), false);
 });
 
 test('Z Benefit matcher finds cancer, transplant, heart, and dialysis packages', () => {
@@ -89,7 +89,9 @@ test('CAF access sites can be looked up by region or province', () => {
   assert.equal(getCancerAssistanceFundSitesForLocation({ province: 'Oriental Mindoro' })[0]?.id, 'omph');
   assert.ok(getCancerAssistanceFundSitesByRegion('Central Visayas').length > 0);
   assert.ok(getCancerAssistanceFundSitesByRegion('Davao Region').length > 0);
-  assert.equal(CANCER_ASSISTANCE_FUND.annualAssistanceLimitPerPatient, 150000);
+  assert.equal(CANCER_ASSISTANCE_FUND.annualAssistanceLimitPerPatient, null);
+  assert.equal(CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel.includes('150,000'), false);
+  assert.equal(DOH_CAF_ACCESS_SITES.filter((site) => site.in2025Locator === false).map((site) => site.id).join(','), 'omph,dopmp');
   assert.equal(CAF_REQUIRED_DOCUMENTS.length, 6);
 });
 
@@ -111,7 +113,8 @@ test('Cancer, dialysis, and high-cost outpatient guidance are injected into tria
   assert.ok(cancerResult.steps.some((step) => step.agencyId === 'philhealth_z_benefit'));
   const cafStep = cancerResult.steps.find((step) => step.agencyId === 'doh_cancer_assistance_fund');
   assert.ok(cafStep);
-  assert.match(cafStep.explanationEn, /Sites listed for this region include:/);
+  assert.match(cafStep.explanationEn, /not confirmed as current/);
+  assert.equal(cafStep.explanationEn.includes('150,000'), false);
 
   const dialysisResult = calculateAidStacking(patient, {
     ...medicalCase,
@@ -122,7 +125,8 @@ test('Cancer, dialysis, and high-cost outpatient guidance are injected into tria
   const dialysisStep = dialysisResult.steps.find((step) => step.agencyId === 'philhealth_dialysis_support');
   assert.ok(dialysisStep);
   assert.match(dialysisStep.explanationEn, /₱6,350/);
-  assert.match(dialysisStep.explanationEn, /156 sessions/);
+  assert.match(dialysisStep.explanationEn, /90-day/);
+  assert.equal(dialysisStep.explanationEn.includes('156'), false);
   assert.match(dialysisStep.explanationEn, /EPO, dialyzer, and iron sucrose/);
 
   const imagingResult = calculateAidStacking(patient, {

@@ -10,7 +10,7 @@ import { Language, translations } from '@/lib/i18n';
 import { MALASAKIT_CENTERS_DIRECTORY, MalasakitCenterLocation } from '@/lib/data/malasakitCenters';
 
 import { computeStatutoryDeductions, DetailedBillBreakdown } from '@/lib/billingCalculator';
-import { matchPhilHealthCaseRate } from '@/lib/data/philhealthRates';
+import { HOSPITAL_MATERNITY_CODE_GUIDE, MATERNITY_CODE_GUIDE_NOTE, matchPhilHealthCaseRate } from '@/lib/data/philhealthRates';
 
 const optionalLabel: Record<Language, string> = {
   taglish: '(opsyonal)',
@@ -111,12 +111,12 @@ const copy = {
     en: 'Hospital Bill Breakdown (₱)',
   },
   deductionsHint: {
-    taglish: 'Opisyal na bawas batay sa PhilHealth ACR at RA 9994 / RA 10754',
-    cebuano: "Mga bawas sumala sa PhilHealth ACR ug RA 9994 / RA 10754",
-    hil: "Mga bawas suno sa PhilHealth ACR kag RA 9994 / RA 10754",
-    war: "Mga ibanan sumala han PhilHealth ACR ngan RA 9994 / RA 10754",
-    ilocano: "Dagiti maikkat a bayadan sigun iti PhilHealth ACR ken RA 9994 / RA 10754",
-    en: 'Statutory deductions per PhilHealth ACR and RA 9994 / RA 10754',
+    taglish: 'Ang Senior at PWD relief ay ayon sa RA 9994 / RA 10754. Ang PhilHealth na wala sa bill ay planning figure lamang.',
+    cebuano: "Ang Senior ug PWD relief sumala sa RA 9994 / RA 10754. Ang PhilHealth nga wala sa bill planning figure lamang.",
+    hil: "Ang Senior kag PWD relief suno sa RA 9994 / RA 10754. Ang PhilHealth nga wala sa bill planning figure lamang.",
+    war: "An Senior ngan PWD relief sumala han RA 9994 / RA 10754. An PhilHealth nga waray ha bill planning figure la.",
+    ilocano: "Ti Senior ken PWD relief ket sigun iti RA 9994 / RA 10754. Ti PhilHealth a saan a adda iti bill ket planning figure laeng.",
+    en: 'Senior and PWD relief follow RA 9994 / RA 10754. A PhilHealth figure that is not on the bill is a planning figure only.',
   },
   deductionsHeading: {
     taglish: 'Opisyal na Buod ng Statutory Relief at Deductions',
@@ -133,6 +133,14 @@ const copy = {
     war: 'Case Rate han PhilHealth',
     ilocano: 'Case Rate ti PhilHealth',
     en: 'PhilHealth Case Rate',
+  },
+  planningNote: {
+    taglish: 'Planning figure lamang. Hindi ito ibinabawas sa tantya hangga\'t hindi ito ang halaga sa hospital bill. Itanong ang procedure code sa billing desk.',
+    cebuano: 'Planning figure lamang. Dili kini ibawas sa banabana hangtod kini ang kantidad sa hospital bill. Pangutan-a ang billing desk sa procedure code.',
+    hil: 'Planning figure lamang. Indi ini ibawas sa banabana hasta ini ang kantidad sa hospital bill. Pamangkuta ang billing desk sang procedure code.',
+    war: 'Planning figure la. Diri ini ibabawas ha banabana hanggat diri ini an kantidad ha hospital bill. Pakiana ha billing desk an procedure code.',
+    ilocano: 'Planning figure laeng. Saan a maikkat daytoy iti banabana agingga a daytoy ti gatad iti hospital bill. Saludsodem ti billing desk ti procedure code.',
+    en: 'Planning figure only. It is not deducted in this estimate until it is the amount on the hospital bill. Ask the billing desk for the procedure code.',
   },
   back: {
     taglish: 'Bumalik',
@@ -690,14 +698,16 @@ export function TriageStep2Hospital({
       fallbackDiscountAmount
   );
 
+  const liveRateMatch = matchPhilHealthCaseRate(
+    medicalCase.diagnosis,
+    medicalCase.category,
+    medicalCase.totalHospitalBill
+  );
   const matchedCondition =
     medicalCase.philhealthMatchedCondition ||
     autoCalculationState?.philhealthMatchedCondition ||
-    matchPhilHealthCaseRate(
-      medicalCase.diagnosis,
-      medicalCase.category,
-      medicalCase.totalHospitalBill
-    ).matchedName;
+    liveRateMatch.matchedName;
+  const showMaternityGuide = liveRateMatch.caseRate?.id === 'cesarean_section' || liveRateMatch.caseRate?.id === 'normal_delivery';
 
   return (
         <form
@@ -1496,6 +1506,22 @@ export function TriageStep2Hospital({
                 </span>
               </div>
 
+              {(liveRateMatch.caseRate && liveRateMatch.isEstimated) && (
+                <p className="text-xs leading-relaxed text-slate-700">
+                  {copy.caseRate[language]} ({liveRateMatch.matchedName}): planning figure ₱{liveRateMatch.rate.toLocaleString('en-PH')}. {copy.planningNote[language]}
+                </p>
+              )}
+              {showMaternityGuide && (
+                <div className="p-3 rounded-lg bg-white border border-[#E2DFD6] space-y-1 text-xs leading-relaxed text-slate-700">
+                  <p>{MATERNITY_CODE_GUIDE_NOTE}</p>
+                  <ul>
+                    {HOSPITAL_MATERNITY_CODE_GUIDE.map((item) => (
+                      <li key={item.code}>{item.code}: ₱{item.rate.toLocaleString('en-PH')} ({item.setting})</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               {/* Transparent Statutory Breakdown Card */}
               {showBreakdownCard && (
                 <div className="p-4 sm:p-5 rounded-xl bg-stone-50 border border-[#E2DFD6] space-y-3 animate-in fade-in duration-200">
@@ -1534,17 +1560,21 @@ export function TriageStep2Hospital({
 
                     {/* If PhilHealth applied */}
                     {isPhilHealthActive && (
-                      <div className="p-3 rounded-lg bg-white border border-[#E2DFD6] flex items-center justify-between text-xs sm:text-sm font-bold text-slate-900">
-                        <span className="truncate pr-2 flex items-center gap-1.5">
-                          <HeartPulse className="w-4 h-4 text-blue-900 shrink-0" />
-                          <span>{copy.caseRate[language]} ({matchedCondition}):</span>
-                        </span>
-                        <span className="tabular-nums text-emerald-700 font-bold shrink-0">
-                          -₱{medicalCase.philhealthDeduction.toLocaleString()}
-                        </span>
+                      <div className="p-3 rounded-lg bg-white border border-[#E2DFD6] space-y-1 text-xs sm:text-sm font-bold text-slate-900">
+                        <div className="flex items-center justify-between">
+                          <span className="truncate pr-2 flex items-center gap-1.5">
+                            <HeartPulse className="w-4 h-4 text-blue-900 shrink-0" />
+                            <span>{copy.caseRate[language]} ({matchedCondition}):</span>
+                          </span>
+                          <span className="tabular-nums text-emerald-700 font-bold shrink-0">
+                            -₱{medicalCase.philhealthDeduction.toLocaleString()}
+                          </span>
+                        </div>
+                        {(liveRateMatch.isEstimated || autoCalculationState?.isPhilhealthEstimated) && (
+                          <p className="text-xs font-normal leading-relaxed text-slate-600">{copy.planningNote[language]}</p>
+                        )}
                       </div>
                     )}
-
                     {/* If in DOH hospital (public_doh) and patient is Senior/PWD or indigent */}
                     {isNbbEligible && (
                       <div className="p-3 rounded-lg bg-emerald-50/80 border border-emerald-200 text-emerald-950 text-xs font-semibold leading-relaxed flex items-center gap-2">

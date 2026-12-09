@@ -9,6 +9,7 @@ import {
   generateLGUScholarshipLetterDraft,
   lguScholarshipPrograms,
   matchLGUScholarshipsToLocation,
+  scholarshipListingStatus,
   type LGUScholarshipJurisdiction,
 } from '@/lib/data/lguScholarships';
 import type { Language, LocalizedMap } from '@/lib/i18n';
@@ -42,6 +43,9 @@ type Copy = {
   copyFailed: string;
   noResults: string;
   verify: string;
+  statusCategory: string;
+  statusHistorical: string;
+  statusInquiry: string;
 };
 
 const copy: LocalizedMap<Copy> = {
@@ -72,6 +76,9 @@ const copy: LocalizedMap<Copy> = {
     copyFailed: 'Hindi available ang clipboard. Piliin ang draft at kopyahin ito.',
     noResults: 'Walang tugma. Baguhin ang search o piliin ang ibang jurisdiction.',
     verify: 'Ang opisina ang nagkukumpirma ng eligibility, pondo, at approval.',
+    statusCategory: 'Mga award term ayon sa category. Hindi ito patunay na bukas ang call.',
+    statusHistorical: 'Galing sa nakaraang report o payout. Hindi ito bukas na call.',
+    statusInquiry: 'Magtanong sa opisina. Walang kumpirmadong kasalukuyang halaga o deadline dito.',
   },
   cebuano: {
     heading: 'Direktoryo sa Lokal nga Iskolar',
@@ -100,6 +107,9 @@ const copy: LocalizedMap<Copy> = {
     copyFailed: 'Dili magamit ang clipboard. Pilia ang draft ug kopyaha kini.',
     noResults: 'Walay resulta. Usba ang pagpangita o pilia ang laing hurisdiksyon.',
     verify: 'Ang opisina maoy mokumpirma sa kwalipikasyon, pondo, ug pag-apruba.',
+    statusCategory: 'Mga termino sa award sumala sa category. Dili kini pamatuod nga bukas ang call.',
+    statusHistorical: 'Gikan sa miaging report o payout. Dili kini bukas nga call.',
+    statusInquiry: 'Pangutan-a ang opisina. Walay nakumpirma nga kasamtangang kantidad o deadline dinhi.',
   },
   ilocano: {
     heading: 'Listaan ti Lokal nga Iskolar',
@@ -128,6 +138,9 @@ const copy: LocalizedMap<Copy> = {
     copyFailed: 'Saan a magun-od ti clipboard. Piliem ti draft ken kopiaen.',
     noResults: 'Awan ti katupag. Baliwam ti panagbiruk wenno pilien ti sabali a hurisdiksion.',
     verify: 'Ti opisina ti mangpasingked iti pannakaikari, pondo, ken panangaprobar.',
+    statusCategory: 'Dagiti award term segun iti category. Saan a pammaneknek a silulukat ti call.',
+    statusHistorical: 'Naggapu iti napalabas a report wenno payout. Saan a silulukat a call.',
+    statusInquiry: 'Saludsoden ti opisina. Awan ti napasingkedan nga agdama a gatad wenno deadline ditoy.',
   },
   en: {
     heading: 'Local Scholarship Directory',
@@ -156,6 +169,9 @@ const copy: LocalizedMap<Copy> = {
     copyFailed: 'Clipboard is unavailable. Select the draft and copy it.',
     noResults: 'No matches. Change the search or choose another jurisdiction.',
     verify: 'The office confirms eligibility, funding, and approval.',
+    statusCategory: 'Category-specific award terms. This is not proof the call is open.',
+    statusHistorical: 'From a past report or payout. This is not an open call.',
+    statusInquiry: 'Ask the office. This listing has no confirmed current amount or deadline.',
   },
 };
 
@@ -240,6 +256,7 @@ export function LGUScholarshipDirectoryCard({ profile, language = 'taglish' }: {
             <p className="mt-1 break-words text-sm text-slate-600">{[program.cityMunicipality, program.province, program.congressionalDistrict, program.region].filter(Boolean).join(' · ')}</p>
           </header>
           {program.districtMatchNeedsConfirmation && <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">{labels.districtNotice}</p>}
+          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm leading-relaxed text-amber-950">{scholarshipListingStatus(program.id) === 'category_terms' ? labels.statusCategory : scholarshipListingStatus(program.id) === 'historical_report' ? labels.statusHistorical : labels.statusInquiry}</p>
           <div className="space-y-3 text-sm leading-relaxed">
             <div><h4 className="font-bold text-slate-900">{labels.grant}</h4><p className="break-words text-slate-700">{details.grant}</p></div>
             <div><h4 className="font-bold text-slate-900">{labels.eligibility}</h4><p className="break-words text-slate-700">{details.eligibility}</p></div>

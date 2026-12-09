@@ -139,7 +139,7 @@ export function createDefaultTreatmentTracker(
   year = new Date().getFullYear(),
 ): TreatmentSessionTracker {
   const quotas: Record<TreatmentCategory, number | null> = {
-    hemodialysis: 156,
+    hemodialysis: null,
     peritoneal_dialysis: null,
     chemotherapy: 12,
   };

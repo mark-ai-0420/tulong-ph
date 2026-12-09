@@ -53,7 +53,7 @@ const copy: Record<Language, {
         'PhilHealth Case Rates',
         'Bawas sa bayarin',
         'Unang tinitingnan sa billing ng ospital',
-        'May nakatakdang halaga ang PhilHealth Case Rates at mga package para sa mga pasyenteng naka-confine. Ibinabawas ito sa mga gastusing saklaw ng benepisyo.',
+        'Itanong sa billing desk ang case rate sa bill. Hindi ibinabawas dito ang hindi kumpirmadong preset o Z package.',
         'Kung walang aktibong kontribusyon, itanong sa billing o MSWD kung maaaring masuri ang pasyente para sa Point of Service (POS).',
       ],
       [
@@ -109,7 +109,7 @@ const copy: Record<Language, {
         'PhilHealth Case Rates',
         'Bawas sa bayranan',
         'Kasagarang unang susihon sa billing',
-        'Ang PhilHealth Case Rates ug mga pakete alang sa naadmit nga pasyente adunay gitakdang kantidad nga ibawas sa mga bayranang sakop sa benepisyo.',
+        'Pangutan-a ang billing desk sa case rate sa bill. Dili ibawas dinhi ang wala nakumpirma nga preset o Z package.',
         'Kon walay aktibong kontribusyon, pangutan-a ang billing o MSWD kon mahimong susihon ang pasyente alang sa Point of Service (POS).',
       ],
       [
@@ -165,7 +165,7 @@ const copy: Record<Language, {
         'PhilHealth Case Rates',
         'Buhin sa balayran',
         'Masami nga una ginatan-aw sang billing',
-        'May gintalana nga kantidad ang PhilHealth Case Rates kag mga pakete para sa mga pasyente nga nakaadmit. Ginabuhin ini sa mga balayran nga sakop sang benepisyo.',
+        'Pamangkuta ang billing desk sang case rate sa bill. Indi ibuhin diri ang wala nakumpirma nga preset o Z package.',
         'Kon wala sang aktibo nga kontribusyon, pamangkuta ang billing ukon MSWD kon mahimo mausisa ang pasyente para sa Point of Service (POS).',
       ],
       [
@@ -221,7 +221,7 @@ const copy: Record<Language, {
         'PhilHealth Case Rates',
         'Ibabawas ha baraydan',
         'Kasagaran nga siyahan ginkikita han billing',
-        'May itinanda nga kantidad an PhilHealth Case Rates ngan mga pakete para ha pasyente nga nakaadmit. Gin-iiban ini ha mga baraydan nga sakop han benepisyo.',
+        'Pakiana ha billing desk an case rate ha bill. Diri ibabawas dinhi an diri pa nakumpirma nga preset o Z package.',
         'Kon waray aktibo nga kontribusyon, pakianhi an billing o MSWD kon puydi masusi an pasyente para ha Point of Service (POS).',
       ],
       [
@@ -277,7 +277,7 @@ const copy: Record<Language, {
         'PhilHealth Case Rates',
         'Maikkat iti bayadan',
         'Gagangay a kitaen nga umuna ti billing',
-        'Adda naikeddeng a gatad dagiti PhilHealth Case Rates ken pakete para kadagiti pasiente a naadmit. Maikkat daytoy kadagiti bayadan a sakupen ti benepisio.',
+        'Saludsodem ti billing desk ti case rate iti bill. Saan a maikkat ditoy ti saan a napasingkedan a preset wenno Z package.',
         'No awan ti aktibo a kontribusion, saludsodem iti billing wenno MSWD no mabalin a masukimat ti pasiente para iti Point of Service (POS).',
       ],
       [
@@ -333,7 +333,7 @@ const copy: Record<Language, {
         'PhilHealth Case Rates',
         'Hospital bill deduction',
         'Usually the first benefit billing checks',
-        'Standard PhilHealth Case Rates and covered inpatient packages are applied to eligible hospital charges.',
+        'Ask the hospital billing desk for the case rate on the bill. This app does not deduct an unverified preset or a Z package.',
         'Without active contributions, ask hospital billing or MSWD whether the patient can be assessed for Point of Service (POS).',
       ],
       [

@@ -84,9 +84,11 @@ export function calculateHospitalBill(input: CalculationInput): DetailedBillBrea
   // Balance after statutory Senior/PWD relief
   const balanceAfterSeniorPwdCents = Math.max(0, totalBillCents - totalSeniorPwdReliefCents);
 
-  // PhilHealth Case Rate matching
+  // PhilHealth Case Rate matching. An estimated match keeps its benchmark for display
+  // but is not applied: an unverified preset must not become a bill deduction.
   const match = matchPhilHealthCaseRate(input.diagnosis, input.category, totalBill);
-  const rawPhilHealthRateCents = Math.max(0, toCentavos(match.rate));
+  const deductibleRate = match.isEstimated ? 0 : match.rate;
+  const rawPhilHealthRateCents = Math.max(0, toCentavos(deductibleRate));
 
   // PhilHealth deduction is capped at the balance remaining after Senior/PWD relief
   const philhealthDeductionCents = Math.min(rawPhilHealthRateCents, balanceAfterSeniorPwdCents);

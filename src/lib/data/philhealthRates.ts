@@ -20,6 +20,37 @@ export interface CaseRateMatchResult {
   caseRate?: PhilHealthCaseRate;
 }
 
+/** Hospital codes from Circular 2026-0005. These are guidance, never a blanket deduction. */
+export const HOSPITAL_MATERNITY_CODE_GUIDE = [
+  {
+    code: 'NSD01',
+    setting: 'Level 1 to 3 hospitals',
+    rate: 29000,
+    sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0005.pdf',
+  },
+  {
+    code: '59513',
+    setting: 'Cesarean section, primary, hospital',
+    rate: 58000,
+    sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0005.pdf',
+  },
+  {
+    code: '59514',
+    setting: 'Cesarean delivery, hospital',
+    rate: 58000,
+    sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0005.pdf',
+  },
+  {
+    code: '59620',
+    setting: 'Cesarean after attempted vaginal delivery and a previous cesarean, hospital',
+    rate: 62000,
+    sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0005.pdf',
+  },
+] as const;
+
+export const MATERNITY_CODE_GUIDE_NOTE =
+  'Circular 2026-0005 lists these hospital codes separately. A generic cesarean or vaginal-delivery label is not one of those codes, and birthing-home rates can differ. Ask the hospital for the code on the bill.';
+
 export const PHILHEALTH_CIRCULAR_REF = 'PhilHealth Circular No. 2024-0037';
 export const PHILHEALTH_BENEFITS_URL = 'https://www.philhealth.gov.ph/benefits/';
 
@@ -207,7 +238,7 @@ export const PHILHEALTH_CASE_RATES: PhilHealthCaseRate[] = [
       'emergency cs',
       'elective cs',
     ],
-    notes: 'Increased from ₱19,000 to ₱30,000 under recent revisions',
+    notes: 'Generic CS-01 label, not hospital codes 59513, 59514, or 59620. Planning benchmark only.',
   },
 
   // 8. Normal Spontaneous Delivery (NSD)
@@ -230,7 +261,7 @@ export const PHILHEALTH_CASE_RATES: PhilHealthCaseRate[] = [
       'maternity delivery',
       'nanganak',
     ],
-    notes: 'Basic maternal care delivery package',
+    notes: 'Generic NSD-01 label. Circular 2026-0005 lists NSD01 at a different hospital rate. Planning benchmark only.',
   },
 
   // 9. Hemodialysis
@@ -251,7 +282,7 @@ export const PHILHEALTH_CASE_RATES: PhilHealthCaseRate[] = [
       'hd session',
       'blood filtration dialysis',
     ],
-    notes: 'PhilHealth Circular No. 2024-0023: ₱6,350 per session, up to 156 sessions/year',
+    notes: 'PhilHealth benefits table: ₱6,350 per session. That table also describes a 90-day yearly limit, with one session counted as one day. A 156-session year was not confirmed there.',
   },
 
   // 10. Peritoneal Dialysis
@@ -933,8 +964,8 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
     amountMinimum: 865000,
     amountMaximum: 2146000,
     keywords: ['kidney transplantation', 'kidney transplant', 'renal transplantation', 'renal transplant'],
-    notes: 'Rates vary by living or deceased donor, surgery, and immunosuppression regimen.',
-    sourceUrl: PHILHEALTH_BENEFITS_URL,
+    notes: 'The public benefits table lists living and deceased donor rates by surgery and regimen. Circular 2026-0019 may revise them 15 days after publication. Guidance only, not a bill deduction.',
+    sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0019.pdf',
   },
   {
     id: 'cabg',
@@ -943,8 +974,8 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
     amountMinimum: 660000,
     amountMaximum: 960000,
     keywords: ['coronary artery bypass graft', 'cabg', 'coronary bypass'],
-    notes: 'Risk group and eligibility are determined by the contracted cardiac team.',
-    sourceUrl: PHILHEALTH_BENEFITS_URL,
+    notes: 'The public benefits table lists standard and expanded risk. Circular 2026-0020 may revise open-heart packages 15 days after publication. Guidance only, not a bill deduction.',
+    sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf',
   },
   {
     id: 'tetralogy_of_fallot',
@@ -953,8 +984,8 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
     amountMinimum: 614000,
     amountMaximum: 614000,
     keywords: ['tetralogy of fallot', 'tof', 'blue baby syndrome'],
-    notes: 'Pediatric package with age, cardiology, diagnostic, and procedure criteria.',
-    sourceUrl: PHILHEALTH_BENEFITS_URL,
+    notes: 'The public benefits table lists ₱614,000 for total correction of tetralogy of Fallot. Circular 2026-0020 may revise this 15 days after publication. Guidance only, not a bill deduction.',
+    sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf',
   },
   {
     id: 'ventricular_septal_defect',
@@ -963,8 +994,8 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
     amountMinimum: 498000,
     amountMaximum: 614000,
     keywords: ['ventricular septal defect', 'vsd', 'ventricular septal closure'],
-    notes: 'Pediatric package; amount varies when severe pulmonary stenosis is present.',
-    sourceUrl: PHILHEALTH_BENEFITS_URL,
+    notes: 'The public benefits table lists ₱498,000, or ₱614,000 with severe pulmonary stenosis. Circular 2026-0020 may revise this 15 days after publication. Guidance only, not a bill deduction.',
+    sourceUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0020.pdf',
   },
   {
     id: 'peritoneal_dialysis',
@@ -973,10 +1004,13 @@ export const PHILHEALTH_Z_BENEFITS: PhilHealthZBenefitPackage[] = [
     amountMinimum: 389640,
     amountMaximum: 1269000,
     keywords: ['peritoneal dialysis', 'pd first', 'capd', 'automated peritoneal dialysis', 'apd'],
-    notes: 'Circular 2024-0036 replaced the former PD First annual package with age- and regimen-based rates. Ancillary benefits may also apply.',
-    sourceUrl: 'https://www.philhealth.gov.ph/circulars/2024/PC2024-0036.pdf',
+    notes: 'The public benefits table lists adult and pediatric peritoneal dialysis by bag regimen. This is guidance only and is not a bill deduction.',
+    sourceUrl: 'https://www.philhealth.gov.ph/benefits/',
   },
 ];
+
+export const Z_PACKAGE_TRANSITION_NOTE =
+  'Circular 2026-0019 for kidney transplantation and Circular 2026-0020 for open-heart surgery take effect 15 days after publication. This app does not state a confirmed publication date. Ask the contracted hospital whether the revision is in force and which rate, risk group, and tranche apply.';
 
 /** Return the most specific Z Benefit package named in a diagnosis. */
 export function matchPhilHealthZBenefit(diagnosis?: string): PhilHealthZBenefitPackage | undefined {
@@ -1058,12 +1092,15 @@ export function matchPhilHealthCaseRate(
       // Sort candidates by keyword length descending (most specific phrase wins, e.g. "severe dengue" over "dengue")
       candidates.sort((a, b) => b.keywordLength - a.keywordLength);
       const best = candidates[0];
+      const confirmedSession = best.caseRate.id === 'hemodialysis_session';
 
       return {
         rate: best.caseRate.rate,
         matchedName: best.caseRate.name,
-        isEstimated: false,
-        note: `Official PhilHealth Case Rate per ${PHILHEALTH_CIRCULAR_REF}`,
+        isEstimated: !confirmedSession,
+        note: confirmedSession
+          ? 'PhilHealth benefits table: ₱6,350 per hemodialysis session. Ask the dialysis unit which yearly limit applies. That table also describes a 90-day limit, with one session counted as one day.'
+          : `Planning benchmark of ₱${best.caseRate.rate.toLocaleString('en-PH')} for ${best.caseRate.name}. This is not an official case-rate deduction. Ask the hospital billing desk for the procedure code and the amount on the bill.`,
         caseRate: best.caseRate,
       };
     }
@@ -1075,9 +1112,9 @@ export function matchPhilHealthCaseRate(
       case 'dialysis':
         return {
           rate: 6350,
-          matchedName: 'Hemodialysis (Benchmark: ₱6,350/session)',
-          isEstimated: true,
-          note: 'Benchmark rate per hemodialysis session under PhilHealth Circular 2024-0023',
+          matchedName: 'Hemodialysis (₱6,350/session)',
+          isEstimated: false,
+          note: 'PhilHealth benefits table: ₱6,350 per hemodialysis session. Ask the dialysis unit which yearly limit applies. That table also describes a 90-day limit, with one session counted as one day.',
         };
 
       case 'chemotherapy':

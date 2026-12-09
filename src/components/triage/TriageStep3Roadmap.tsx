@@ -23,7 +23,7 @@ import { MALASAKIT_CENTERS_DIRECTORY } from '@/lib/data/malasakitCenters';
 import { parseDialableNumber } from '@/lib/phoneUtils';
 import { DOCUMENT_SLOTS } from '@/lib/documentVault';
 
-import { matchPhilHealthZBenefit } from '@/lib/data/philhealthRates';
+import { matchPhilHealthZBenefit, Z_PACKAGE_TRANSITION_NOTE } from '@/lib/data/philhealthRates';
 import { CANCER_ASSISTANCE_FUND, getCancerAssistanceFundSitesForLocation } from '@/lib/data/cancerAssistanceFund';
 
 // The triage engine provides Taglish and English program advice.
@@ -120,12 +120,12 @@ const copy = {
     en: "for eligible services. An access site assesses each request under program rules and available funds.",
   },
   regionalSites: {
-    taglish: 'Mga site sa inyong rehiyon:',
-    cebuano: "Mga site sa inyong rehiyon:",
-    hil: "Mga lugar nga nagaserbisyo sa inyo rehiyon:",
-    war: "Mga pasilidad nga nakalista ha iyo rehiyon:",
-    ilocano: "Dagiti site iti rehionyo:",
-    en: 'Sites listed for your region:',
+    taglish: 'Mga pangalan sa 2025 locator para sa rehiyon, hindi kumpirmadong kasalukuyan:',
+    cebuano: "Mga ngalan sa 2025 locator para sa rehiyon, dili pa kumpirmado nga kasamtangan:",
+    hil: "Mga ngalan sa 2025 locator para sa rehiyon, wala pa nakumpirma nga subong:",
+    war: "Mga ngaran ha 2025 locator para ha rehiyon, diri pa nakumpirma nga yana:",
+    ilocano: "Dagiti nagan iti 2025 locator para iti rehion, saan pay a napasingkedan a agdama:",
+    en: '2025 locator names for your region, not confirmed as current:',
   },
   dohLocator: {
     taglish: 'Buksan ang DOH site locator',
@@ -176,12 +176,12 @@ const copy = {
     en: "Request an itemized list of any uncovered items.",
   },
   hemodialysis: {
-    taglish: '₱6,350 bawat hemodialysis session, hanggang 156 sessions kada taon sa ilalim ng Circular 2024-0023. Ipa-confirm sa dialysis unit ang aprubadong limit at ang mga supply na kasama.',
-    cebuano: "₱6,350 matag sesyon sa hemodialysis, hangtod 156 ka sesyon kada tuig sumala sa Circular 2024-0023. Ipakumpirma sa dialysis unit ang aprubadong limitasyon ug unsang mga suplay ang apil.",
-    hil: "₱6,350 kada sesyon sang hemodialysis, tubtob 156 ka sesyon kada tuig suno sa Circular 2024-0023. Ipakumpirma sa dialysis unit ang gin-aprobahan nga limitasyon kag ang mga suplay nga nalakip.",
-    war: "₱6,350 kada sesyon han hemodialysis, tubtob 156 nga sesyon kada tuig sumala han Circular 2024-0023. Pakianhi an dialysis unit mahitungod han aprubado nga limitasyon ngan han mga suplay nga sakop.",
-    ilocano: "₱6,350 iti tunggal sesion ti hemodialysis, agingga iti 156 a sesion kada tawen sigun iti Circular 2024-0023. Ipakumpirma iti dialysis unit ti napalubosan a limit ken dagiti suplay a nairaman.",
-    en: '₱6,350 per hemodialysis session, up to 156 sessions a year under Circular 2024-0023. Ask the dialysis unit to confirm the approved limit and which supplies are included.',
+    taglish: '₱6,350 bawat hemodialysis session sa PhilHealth benefits table. Inilalarawan din ng table ang 90-araw na limit, isang araw bawat session. Ipa-confirm sa dialysis unit ang umiiral na limit at ang mga supply na kasama.',
+    cebuano: "₱6,350 matag sesyon sa hemodialysis sa PhilHealth benefits table. Ang table naghulagway usab og 90 ka adlaw nga limit, usa ka adlaw matag sesyon. Ipakumpirma sa dialysis unit ang kasamtangang limit ug ang mga suplay nga apil.",
+    hil: "₱6,350 kada sesyon sang hemodialysis sa PhilHealth benefits table. Ang table naglaragway man sang 90 ka adlaw nga limit, isa ka adlaw kada sesyon. Ipakumpirma sa dialysis unit ang nagaluntad nga limit kag ang mga suplay nga nalakip.",
+    war: "₱6,350 kada sesyon han hemodialysis ha PhilHealth benefits table. An table naglaladawan gihapon hin 90 ka adlaw nga limit, usa ka adlaw kada sesyon. Pakianhi an dialysis unit mahitungod han nag-eeksister nga limit ngan han mga suplay nga sakop.",
+    ilocano: "₱6,350 iti tunggal sesion ti hemodialysis iti PhilHealth benefits table. Iladawan met ti table ti 90 nga aldaw a limit, maysa nga aldaw iti tunggal sesion. Ipakumpirma iti dialysis unit ti agdama a limit ken dagiti suplay a nairaman.",
+    en: '₱6,350 per hemodialysis session on the PhilHealth benefits table. That table also describes a 90-day limit, with one session counted as one day. Ask the dialysis unit which limit applies and which supplies are included.',
   },
   dialysisSupplies: {
     taglish: 'Ipa-check kung may dokumentadong kakulangan sa EPO, dialyzer, iron sucrose, o iba pang reseta. Itanong sa Malasakit, PCSO, o DSWD kung may tulong para rito.',
@@ -872,12 +872,12 @@ const copy = {
     en: "PhilHealth Case Rates:",
   },
   caseRatesDesc: {
-    taglish: "Awtomatikong statutory deduction sa bill bago kwentahin ang anumang diskwento o bayarin.",
-    cebuano: "Ibawas kini sumala sa balaod sa dili pa kwentahon ang ubang diskwento o bayranan.",
-    hil: "Bawason ini suno sa layi antes kuwentahon ang iban nga diskwento ukon balayran.",
-    war: "Ini an ibanan sumala han balaod antes kwentahon an iba nga diskwento o bayranon.",
-    ilocano: "Maikkat daytoy sigun iti linteg sakbay ti panangkuenta iti dadduma a diskuento wenno bayadan.",
-    en: "The statutory deduction applies before calculating any discounts or charges.",
+    taglish: "Itanong sa billing desk ang case rate sa bill. Hindi ibinabawas dito ang hindi kumpirmadong preset. Ang Senior at PWD relief ang unang kinukuwenta.",
+    cebuano: "Pangutan-a ang billing desk sa case rate sa bill. Dili ibawas dinhi ang wala nakumpirma nga preset. Una kuwentahon ang Senior ug PWD relief.",
+    hil: "Pamangkuta ang billing desk sang case rate sa bill. Indi ibuhin diri ang wala nakumpirma nga preset. Una kuwentahon ang Senior kag PWD relief.",
+    war: "Pakiana ha billing desk an case rate ha bill. Diri ibabawas dinhi an diri pa nakumpirma nga preset. Una kuwentahon an Senior ngan PWD relief.",
+    ilocano: "Saludsodem ti billing desk ti case rate iti bill. Saan a maikkat ditoy ti saan a napasingkedan a preset. Umuna a makuenta ti Senior ken PWD relief.",
+    en: "Ask the billing desk for the case rate on the bill. This estimate does not deduct an unverified preset. Senior and PWD relief is calculated first.",
   },
   seniorDiscountTitle: {
     taglish: "Senior/PWD 20% + 12% VAT Exemption:",
@@ -1109,7 +1109,7 @@ export function SpecialtyBenefitGuidanceCards({
           <h3 className="text-sm font-bold text-blue-950">PhilHealth Z-Benefit</h3>
           <p className="text-xs leading-relaxed text-blue-950">
             {matchedZBenefit
-              ? `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. ${copy.cancerMatched[language]}`
+              ? `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. ${copy.cancerMatched[language]}${['kidney_transplant', 'cabg', 'tetralogy_of_fallot', 'ventricular_septal_defect'].includes(matchedZBenefit.id) ? ` ${Z_PACKAGE_TRANSITION_NOTE}` : ''}`
               : copy.cancerUnmatched[language]}
           </p>
         </section>
@@ -1124,7 +1124,7 @@ export function SpecialtyBenefitGuidanceCards({
           {accessSites.length > 0 && (
             <p className="text-xs leading-relaxed text-emerald-950">
               {copy.regionalSites[language]}{' '}
-              {accessSites.map((site) => site.hospitalName).join(', ')}
+              {accessSites.map((site) => site.in2025Locator ? site.hospitalName : `${site.hospitalName} (not in the 2025 locator)`).join(', ')}
             </p>
           )}
           <a

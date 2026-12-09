@@ -8,6 +8,7 @@ export interface CAFAccessSite {
   islandGroup: CAFIslandGroup;
   city: string;
   contactDesk: string;
+  in2025Locator: boolean;
 }
 
 export interface CAFRequiredDocument {
@@ -19,8 +20,8 @@ export interface CAFRequiredDocument {
 export const CANCER_ASSISTANCE_FUND = {
   statutoryBasis: 'Republic Act No. 11215, the National Integrated Cancer Control Act',
   statutoryBasisUrl: 'https://elibrary.judiciary.gov.ph/thebookshelf/showdocs/2/86444',
-  annualAssistanceLimitPerPatient: 150000,
-  annualAssistanceLimitLabel: 'Up to ₱150,000 per patient per year',
+  annualAssistanceLimitPerPatient: null,
+  annualAssistanceLimitLabel: 'Ask the access-site desk what amount, if any, applies. RA 11215 does not state a peso ceiling, and this app has no current DOH issuance for one.',
   coveredUses: [
     'Eligible cancer diagnostics and laboratory services',
     'Eligible chemotherapy, immunotherapy, and other cancer treatment services',
@@ -29,8 +30,9 @@ export const CANCER_ASSISTANCE_FUND = {
   applicationNote:
     'Applications are assessed by a participating access site. Assistance depends on covered services, program rules, and available funds. It is not an automatic cash grant.',
   accessSiteLocatorUrl: 'https://tinyurl.com/CAF-Access-Sites',
-  accessSiteSnapshotAsOf: '2026-07-06',
-  accessSiteSnapshotSourceUrl: 'https://www.pna.gov.ph/index.php/articles/1278737',
+  accessSiteSnapshotAsOf: '2025 locator',
+  accessSiteSnapshotSourceUrl: 'https://tinyurl.com/CAF-Access-Sites',
+  accessSiteSnapshotNote: 'The linked locator has been described as a 2025 list of 34 sites. It is a historical reference, not proof of current participation. Two app entries were not in that list. Omission is not proof a site stopped.',
 } as const;
 
 const DEFAULT_CAF_CONTACT_DESK =
@@ -42,9 +44,10 @@ function site(
   region: string,
   regionCode: string,
   islandGroup: CAFIslandGroup,
-  city: string
+  city: string,
+  in2025Locator = true
 ): CAFAccessSite {
-  return { id, hospitalName, region, regionCode, islandGroup, city, contactDesk: DEFAULT_CAF_CONTACT_DESK };
+  return { id, hospitalName, region, regionCode, islandGroup, city, contactDesk: DEFAULT_CAF_CONTACT_DESK, in2025Locator };
 }
 
 /**
@@ -72,7 +75,7 @@ export const DOH_CAF_ACCESS_SITES: CAFAccessSite[] = [
   site('dpjg', 'Dr. Paulino J. Garcia Memorial Research and Medical Center', 'Central Luzon', 'III', 'Luzon', 'Cabanatuan City'),
   site('bghmc-car', 'Baguio General Hospital and Medical Center', 'Cordillera Administrative Region', 'CAR', 'Luzon', 'Baguio City'),
   site('batmc', 'Batangas Medical Center', 'CALABARZON', 'IV-A', 'Luzon', 'Batangas City'),
-  site('omph', 'Oriental Mindoro Provincial Hospital', 'MIMAROPA', 'IV-B', 'Luzon', 'Calapan City'),
+  site('omph', 'Oriental Mindoro Provincial Hospital', 'MIMAROPA', 'IV-B', 'Luzon', 'Calapan City', false),
   site('brhmc', 'Bicol Regional Hospital and Medical Center', 'Bicol Region', 'V', 'Luzon', 'Legazpi City'),
   site('bmc', 'Bicol Medical Center', 'Bicol Region', 'V', 'Luzon', 'Naga City'),
   site('wvsmc', 'Western Visayas Medical Center', 'Western Visayas', 'VI', 'Visayas', 'Iloilo City'),
@@ -85,7 +88,7 @@ export const DOH_CAF_ACCESS_SITES: CAFAccessSite[] = [
   site('spmc', 'Southern Philippines Medical Center', 'Davao Region', 'XI', 'Mindanao', 'Davao City'),
   site('nmmc', 'Northern Mindanao Medical Center', 'Northern Mindanao', 'X', 'Mindanao', 'Cagayan de Oro City'),
   site('apmc', 'Amai Pakpak Medical Center', 'Northern Mindanao', 'X', 'Mindanao', 'Marawi City'),
-  site('dopmp', 'Democrito O. Plaza Memorial Provincial Hospital', 'Caraga', 'XIII', 'Mindanao', 'Prosperidad'),
+  site('dopmp', 'Democrito O. Plaza Memorial Provincial Hospital', 'Caraga', 'XIII', 'Mindanao', 'Prosperidad', false),
   site('crmc', 'Cotabato Regional and Medical Center', 'SOCCSKSARGEN', 'XII', 'Mindanao', 'Cotabato City'),
   site('cotansan', 'Cotabato Sanitarium and General Hospital', 'SOCCSKSARGEN', 'XII', 'Mindanao', 'Sultan Kudarat'),
 ];

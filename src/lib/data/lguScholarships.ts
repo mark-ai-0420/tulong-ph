@@ -46,6 +46,25 @@ export const LGU_SCHOLARSHIP_REGIONS = [
 
 const verifiedAsOf = '2026-10-21';
 
+export type ScholarshipListingStatus = 'category_terms' | 'historical_report' | 'inquiry';
+
+const CATEGORY_TERM_LISTINGS = new Set(['qc-scholarship-program', 'south-cotabato-kpsgiap']);
+const HISTORICAL_REPORT_LISTINGS = new Set([
+  'bulacan-tulong-pang-edukasyon',
+  'iloilo-isip',
+  'zamboanga-agriculture-scholarship',
+  'davao-city-step',
+  'laguna-iskolar-ng-laguna',
+  'negros-occidental-nosp',
+  'cagayan-de-oro-city-scholarship',
+]);
+
+export function scholarshipListingStatus(id: string): ScholarshipListingStatus {
+  if (CATEGORY_TERM_LISTINGS.has(id)) return 'category_terms';
+  if (HISTORICAL_REPORT_LISTINGS.has(id)) return 'historical_report';
+  return 'inquiry';
+}
+
 export const lguScholarshipPrograms: LGUScholarshipProgram[] = [
   {
     id: 'qc-scholarship-program',
@@ -100,7 +119,7 @@ export const lguScholarshipPrograms: LGUScholarshipProgram[] = [
     jurisdiction: 'province',
     region: 'Region II (Cagayan Valley)',
     province: 'Isabela',
-    grantAmountPerSemOrYear: 'The provincial office lists tuition support of up to PHP 3,000 per semester at ISU and partner colleges, with up to PHP 3,000 in miscellaneous-fee support for agriculture-related courses. Other categories vary.',
+    grantAmountPerSemOrYear: 'Ask the BRO Office for the current category and amount. This listing does not state a confirmed grant.',
     eligibilityHighlights: [
       'The regular scholarship is for children of small farmers, with one scholar supported per farming family.',
       'Academic and non-academic college tracks are listed by the provincial program.',
@@ -221,7 +240,7 @@ export const lguScholarshipPrograms: LGUScholarshipProgram[] = [
     jurisdiction: 'province',
     region: 'Region VII (Central Visayas)',
     province: 'Cebu',
-    grantAmountPerSemOrYear: 'The 2026 program launch lists PHP 10,000 for each deserving college student and 5,900 slots for the season.',
+    grantAmountPerSemOrYear: 'A 2026 launch notice is not proof the call is still open. Ask the province for the current amount and number of slots.',
     eligibilityHighlights: ['For continued eligibility, scholars must maintain at least an 85 percent grade average and enroll in a four-year program at a public higher education institution. Initial selection criteria vary by call.'],
     requiredDocuments: ['The launch article does not list initial application documents. Confirm the current checklist with the Cebu Provincial School Board.'],
     officeName: 'Cebu Provincial Government, Provincial School Board',
@@ -425,9 +444,9 @@ const localizedDetails: Record<string, Record<RegionalLanguage, LGUScholarshipLo
     ilocano: { grant: 'Agduduma ti grant segun iti category ken agdama a panangawis ti probinsia. Pasingkedan iti PYESDO ti gatad.', eligibility: 'Mabalin nga agaplikar dagiti college ken senior high school nga estudyante ken dagiti prayoridad a sektor kas iti PWD, annak ti solo parent, Indigenous Peoples, ken student-athletes. Adda pay pagalagadan iti tunggal category.', documents: 'Isagana ti application form, kabaruan a grado, good moral certificate, pammaneknek ti enrollment, dokumento ti kita ti nagannak wenno guardian, pammaneknek ti residency wenno voter record, PSA birth certificate, ken 2x2 a retrato. Pasingkedan iti PYESDO dagiti sabali a kasapulan.', applicationPeriod: 'Sukisoken ti PYESDO para iti agdama a cycle. Awan ti deadline a nailista iti service page.' },
   },
   'isabela-bro-ed': {
-    taglish: { grant: 'Ayon sa provincial office, hanggang PHP 3,000 tuition kada semester sa ISU at partner colleges, at hanggang PHP 3,000 miscellaneous fees para sa agriculture-related courses. Nag-iiba ang ibang category.', eligibility: 'Para sa mga anak ng small farmers ang regular scholarship, isang scholar bawat pamilyang magsasaka. May academic at non-academic college tracks.', documents: 'Magtanong sa BRO-Ed office para sa kasalukuyang application form at kumpletong listahan ng dokumento.', applicationPeriod: 'Magtanong sa BRO Office tungkol sa susunod na schedule at available na category.' },
-    cebuano: { grant: 'Sumala sa provincial office, hangtod PHP 3,000 ang tuition matag semester sa ISU ug partner colleges, ug hangtod PHP 3,000 para sa miscellaneous fees sa agriculture-related nga kurso. Lahi-lahi ang ubang category.', eligibility: 'Para kini sa mga anak sa gagmayng mag-uuma, usa ka scholar matag pamilya sa mag-uuma. Adunay academic ug non-academic nga college track.', documents: 'Pangutan-a ang BRO-Ed office alang sa kasamtangang application form ug kompleto nga listahan sa dokumento.', applicationPeriod: 'Pangutan-a ang BRO Office bahin sa sunod nga schedule ug anaa nga category.' },
-    ilocano: { grant: 'Segun iti provincial office, agingga PHP 3,000 ti tuition iti tunggal semester iti ISU ken partner colleges, ken agingga PHP 3,000 para kadagiti miscellaneous fees dagiti agriculture-related a kurso. Agduduma dagiti sabali a category.', eligibility: 'Para kadagiti annak dagiti babassit a mannalon ti regular scholarship, maysa a scholar iti tunggal pamilya. Adda academic ken non-academic a college track.', documents: 'Saludsoden ti BRO-Ed office maipapan iti agdama nga application form ken kompleto a listaan dagiti dokumento.', applicationPeriod: 'Saludsoden ti BRO Office maipapan iti sumaruno a schedule ken available a category.' },
+    taglish: { grant: 'Magtanong sa BRO Office para sa kasalukuyang category at halaga. Walang kumpirmadong grant sa listahang ito.', eligibility: 'Para sa mga anak ng small farmers ang regular scholarship, isang scholar bawat pamilyang magsasaka. May academic at non-academic college tracks.', documents: 'Magtanong sa BRO-Ed office para sa kasalukuyang application form at kumpletong listahan ng dokumento.', applicationPeriod: 'Magtanong sa BRO Office tungkol sa susunod na schedule at available na category.' },
+    cebuano: { grant: 'Pangutan-a ang BRO Office alang sa kasamtangang category ug kantidad. Walay nakumpirma nga grant niini nga listahan.', eligibility: 'Para kini sa mga anak sa gagmayng mag-uuma, usa ka scholar matag pamilya sa mag-uuma. Adunay academic ug non-academic nga college track.', documents: 'Pangutan-a ang BRO-Ed office alang sa kasamtangang application form ug kompleto nga listahan sa dokumento.', applicationPeriod: 'Pangutan-a ang BRO Office bahin sa sunod nga schedule ug anaa nga category.' },
+    ilocano: { grant: 'Saludsoden ti BRO Office ti agdama a category ken gatad. Awan ti napasingkedan a grant iti daytoy a listaan.', eligibility: 'Para kadagiti annak dagiti babassit a mannalon ti regular scholarship, maysa a scholar iti tunggal pamilya. Adda academic ken non-academic a college track.', documents: 'Saludsoden ti BRO-Ed office maipapan iti agdama nga application form ken kompleto a listaan dagiti dokumento.', applicationPeriod: 'Saludsoden ti BRO Office maipapan iti sumaruno a schedule ken available a category.' },
   },
   'bulacan-tulong-pang-edukasyon': {
     taglish: { grant: 'Sa February 2026 payout report, PHP 3,000 ang para sa state universities, colleges at public senior high schools, at PHP 3,500 sa private institutions. Kumpirmahin ang halaga sa susunod na call.', eligibility: 'Para ito sa Bulakenyo students at iba pang education-related applicant groups. Iniulat ang payout sa public at private colleges, universities, at senior high schools.', documents: 'Ihanda ang request letter para sa Gobernador, completed application form na may 2x2 photo, enrollment o registration proof, at latest grades. Tingnan ang kasalukuyang citizen charter para sa dagdag na requirement.', applicationPeriod: 'Tapos na ang payout na iniulat noong February 2026. Tingnan ang provincial site para sa susunod na call.' },
@@ -455,9 +474,9 @@ const localizedDetails: Record<string, Record<RegionalLanguage, LGUScholarshipLo
     ilocano: { grant: 'Iti 2024 provincial report, PHP 3,500 ti monthly stipend, PHP 3,000 a learning-resource aid iti tunggal semester, ken PHP 5,000 a thesis wenno research allowance para kadagiti graduating scholars. Pasingkedan dagiti agdama a rates.', eligibility: 'Para kadagiti maikari ken marigrigat a senior high graduates nga agadal iti state college wenno university iti Iloilo. Iti 2024 call, kasapulan ti pudno a panagnaed iti Iloilo ken SHS GWA a saan a bumaba iti 90 percent.', documents: 'Isagana ti application form, SHS Form 138, pammaneknek ti kita, barangay residency certificate, ken balido a school ID nga addaan retrato ken pirma.', applicationPeriod: 'Naserraan ti linked call idi July 2024. Kitaen ti provincial website para iti sumaruno a panagawat.' },
   },
   'cebu-cp-gifts': {
-    taglish: { grant: 'Sa 2026 program launch, PHP 10,000 ang nakalistang tulong bawat deserving college student at may 5,900 slots para sa season.', eligibility: 'Para sa pagpapatuloy ng scholarship, kailangan ng hindi bababa sa 85 percent na grade average at apat-na-taong kurso sa public higher education institution. Nag-iiba ang unang pagpili bawat call.', documents: 'Hindi nakalista sa launch article ang unang application documents. Kumpirmahin sa Cebu Provincial School Board ang checklist.', applicationPeriod: 'Inanunsyo ang bagong season noong June 2026. Kumpirmahin kung bukas pa at ang susunod na deadline.' },
-    cebuano: { grant: 'Sa paglunsad sa programa sa 2026, PHP 10,000 ang gilista nga tabang matag deserving college student ug adunay 5,900 ka slots alang sa season.', eligibility: 'Para makapadayon, kinahanglan og grado nga labing menos 85 percent ug upat ka tuig nga kurso sa public higher education institution. Magkalahi ang unang pagpili matag call.', documents: 'Wala gilista sa launch article ang unang application documents. Kumpirmaha sa Cebu Provincial School Board ang checklist.', applicationPeriod: 'Gipahibalo ang bag-ong season niadtong June 2026. Kumpirmaha kon bukas pa ug unsa ang sunod nga deadline.' },
-    ilocano: { grant: 'Iti pannaka-irugi ti programa idi 2026, nailista ti PHP 10,000 a tulong iti tunggal deserving college student ken adda 5,900 a slots para iti season.', eligibility: 'Tapno agtultuloy, kasapulan ti grado a saan a bumaba iti 85 percent ken uppat a tawen a kurso iti public higher education institution. Agduduma ti umuna a panangpili iti tunggal call.', documents: 'Saan a nailista iti launch article dagiti umuna nga application documents. Pasingkedan iti Cebu Provincial School Board ti checklist.', applicationPeriod: 'Naipakaammo ti baro a season idi June 2026. Pasingkedan no silulukat pay ken ti sumaruno a deadline.' },
+    taglish: { grant: 'May launch notice noong 2026, pero hindi ito patunay na bukas ang call. Magtanong sa probinsiya para sa kasalukuyang halaga at slots.', eligibility: 'Para sa pagpapatuloy ng scholarship, kailangan ng hindi bababa sa 85 percent na grade average at apat-na-taong kurso sa public higher education institution. Nag-iiba ang unang pagpili bawat call.', documents: 'Hindi nakalista sa launch article ang unang application documents. Kumpirmahin sa Cebu Provincial School Board ang checklist.', applicationPeriod: 'Inanunsyo ang bagong season noong June 2026. Kumpirmahin kung bukas pa at ang susunod na deadline.' },
+    cebuano: { grant: 'Adunay launch notice sa 2026, apan dili kini pamatuod nga bukas ang call. Pangutan-a ang probinsiya alang sa kasamtangang kantidad ug slots.', eligibility: 'Para makapadayon, kinahanglan og grado nga labing menos 85 percent ug upat ka tuig nga kurso sa public higher education institution. Magkalahi ang unang pagpili matag call.', documents: 'Wala gilista sa launch article ang unang application documents. Kumpirmaha sa Cebu Provincial School Board ang checklist.', applicationPeriod: 'Gipahibalo ang bag-ong season niadtong June 2026. Kumpirmaha kon bukas pa ug unsa ang sunod nga deadline.' },
+    ilocano: { grant: 'Adda launch notice idi 2026, ngem saan a pammaneknek a silulukat ti call. Saludsoden ti probinsia ti agdama a gatad ken slots.', eligibility: 'Tapno agtultuloy, kasapulan ti grado a saan a bumaba iti 85 percent ken uppat a tawen a kurso iti public higher education institution. Agduduma ti umuna a panangpili iti tunggal call.', documents: 'Saan a nailista iti launch article dagiti umuna nga application documents. Pasingkedan iti Cebu Provincial School Board ti checklist.', applicationPeriod: 'Naipakaammo ti baro a season idi June 2026. Pasingkedan no silulukat pay ken ti sumaruno a deadline.' },
   },
   'northern-samar-nursing-scholarship': {
     taglish: { grant: 'Saklaw sa provincial ordinance ang tuition, school fees, clinical needs, lodging, books, uniforms, transport, at iba pang aprubadong gastos. Kumpirmahin ang kasalukuyang limit.', eligibility: 'Para sa kwalipikado at indigent na residente ng Northern Samar na nag-aaral ng nursing, pati graduates na nagre-review. May academic rules at return-of-service obligation.', documents: 'Hindi ibinigay ng ordinance ang kasalukuyang checklist. Magtanong sa Provincial Scholarship Secretariat.', applicationPeriod: 'Walang kasalukuyang call na napatunayan. Tingnan sa provincial government.' },
