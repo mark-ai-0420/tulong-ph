@@ -47,13 +47,13 @@ export function ScholarshipCalendarCard({ language = 'taglish' }: { language?: L
         const schedule = entry.mode === 'year_round' && entry.typicalMonths.length
           ? `${tl ? 'Recent local cycle' : 'Recent local cycle'}: ${months}`
           : months;
-        return <li key={entry.id} className="grid min-w-0 gap-2 border-l-2 border-blue-100 pl-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-4">
+        return <li key={entry.id} className="grid min-w-0 gap-2 border-l-2 border-blue-100 pl-4">
           <div className="min-w-0">
             <h3 className="break-words text-sm font-semibold text-slate-900">{entry.name}</h3>
             <p className="mt-1 text-xs text-slate-600">{tl ? 'Karaniwang panahon' : 'Typical timing'}: {schedule}</p>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">{entry.guidance}</p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+          <div className="flex flex-wrap items-center gap-2">
             <span className={`inline-flex min-h-[44px] items-center rounded-full border px-3 py-2 text-xs font-semibold ${statusClass(status)}`}>{statusLabel(entry, status, tl)}</span>
             <a href={entry.portalUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-blue-900 underline focus-ring">
               <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0" />{tl ? 'Opisyal na portal' : 'Official portal'}
