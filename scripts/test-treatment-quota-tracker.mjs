@@ -10,19 +10,21 @@ import {
   createDefaultTreatmentTracker,
   removeSessionEntry,
   resetCalendarYear,
+  treatmentCategoryForCase,
+  withoutMisappliedHemodialysisYear,
 } from '../src/lib/treatmentTracker.ts';
 
 const session = (id, date = '2026-01-01') => ({ id, date, facility: 'City Hospital', notes: '' });
 
-test('hemodialysis starts at 156 sessions and reports remaining quota and projection', () => {
+test('hemodialysis uses the Circular 2024-0023 package year, and a stated quota still projects', () => {
   const tracker = createDefaultTreatmentTracker('hemodialysis', 2026);
-  const calculation = calculateTreatmentQuota({ ...tracker, sessionsCompleted: 42 }, '2026-01-01');
-
+  const packaged = calculateTreatmentQuota({ ...tracker, sessionsCompleted: 42 }, '2026-01-01');
   assert.equal(tracker.annualQuota, 156);
-  assert.equal(calculation.sessionsCompleted, 42);
-  assert.equal(calculation.annualRemaining, 114);
-  assert.equal(calculation.percentUsed, 26.9);
-  assert.match(calculation.projectedExhaustionDate ?? '', /^2026-\d{2}-\d{2}$/);
+  assert.equal(packaged.annualRemaining, 114);
+
+  const stated = calculateTreatmentQuota({ ...tracker, annualQuota: 90, sessionsCompleted: 42 }, '2026-01-01');
+  assert.equal(stated.annualRemaining, 48);
+  assert.match(stated.projectedExhaustionDate ?? '', /^2026-\d{2}-\d{2}$/);
 });
 
 test('chemotherapy cycles default to 12 and calculate remaining cycles', () => {
@@ -32,6 +34,25 @@ test('chemotherapy cycles default to 12 and calculate remaining cycles', () => {
   assert.equal(tracker.annualQuota, 12);
   assert.equal(calculation.annualRemaining, 8);
   assert.equal(calculation.percentUsed, 33.3);
+});
+
+test('a saved 156-session year on peritoneal dialysis is not treated as the hemodialysis package', () => {
+  const saved = {
+    ...createDefaultTreatmentTracker('peritoneal_dialysis', 2026),
+    annualQuota: 156,
+    sessionsCompleted: 4,
+    glValidUntil: '2026-08-01',
+    entries: [session('pd-1')],
+  };
+  const presented = withoutMisappliedHemodialysisYear(saved);
+  assert.equal(presented.annualQuota, null);
+  assert.equal(presented.sessionsCompleted, 4);
+  assert.equal(presented.glValidUntil, '2026-08-01');
+  assert.equal(presented.entries.length, 1);
+  const reset = resetCalendarYear(saved, 2027);
+  assert.equal(reset.annualQuota, null);
+  assert.equal(reset.entries.length, 0);
+  assert.equal(reset.glValidUntil, '2026-08-01');
 });
 
 test('peritoneal dialysis tracks sessions without inventing an annual session quota', () => {
@@ -45,7 +66,7 @@ test('peritoneal dialysis tracks sessions without inventing an annual session qu
 });
 
 test('low quota warning begins at 12 sessions and exhaustion has its own state', () => {
-  const tracker = createDefaultTreatmentTracker('hemodialysis', 2026);
+  const tracker = { ...createDefaultTreatmentTracker('hemodialysis', 2026), annualQuota: 156 };
 
   assert.equal(calculateTreatmentQuota({ ...tracker, sessionsCompleted: 144 }, '2026-01-01').isLowQuotaWarning, true);
   assert.equal(calculateTreatmentQuota({ ...tracker, sessionsCompleted: 143 }, '2026-01-01').isLowQuotaWarning, false);
@@ -208,6 +229,8 @@ async function renderTrackerCard({ savedTracker, medicalCase, language = 'en', r
       createDefaultTreatmentTracker,
       removeSessionEntry,
       resetCalendarYear,
+      treatmentCategoryForCase,
+      withoutMisappliedHemodialysisYear,
     },
     '@/lib/glTracking': { formatDateInput: () => '2026-01-01' },
     '@/lib/storage': {
@@ -249,8 +272,8 @@ test('treatment quota card uses Taglish for Hiligaynon and Waray in all four ale
     { sessionsCompleted: 156, glValidUntil: '2025-12-31', alerts: ['exhausted', 'glExpired'] },
   ];
   for (const { alerts, ...overrides } of cases) {
-    const savedTracker = { ...createDefaultTreatmentTracker('hemodialysis', 2026), ...overrides };
-    const fixture = { savedTracker, medicalCase: { category: 'dialysis' }, todayIso };
+    const savedTracker = { ...createDefaultTreatmentTracker('hemodialysis', 2026), annualQuota: 156, ...overrides };
+    const fixture = { savedTracker, medicalCase: { category: 'dialysis', diagnosis: 'hemodialysis session' }, todayIso };
     const taglish = await renderTrackerCard({ ...fixture, language: 'taglish' });
     const advice = calculateTreatmentQuota(savedTracker, todayIso).alertAdvice;
     const expectedAlerts = alerts.map(key => advice[key].taglish);
@@ -260,6 +283,40 @@ test('treatment quota card uses Taglish for Hiligaynon and Waray in all four ale
       assert.deepEqual(renderedAlerts.map(getTextContent), expectedAlerts, language);
       assert.equal(JSON.stringify(card.tree), JSON.stringify(taglish.tree), language);
     }
+  }
+});
+
+test('a saved tracker stays visible when the current dialysis case is unidentified', async () => {
+  const savedTracker = {
+    ...createDefaultTreatmentTracker('hemodialysis', 2026),
+    annualQuota: 156,
+    sessionsCompleted: 2,
+    glValidUntil: '2026-09-01',
+    entries: [{ id: 'kept', date: '2026-02-01', facility: 'City Hospital', notes: 'morning' }],
+  };
+  const card = await renderTrackerCard({
+    savedTracker,
+    medicalCase: { category: 'dialysis', diagnosis: 'dialysis' },
+  });
+  const text = getTextContent(card.tree);
+  assert.match(text, /City Hospital/);
+  assert.match(text, /GL valid until/);
+  assert.equal(text.includes('2 / 156'), false);
+  assert.equal(text.includes('Circular 2024-0023 package year'), false);
+  assert.equal(getElements(card.tree).some((element) => element.props?.name === 'weeklyCadence'), false);
+  assert.equal(card.writes.length, 0);
+
+  for (const diagnosis of ['awaiting hemodialysis', 'hemodialysis was not performed', 'scheduled hemodialysis', 'cancelled hemodialysis']) {
+    const hidden = await renderTrackerCard({
+      savedTracker,
+      medicalCase: { category: 'hospitalization', diagnosis },
+    });
+    const hiddenText = getTextContent(hidden.tree);
+    assert.match(hiddenText, /City Hospital/, diagnosis);
+    assert.equal(hiddenText.includes('2 / 156'), false, diagnosis);
+    assert.equal(hiddenText.includes('Circular 2024-0023 package year'), false, diagnosis);
+    assert.equal(getElements(hidden.tree).some((element) => element.props?.name === 'weeklyCadence'), false, diagnosis);
+    assert.equal(hidden.writes.length, 0, diagnosis);
   }
 });
 
@@ -287,8 +344,8 @@ test('explicit case category takes precedence over conflicting diagnosis keyword
     medicalCase: { category: 'dialysis', diagnosis: 'Chemotherapy follow-up' },
   });
   const dialysisText = getTextContent(dialysis.tree);
-  assert.match(dialysisText, /Hemodialysis/);
-  assert.match(dialysisText, /0 \/ 156 sessions/);
+  assert.equal(dialysisText.includes('Circular 2024-0023 package year'), false);
+  assert.equal(dialysisText.includes('0 / 156'), false);
 
   const chemotherapy = await renderTrackerCard({
     savedTracker: null,

@@ -14,8 +14,9 @@ test('Test 1: Senior Citizen in Private Hospital (₱100,000, Pneumonia)', () =>
   });
 
   assert.strictEqual(result.totalSeniorPwdRelief, 28571.43);
-  assert.strictEqual(result.philhealthDeductionAmount, 32000);
-  assert.strictEqual(result.netRemainingBalance, 39428.57);
+  assert.strictEqual(result.philhealthDeductionAmount, 0);
+  assert.strictEqual(result.isPhilhealthEstimated, true);
+  assert.strictEqual(result.netRemainingBalance, 71428.57);
   assert.strictEqual(result.isSeniorOrPwdApplied, true);
   assert.strictEqual(result.isNoBalanceBillingEligible, false);
   assert.strictEqual(result.vatExemptSales, 89285.71);
@@ -35,8 +36,9 @@ test('Test 2: Regular patient in Public DOH Hospital (₱50,000, Dengue)', () =>
   });
 
   assert.strictEqual(result.totalSeniorPwdRelief, 0);
-  assert.strictEqual(result.philhealthDeductionAmount, 16000);
-  assert.strictEqual(result.netRemainingBalance, 34000);
+  assert.strictEqual(result.philhealthDeductionAmount, 0);
+  assert.strictEqual(result.isPhilhealthEstimated, true);
+  assert.strictEqual(result.netRemainingBalance, 50000);
   assert.strictEqual(result.isSeniorOrPwdApplied, false);
   assert.strictEqual(result.isNoBalanceBillingEligible, false);
   assert.strictEqual(result.balanceAfterSeniorPwd, 50000);
@@ -53,8 +55,9 @@ test('Test 3: PWD in Public LGU Hospital (₱60,000, Stroke)', () => {
   });
 
   assert.strictEqual(result.totalSeniorPwdRelief, 12000);
-  assert.strictEqual(result.philhealthDeductionAmount, 38000);
-  assert.strictEqual(result.netRemainingBalance, 10000);
+  assert.strictEqual(result.philhealthDeductionAmount, 0);
+  assert.strictEqual(result.isPhilhealthEstimated, true);
+  assert.strictEqual(result.netRemainingBalance, 48000);
   assert.strictEqual(result.isSeniorOrPwdApplied, true);
   assert.strictEqual(result.isNoBalanceBillingEligible, false);
   assert.strictEqual(result.vatAmountRemoved, 0);
@@ -67,19 +70,19 @@ test('Test 4: Tagalog & acronym keyword matching', () => {
   const pulmonya = matchPhilHealthCaseRate('pulmonya');
   assert.strictEqual(pulmonya.rate, 32000);
   assert.match(pulmonya.matchedName, /Pneumonia/i);
-  assert.strictEqual(pulmonya.isEstimated, false);
+  assert.strictEqual(pulmonya.isEstimated, true);
 
   // "atake sa puso" -> Acute Myocardial Infarction (₱40,000)
   const atake = matchPhilHealthCaseRate('atake sa puso');
   assert.strictEqual(atake.rate, 40000);
   assert.match(atake.matchedName, /Myocardial Infarction/i);
-  assert.strictEqual(atake.isEstimated, false);
+  assert.strictEqual(atake.isEstimated, true);
 
   // "cs delivery" -> Cesarean Section (₱30,000)
   const cs = matchPhilHealthCaseRate('cs delivery');
   assert.strictEqual(cs.rate, 30000);
   assert.match(cs.matchedName, /Cesarean/i);
-  assert.strictEqual(cs.isEstimated, false);
+  assert.strictEqual(cs.isEstimated, true);
 
   // "hemodialysis" -> Hemodialysis (₱6,350)
   const hemo = matchPhilHealthCaseRate('hemodialysis');
@@ -137,8 +140,8 @@ test('Test 5: Boundary conditions', () => {
     isPWD: false,
     diagnosis: 'Pneumonia',
   });
-  assert.strictEqual(smallBillRegular.philhealthDeductionAmount, 20000);
-  assert.strictEqual(smallBillRegular.netRemainingBalance, 0);
+  assert.strictEqual(smallBillRegular.philhealthDeductionAmount, 0);
+  assert.strictEqual(smallBillRegular.netRemainingBalance, 20000);
 
   // Boundary D: Senior with bill smaller than Case Rate after relief
   const smallBillSenior = calculateHospitalBill({
@@ -150,8 +153,8 @@ test('Test 5: Boundary conditions', () => {
   });
   assert.strictEqual(smallBillSenior.totalSeniorPwdRelief, 4285.71);
   assert.strictEqual(smallBillSenior.balanceAfterSeniorPwd, 10714.29);
-  assert.strictEqual(smallBillSenior.philhealthDeductionAmount, 10714.29);
-  assert.strictEqual(smallBillSenior.netRemainingBalance, 0);
+  assert.strictEqual(smallBillSenior.philhealthDeductionAmount, 0);
+  assert.strictEqual(smallBillSenior.netRemainingBalance, 10714.29);
 
   // Boundary E: Bill of ₱1,500,000 -> correct arithmetic
   const largeBill = calculateHospitalBill({
@@ -167,8 +170,8 @@ test('Test 5: Boundary conditions', () => {
   assert.strictEqual(largeBill.seniorPwdDiscountAmount, 267857.14);
   assert.strictEqual(largeBill.totalSeniorPwdRelief, 428571.43);
   assert.strictEqual(largeBill.balanceAfterSeniorPwd, 1071428.57);
-  assert.strictEqual(largeBill.philhealthDeductionAmount, 90100);
-  assert.strictEqual(largeBill.netRemainingBalance, 981328.57);
+  assert.strictEqual(largeBill.philhealthDeductionAmount, 0);
+  assert.strictEqual(largeBill.netRemainingBalance, 1071428.57);
 
   // Boundary F: Public DOH NBB eligibility
   const nbbEligible = calculateHospitalBill({
@@ -181,6 +184,27 @@ test('Test 5: Boundary conditions', () => {
   assert.strictEqual(nbbEligible.isNoBalanceBillingEligible, true);
 });
 
+
+test('a confirmed hemodialysis deduction is capped at the post-relief balance and not at the gross bill', () => {
+  const capped = calculateHospitalBill({
+    totalBill: 8123.45,
+    hospitalType: 'private',
+    isSeniorCitizen: true,
+    isPWD: false,
+    diagnosis: 'hemodialysis',
+    category: 'dialysis',
+  });
+  assert.ok(capped.philhealthDeductionAmount > 0);
+  assert.ok(capped.totalSeniorPwdRelief > 0);
+  assert.ok(6350 > capped.balanceAfterSeniorPwd);
+  assert.ok(6350 < capped.totalBill);
+  assert.strictEqual(capped.philhealthDeductionAmount, capped.balanceAfterSeniorPwd);
+  assert.strictEqual(capped.netRemainingBalance, 0);
+  assert.strictEqual(
+    toCentavos(capped.totalBill) - toCentavos(capped.totalSeniorPwdRelief) - toCentavos(capped.philhealthDeductionAmount),
+    toCentavos(capped.netRemainingBalance),
+  );
+});
 
 test('Test 6: Integer-centavo reconciliation, fractional private bill, capped deduction, zero bill, and DOH indigent/4Ps NBB', () => {
   // Fractional private hospital bill (PHP 12,345.67, Senior Citizen, Pneumonia)
@@ -196,7 +220,7 @@ test('Test 6: Integer-centavo reconciliation, fractional private bill, capped de
     toCentavos(fractional.totalBill) - toCentavos(fractional.totalSeniorPwdRelief) - toCentavos(fractional.philhealthDeductionAmount),
     toCentavos(fractional.netRemainingBalance),
   );
-  assert.strictEqual(fractional.netRemainingBalance, 0);
+  assert.ok(fractional.netRemainingBalance > 0);
 
   // Fractional private hospital bill with remaining balance (PHP 98,765.43, PWD, Dengue)
   const fractionalRemaining = calculateHospitalBill({

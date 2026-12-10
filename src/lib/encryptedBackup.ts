@@ -181,6 +181,7 @@ function isMedicalCase(value: unknown): value is MedicalCase {
     && optionalField(value, 'hospitalAcceptsGovGL', item => typeof item === 'boolean' || item === 'unknown')
     && optionalField(value, 'doctorPFChargedSeparately', item => typeof item === 'boolean')
     && optionalField(value, 'isAutoCalculated', item => typeof item === 'boolean')
+    && optionalField(value, 'philhealthDeductionUnconfirmed', item => typeof item === 'boolean')
     && optionalField(value, 'philhealthMatchedCondition', item => typeof item === 'string')
     && optionalField(value, 'seniorPwdVatExempt', item => typeof item === 'number' && Number.isFinite(item))
     && optionalField(value, 'seniorPwdDiscountAmount', item => typeof item === 'number' && Number.isFinite(item));
@@ -376,7 +377,7 @@ function sanitizeMedicalCase(raw: Record<string, unknown>): MedicalCase {
     'netRemainingBalance', 'neededAssistanceType', 'dateAdmitted',
     'admissionStatus', 'privateStrategy', 'privateAccommodation',
     'isIcuOrHighDeficit', 'hospitalAcceptsGovGL', 'doctorPFChargedSeparately',
-    'isAutoCalculated', 'philhealthMatchedCondition', 'seniorPwdVatExempt',
+    'isAutoCalculated', 'philhealthDeductionUnconfirmed', 'philhealthMatchedCondition', 'seniorPwdVatExempt',
     'seniorPwdDiscountAmount',
   ]);
 }

@@ -12,6 +12,7 @@ import type { WorkerWorksheetFields } from './storage.ts';
 import { PAGE_WIDTH, PAGE_HEIGHT, MARGIN_LEFT, MARGIN_RIGHT, USABLE_WIDTH, drawOfficialHeader, drawSectionBanner, drawFieldCell, appendVaultAttachments, packetAscii, packetFieldValue, drawPacketHeader, drawPacketParagraph, drawPacketChecklist, drawPacketFooter } from './pdf/pdfPrimitives.ts';
 import { buildEducationPacketPages, type EducationWorksheetSelection } from './pdf/educationPdfBuilder.ts';
 import { buildWorkerWorksheetPages, type WorkerWorksheetSelection } from './pdf/workerPdfBuilder.ts';
+import { dswdCrisisNarrative, PHILHEALTH_BILL_CHECK_NOTE, philhealthBillCheckSuffix, savedPhilHealthNeedsBillCheck } from './billingCalculator.ts';
 import { getBurialAidSheetContent } from './medicalEmergencyGuides.ts';
 import { registerPrintArtifact } from './printLifecycle.ts';
 import { getWipeGeneration, isWipeFailedFrozen, isWipingInProgress } from './storage.ts';
@@ -137,6 +138,14 @@ export function buildMalasakitUnifiedForm(
   drawFieldCell(doc, '3. Senior/PWD 20% Discount', formatPhp(medCase.seniorPwdDiscount), MARGIN_LEFT + col2, y, col4, 9);
   drawFieldCell(doc, '4. Netong Balanse na Kailangan ng Tulong', formatPhp(medCase.netRemainingBalance), MARGIN_LEFT + col2 + col4, y, col4, 9);
   y += 9;
+  if (savedPhilHealthNeedsBillCheck(medCase)) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(30, 41, 59);
+    const noteLines = doc.splitTextToSize(PHILHEALTH_BILL_CHECK_NOTE, USABLE_WIDTH - 4) as string[];
+    doc.text(noteLines, MARGIN_LEFT + 2, y + 3);
+    y += 4 + noteLines.length * 3;
+  }
 
   // Recommendation stack summary box
   doc.setFillColor(248, 250, 252);
@@ -291,7 +300,12 @@ export function buildDSWDIntakeSheet(
   drawFieldCell(doc, 'Medikal na Diagnosis', safeDiagnosis, MARGIN_LEFT + col2, y, col2, 9);
   y += 9;
 
-  const problemNarrative = packetAscii(`Ang benepisyaryo ay kasalukuyang nakikipaglaban sa karamdamang ${safeDiagnosis} sa ${safeHospitalName}. Sa kasalukuyan, may kabuuang bayarin na PHP ${medCase.totalHospitalBill.toLocaleString()} kung saan may natitirang balanse na PHP ${medCase.netRemainingBalance.toLocaleString()} matapos ibawas ang PhilHealth/Senior discounts. Humihiling ng agarang tulong pinansyal / Guarantee Letter sa DSWD AICS para sa gamot, operasyon, o laboratoryo.`);
+  const problemNarrative = packetAscii(dswdCrisisNarrative({
+    diagnosis: safeDiagnosis,
+    hospitalName: safeHospitalName,
+    totalHospitalBill: medCase.totalHospitalBill,
+    netRemainingBalance: medCase.netRemainingBalance,
+  }));
   doc.setDrawColor(180);
   doc.rect(MARGIN_LEFT, y, USABLE_WIDTH, 14);
   doc.setFont('helvetica', 'normal');
@@ -316,6 +330,15 @@ export function buildDSWDIntakeSheet(
   }
   doc.text(narrativeLines, MARGIN_LEFT + 2, y + 6.8);
   y += 14;
+  const narrativeBillNote = philhealthBillCheckSuffix(medCase).trim();
+  if (narrativeBillNote) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(30, 41, 59);
+    const noteLines = doc.splitTextToSize(narrativeBillNote, USABLE_WIDTH - 4) as string[];
+    doc.text(noteLines, MARGIN_LEFT + 2, y + 3);
+    y += 4 + noteLines.length * 3;
+  }
 
   // --- SECTION IV: TYPE OF ASSISTANCE REQUESTED ---
   y = drawSectionBanner(doc, 'IV. Uri ng Tulong na Hinihiling (Assistance Category)', y);
@@ -429,6 +452,15 @@ export function buildChecklistCoverSheet(
   doc.text(`Netong Balanse: PHP ${medCase.netRemainingBalance.toLocaleString()}`, MARGIN_LEFT + USABLE_WIDTH / 2, y + 9);
   doc.text(`Petsa: ${new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })}`, MARGIN_LEFT + USABLE_WIDTH / 2, y + 13.5);
   y += 20;
+  const coverBillNote = philhealthBillCheckSuffix(medCase).trim();
+  if (coverBillNote) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(30, 41, 59);
+    const coverNoteLines = doc.splitTextToSize(coverBillNote, USABLE_WIDTH - 4) as string[];
+    doc.text(coverNoteLines, MARGIN_LEFT + 2, y);
+    y += 2 + coverNoteLines.length * 3;
+  }
 
   // --- SECTION: STEP-BY-STEP DESK SEQUENCE ---
   y = drawSectionBanner(doc, 'Tamang Pagkakasunod-sunod ng Paglapit sa Ospital (Submission Sequence)', y);

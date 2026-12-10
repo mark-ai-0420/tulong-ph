@@ -7,8 +7,8 @@ import type {
   AdmissionStatus,
   TriageResult,
 } from '../types/assistance.ts';
-import { getCancerAssistanceFundSitesForLocation } from './data/cancerAssistanceFund.ts';
-import { matchPhilHealthZBenefit } from './data/philhealthRates.ts';
+import { CANCER_ASSISTANCE_FUND, getCancerAssistanceFundSitesForLocation } from './data/cancerAssistanceFund.ts';
+import { dialysisSessionKind, matchPhilHealthZBenefit, peritonealDialysisPackage, REVISED_Z_PACKAGE_IDS, zPackageAdvisoryText } from './data/philhealthRates.ts';
 
 export type { TriageResult };
 
@@ -181,10 +181,10 @@ function addConditionSpecificGuidance(
         ? `Magtanong tungkol sa Z Benefit para sa ${matchedZBenefit.name}`
         : 'Magtanong kung may Z Benefit package para sa diagnosis at gamutan',
       explanationEn: matchedZBenefit
-        ? `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. The contracted hospital team must confirm clinical criteria, covered services, and pre-authorization. This is a provider-paid package, not a cash grant.`
+        ? `${zPackageAdvisoryText(matchedZBenefit)} The contracted hospital team must confirm clinical criteria, covered services, and pre-authorization. This is a provider-paid package, not a cash grant.`
         : 'PhilHealth has Z Benefit packages for selected cancers. Ask the treating team to check the diagnosis, stage, contracted providers, and pre-authorization rules. Availability and amount vary by package.',
       explanationTl: matchedZBenefit
-        ? `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. Ipa-check sa contracted hospital ang clinical criteria, covered services, at pre-authorization. Benepisyo ito sa provider at hindi cash grant.`
+        ? `${zPackageAdvisoryText(matchedZBenefit)} Ipa-check sa contracted hospital ang clinical criteria, covered services, at pre-authorization. Benepisyo ito sa provider at hindi cash grant.`
         : 'May Z Benefit packages ang PhilHealth para sa ilang cancer. Ipa-check sa treating team ang diagnosis, stage, contracted provider, at pre-authorization. Nag-iiba ang coverage at halaga ayon sa package.',
       targetExpense: 'Eligible cancer diagnostics and treatment at a contracted provider',
       estimatedTime: 'Provider assessment and pre-authorization',
@@ -208,46 +208,75 @@ function addConditionSpecificGuidance(
       agencyName: 'DOH Cancer Assistance Fund (CAF)',
       actionTitleEn: 'Ask a DOH CAF access site about eligible cancer costs',
       actionTitleTl: 'Magtanong sa DOH CAF access site tungkol sa eligible na gastusing pang-cancer',
-      explanationEn: `The Cancer Assistance Fund may support eligible diagnostics, treatment, and supportive cancer medicines up to ₱150,000 per patient per year. It is assessed at an access site and depends on program rules and available funds.${nearbySiteNames ? ` Sites listed for this region include: ${nearbySiteNames}.` : ' No site is listed for the selected region in this snapshot; use the DOH site locator to confirm the nearest current site.'}`,
-      explanationTl: `Maaaring tumulong ang Cancer Assistance Fund sa eligible na diagnostics, gamutan, at supportive cancer medicines hanggang ₱150,000 bawat pasyente kada taon. Ina-assess ito sa access site at nakadepende sa patakaran at pondong available.${nearbySiteNames ? ` Mga site sa rehiyon: ${nearbySiteNames}.` : ' Walang site para sa napiling rehiyon sa listahang ito; tingnan ang DOH site locator para makumpirma ang pinakamalapit na kasalukuyang site.'}`,
+      explanationEn: `Ask a Cancer Assistance Fund desk about eligible diagnostics, treatment, and supportive medicines. ${CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel}${nearbySiteNames ? ` Names kept for this region, not confirmed as current: ${nearbySiteNames}.` : ' No name is listed for the selected region. Ask DOH or the hospital for the nearest current desk.'}`,
+      explanationTl: `Magtanong sa Cancer Assistance Fund desk tungkol sa eligible na diagnostics, gamutan, at supportive medicines. ${CANCER_ASSISTANCE_FUND.annualAssistanceLimitLabel}${nearbySiteNames ? ` Mga pangalan para sa rehiyon, hindi kumpirmadong kasalukuyan: ${nearbySiteNames}.` : ' Walang pangalan para sa napiling rehiyon. Magtanong sa DOH o ospital para sa pinakamalapit na kasalukuyang desk.'}`,
       targetExpense: 'Eligible cancer diagnostics, treatment services, and supportive medicines',
       estimatedTime: 'Ask the access-site Cancer Assistance Fund desk',
       priorityScore: 97,
       requiredDocuments: ['clinical_abstract', 'barangay_indigency', 'patient_valid_id'],
       pathwayScope: 'all',
-      badgeTagEn: 'Up to ₱150,000 per year',
-      badgeTagTl: 'Hanggang ₱150,000 kada taon',
-      warningNoteEn: 'The site confirms eligibility, covered services, documents, and remaining funds. The listed amount is not automatic cash assistance.',
-      warningNoteTl: 'Site ang magkukumpirma ng kwalipikasyon, covered services, dokumento, at natitirang pondo. Hindi awtomatikong cash aid ang nakalistang halaga.',
+      badgeTagEn: 'Ask the access-site desk',
+      badgeTagTl: 'Magtanong sa access-site desk',
+      warningNoteEn: 'The site confirms eligibility, covered services, documents, and remaining funds. This is not automatic cash assistance, and the document names in this app are not a verified national checklist.',
+      warningNoteTl: 'Site ang magkukumpirma ng kwalipikasyon, covered services, dokumento, at natitirang pondo. Hindi ito awtomatikong cash aid, at ang mga pangalan ng dokumento dito ay hindi beripikadong national checklist.',
+    });
+  }
+
+  if (!isCancerCase && matchedZBenefit && (REVISED_Z_PACKAGE_IDS as readonly string[]).includes(matchedZBenefit.id)) {
+    guidanceSteps.push({
+      stepNumber: result.steps.length + guidanceSteps.length + 1,
+      agencyId: 'philhealth_z_benefit',
+      agencyName: 'PhilHealth Z Benefits',
+      actionTitleEn: `Ask about the ${matchedZBenefit.name} Z Benefit package`,
+      actionTitleTl: `Magtanong tungkol sa Z Benefit para sa ${matchedZBenefit.name}`,
+      explanationEn: `${zPackageAdvisoryText(matchedZBenefit)} The contracted hospital team must confirm clinical criteria, covered services, and pre-authorization. This is a provider-paid package, not a cash grant.`,
+      explanationTl: `${zPackageAdvisoryText(matchedZBenefit)} Ipa-check sa contracted hospital ang clinical criteria, covered services, at pre-authorization. Benepisyo ito sa provider at hindi cash grant.`,
+      targetExpense: 'Eligible services at a contracted provider',
+      estimatedTime: 'Provider assessment and pre-authorization',
+      priorityScore: 98,
+      requiredDocuments: ['clinical_abstract', 'patient_valid_id'],
+      pathwayScope: 'all',
+      badgeTagEn: 'Provider assessment required',
+      badgeTagTl: 'Kailangan ng assessment ng provider',
+      warningNoteEn: 'Package ceilings are not guaranteed awards. The contracted hospital and PhilHealth confirm eligibility and approved services.',
+      warningNoteTl: 'Hindi garantisadong matatanggap ang pinakamataas na package. Ospital at PhilHealth ang magkukumpirma ng kwalipikasyon at aprubadong serbisyo.',
     });
   }
 
   if (isDialysisCase) {
-    const isPeritonealDialysis = /peritoneal dialysis|\bcapd\b|\bapd\b|\bpd first\b/i.test(diagnosis);
-    const zPackage = isPeritonealDialysis ? matchPhilHealthZBenefit(diagnosis) : undefined;
+    const sessionKind = dialysisSessionKind(diagnosis);
+    const pdPackage = peritonealDialysisPackage(diagnosis);
     guidanceSteps.push({
       stepNumber: result.steps.length + guidanceSteps.length + 1,
       agencyId: 'philhealth_dialysis_support',
       agencyName: 'PhilHealth Dialysis Benefits and Hospital Social Service',
-      actionTitleEn: isPeritonealDialysis
-        ? 'Check the updated peritoneal dialysis Z Benefit package'
-        : 'Check hemodialysis sessions and identify uncovered supplies',
-      actionTitleTl: isPeritonealDialysis
-        ? 'Ipa-check ang updated na peritoneal dialysis Z Benefit package'
-        : 'Ipa-check ang hemodialysis sessions at mga supply na hindi kasama',
-      explanationEn: isPeritonealDialysis
-        ? `PhilHealth Circular 2024-0036 sets peritoneal dialysis rates by age and daily bag regimen. ${zPackage?.amountLabel || 'Ask the accredited PD provider to confirm the applicable package and related benefits.'} Ask the provider to itemize any uncovered medicines or supplies.`
-        : 'PhilHealth pays ₱6,350 per hemodialysis session, up to 156 sessions in a year under Circular 2024-0023 (up to ₱990,600 at 156 sessions). Ask the dialysis unit and hospital social worker to identify any uncovered or unavailable items, including EPO, dialyzer, and iron sucrose, then ask Malasakit, PCSO, or DSWD about help for the documented gap.',
-      explanationTl: isPeritonealDialysis
-        ? `Itinatakda ng PhilHealth Circular 2024-0036 ang halaga ng peritoneal dialysis batay sa edad at dami ng PD bags kada araw. ${zPackage?.amountLabel || 'Ipa-confirm sa accredited PD provider ang tamang package at kaugnay na benepisyo.'} Ipa-itemize ang gamot o supply na hindi sakop.`
-        : '₱6,350 bawat hemodialysis session ang bayad ng PhilHealth, hanggang 156 session kada taon sa ilalim ng Circular 2024-0023 (hanggang ₱990,600 kung 156 session). Ipa-check sa dialysis unit at hospital social worker kung may hindi sakop o hindi available na EPO, dialyzer, at iron sucrose. Itanong sa Malasakit, PCSO, o DSWD kung maaaring makatulong sa dokumentadong kakulangan.',
+      actionTitleEn: sessionKind === 'peritoneal'
+        ? 'Check the peritoneal dialysis package with the provider'
+        : sessionKind === 'hemodialysis'
+          ? 'Check hemodialysis sessions and identify uncovered supplies'
+          : 'Ask the dialysis unit which package applies',
+      actionTitleTl: sessionKind === 'peritoneal'
+        ? 'Ipa-check ang peritoneal dialysis package sa provider'
+        : sessionKind === 'hemodialysis'
+          ? 'Ipa-check ang hemodialysis sessions at mga supply na hindi kasama'
+          : 'Itanong sa dialysis unit kung aling package ang naaangkop',
+      explanationEn: sessionKind === 'peritoneal'
+        ? `${pdPackage?.name ?? 'Peritoneal dialysis'}. The benefits-table figure is an overview, not a confirmed current package term. Ask the accredited provider which regimen applies. This is guidance only and is not a bill deduction.`
+        : sessionKind === 'hemodialysis'
+          ? 'Circular 2024-0023 lists ₱6,350 per hemodialysis session and 156 sessions a year for the adjusted hemodialysis package. Ask the dialysis unit whether that package applies, and which supplies such as EPO, dialyzer, and iron sucrose are uncovered, then ask Malasakit, PCSO, or DSWD about a documented gap.'
+          : 'This diagnosis does not identify a hemodialysis session or a peritoneal package. Ask the dialysis unit which benefit applies. Do not treat an overview amount as the current term.',
+      explanationTl: sessionKind === 'peritoneal'
+        ? `${pdPackage?.name ?? 'Peritoneal dialysis'}. Overview figure ang nasa benefits table, hindi kumpirmadong kasalukuyang package term. Ipa-confirm sa accredited provider ang regimen. Gabay lamang ito at hindi bawas sa bill.`
+        : sessionKind === 'hemodialysis'
+          ? 'Nakasaad sa Circular 2024-0023 ang ₱6,350 bawat hemodialysis session at 156 sessions sa isang taon para sa adjusted hemodialysis package. Itanong sa dialysis unit kung iyon ang package, at kung may hindi sakop na EPO, dialyzer, at iron sucrose. Itanong sa Malasakit, PCSO, o DSWD ang dokumentadong kakulangan.'
+          : 'Hindi tinutukoy ng diagnosis na ito ang hemodialysis session o peritoneal package. Itanong sa dialysis unit kung aling benepisyo ang naaangkop. Huwag ituring na kasalukuyang term ang overview amount.',
       targetExpense: 'Dialysis sessions and documented gaps in prescribed medicines or supplies',
       estimatedTime: 'Confirm at the dialysis unit and hospital social service desk',
       priorityScore: 96,
       requiredDocuments: ['clinical_abstract', 'doctor_prescription', 'statement_of_account', 'patient_valid_id'],
       pathwayScope: 'all',
-      badgeTagEn: isPeritonealDialysis ? 'Regimen-based package rates' : '₱6,350 per session',
-      badgeTagTl: isPeritonealDialysis ? 'Nag-iiba ayon sa regimen' : '₱6,350 bawat session',
+      badgeTagEn: sessionKind === 'peritoneal' ? 'Overview package figure' : sessionKind === 'hemodialysis' ? '₱6,350 per session' : 'Ask which package applies',
+      badgeTagTl: sessionKind === 'peritoneal' ? 'Overview figure' : sessionKind === 'hemodialysis' ? '₱6,350 bawat session' : 'Itanong kung aling package',
       warningNoteEn: 'The dialysis facility and PhilHealth must confirm approved sessions, package details, and which supplies are included in the current claim.',
       warningNoteTl: 'Ospital at PhilHealth ang magkukumpirma ng aprubadong session, detalye ng package, at mga supply na kasama sa claim.',
     });

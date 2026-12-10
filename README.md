@@ -24,10 +24,9 @@
 ## 🌟 Core Pillars & Routes
 
 ### 1. 🏥 Kalusugan at Ospital (`/`)
-- **5-Layer Medical Aid Stacking**: Automatically calculates statutory deduction order across PhilHealth Case Rates & Z-Benefits, Senior/PWD discounts, Malasakit Centers (RA 11463 / DOH MAIP), PCSO MAP / OP-PACe / Senate / Congressional & LGU GLs, DOH Cancer Assistance Fund (CAF), and DSWD AICS:
-  $$\text{Total Bill} \rightarrow \text{PhilHealth} \rightarrow \text{Senior/PWD} \rightarrow \text{Malasakit (MAIP)} \rightarrow \text{PCSO / PACe / Senate} \rightarrow \text{DSWD AICS}$$
+- **5-Layer Medical Aid Stacking**: The bill estimate removes VAT, then applies Senior/PWD relief, then caps a confirmed PhilHealth case rate at the remaining balance. Z packages and the Cancer Assistance Fund are advisory and are not deducted. A separate desk sequence covers Malasakit Centers (RA 11463 / DOH MAIP), PCSO MAP / OP-PACe / Senate / Congressional and LGU GLs, and DSWD AICS. That desk sequence is not the estimate's deduction order.
 - **200+ Malasakit Hospital Directory**: Live autocomplete and regional directory across all **18 administrative regions** (NCR, CAR, Regions I–XIII, BARMM, and NIR) with on-site desk hours, classifications (DOH-retained vs. LGU vs. private), and dialable hotlines.
-- **Emergency Guides, Trackers & Prescription Guide**: Contextual PhilHealth Point-of-Service (POS) emergency guidance and Burial & Funeral aid stacking (with printable request & checklist), local Guarantee Letter (GL) cooldown tracker, 156-session dialysis & chemotherapy quota tracker, and DOH/RA 6675 generic prescription preparation guide.
+- **Emergency Guides, Trackers & Prescription Guide**: Contextual PhilHealth Point-of-Service (POS) emergency guidance and Burial & Funeral aid stacking (with printable request & checklist), local Guarantee Letter (GL) cooldown tracker, a hemodialysis package-year tracker and chemotherapy quota tracker, and DOH/RA 6675 generic prescription preparation guide.
 
 ### 2. 🎓 Edukasyon at Scholarship (`/edukasyon`)
 - **13-Program Scholarship Engine**: Evaluates JHS/SHS vouchers (PEAC), Free Higher Education (FHE), CHED/UniFAST (TES, TDP, CMSP, CoScho, MSRS), DOST-SEI, TESDA, OWWA, and DSWD educational assistance.

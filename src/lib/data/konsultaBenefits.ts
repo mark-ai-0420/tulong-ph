@@ -14,8 +14,14 @@ export const KONSULTA_YAKAP_SOURCES = {
   earlierCoreLabListUrl: 'https://www.philhealth.gov.ph/circulars/2022/circ2022-0005.pdf',
   currentAvailabilityCircularUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0007.pdf',
   yakapFaqUrl: 'https://www.philhealth.gov.ph/yakap/YAKAP_FAQs.pdf',
+  gamotRevisionUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0022.pdf',
+  tapatCircularUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026_0023.pdf',
+  yakapRevisionUrl: 'https://www.philhealth.gov.ph/circulars/2026/PC2026-0025.pdf',
   annualGgamotMedicineLimit: 20000,
 } as const;
+
+export const PHILHEALTH_2027_TRANSITION_NOTE =
+  'Circulars 2026-0022 (GAMOT), 2026-0023 (TAPAT), and 2026-0025 (YAKAP) take effect on January 1, 2027. They are not current rules. TAPAT is an extra 20 percent inpatient case rate for eligible direct contributors only, and this app does not apply that multiplier.';
 
 export const KONSULTA_YAKAP_BENEFIT_SUMMARY = {
   programName: 'PhilHealth Konsulta / YAKAP',

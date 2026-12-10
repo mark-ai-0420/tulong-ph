@@ -84,9 +84,11 @@ export function calculateHospitalBill(input: CalculationInput): DetailedBillBrea
   // Balance after statutory Senior/PWD relief
   const balanceAfterSeniorPwdCents = Math.max(0, totalBillCents - totalSeniorPwdReliefCents);
 
-  // PhilHealth Case Rate matching
+  // PhilHealth Case Rate matching. An estimated match keeps its benchmark for display
+  // but is not applied: an unverified preset must not become a bill deduction.
   const match = matchPhilHealthCaseRate(input.diagnosis, input.category, totalBill);
-  const rawPhilHealthRateCents = Math.max(0, toCentavos(match.rate));
+  const deductibleRate = match.isEstimated ? 0 : match.rate;
+  const rawPhilHealthRateCents = Math.max(0, toCentavos(deductibleRate));
 
   // PhilHealth deduction is capped at the balance remaining after Senior/PWD relief
   const philhealthDeductionCents = Math.min(rawPhilHealthRateCents, balanceAfterSeniorPwdCents);
@@ -118,3 +120,62 @@ export function calculateHospitalBill(input: CalculationInput): DetailedBillBrea
 }
 
 export const computeStatutoryDeductions = calculateHospitalBill;
+
+export const PHILHEALTH_BILL_CHECK_NOTE =
+  'This saved PhilHealth amount was not confirmed against a current case rate. Check it on the hospital bill.';
+
+export function savedPhilHealthNeedsBillCheck(input: {
+  philhealthDeduction: number;
+  isAutoCalculated?: boolean;
+  philhealthDeductionUnconfirmed?: boolean;
+}): boolean {
+  if (!(input.philhealthDeduction > 0)) return false;
+  if (input.philhealthDeductionUnconfirmed === false) return false;
+  if (input.philhealthDeductionUnconfirmed === true) return true;
+  return input.isAutoCalculated === true;
+}
+
+export function philhealthBillCheckSuffix(input: {
+  philhealthDeduction: number;
+  isAutoCalculated?: boolean;
+  philhealthDeductionUnconfirmed?: boolean;
+}): string {
+  return savedPhilHealthNeedsBillCheck(input) ? ` ${PHILHEALTH_BILL_CHECK_NOTE}` : '';
+}
+
+export const ENTERED_PHILHEALTH_AMOUNT_LABEL = 'Entered amount';
+
+export function philhealthAmountLabel(input: {
+  isAutoCalculated?: boolean;
+  philhealthMatchedCondition?: string;
+  liveMatchedName?: string;
+}): string {
+  if (input.isAutoCalculated !== true) return ENTERED_PHILHEALTH_AMOUNT_LABEL;
+  return input.philhealthMatchedCondition || input.liveMatchedName || '';
+}
+
+export function amountThenBillCheck(amountLabel: string, note: string): string {
+  return note ? `${amountLabel}. ${note}` : `${amountLabel}.`;
+}
+
+export function withStaleAutomaticPhilHealth<T extends {
+  isAutoCalculated?: boolean;
+  philhealthDeduction: number;
+  philhealthDeductionUnconfirmed?: boolean;
+}>(medicalCase: T): T {
+  if (medicalCase.isAutoCalculated && medicalCase.philhealthDeduction > 0) {
+    return { ...medicalCase, philhealthDeductionUnconfirmed: true };
+  }
+  return medicalCase;
+}
+
+export function dswdCrisisNarrative(input: {
+  diagnosis?: string;
+  hospitalName?: string;
+  totalHospitalBill: number;
+  netRemainingBalance: number;
+}): string {
+  const diagnosis = input.diagnosis || 'N/A';
+  const hospital = input.hospitalName || 'N/A';
+  return `Ang benepisyaryo ay kasalukuyang nakikipaglaban sa karamdamang ${diagnosis} sa ${hospital}. Sa kasalukuyan, may kabuuang bayarin na PHP ${input.totalHospitalBill.toLocaleString()} kung saan may natitirang balanse na PHP ${input.netRemainingBalance.toLocaleString()} matapos ibawas ang PhilHealth/Senior discounts. Humihiling ng agarang tulong pinansyal / Guarantee Letter sa DSWD AICS para sa gamot, operasyon, o laboratoryo.`;
+}

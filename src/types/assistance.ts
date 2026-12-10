@@ -78,6 +78,7 @@ export interface MedicalCase {
   hospitalAcceptsGovGL?: boolean | 'unknown';
   doctorPFChargedSeparately?: boolean;
   isAutoCalculated?: boolean;
+  philhealthDeductionUnconfirmed?: boolean;
   philhealthMatchedCondition?: string;
   seniorPwdVatExempt?: number;
   seniorPwdDiscountAmount?: number;

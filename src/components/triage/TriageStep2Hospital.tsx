@@ -9,8 +9,8 @@ import { Language, translations } from '@/lib/i18n';
 
 import { MALASAKIT_CENTERS_DIRECTORY, MalasakitCenterLocation } from '@/lib/data/malasakitCenters';
 
-import { computeStatutoryDeductions, DetailedBillBreakdown } from '@/lib/billingCalculator';
-import { matchPhilHealthCaseRate } from '@/lib/data/philhealthRates';
+import { computeStatutoryDeductions, DetailedBillBreakdown, PHILHEALTH_BILL_CHECK_NOTE, philhealthAmountLabel, savedPhilHealthNeedsBillCheck, withStaleAutomaticPhilHealth } from '@/lib/billingCalculator';
+import { HOSPITAL_MATERNITY_CODE_GUIDE, MATERNITY_CODE_GUIDE_NOTE, matchPhilHealthCaseRate } from '@/lib/data/philhealthRates';
 
 const optionalLabel: Record<Language, string> = {
   taglish: '(opsyonal)',
@@ -111,12 +111,12 @@ const copy = {
     en: 'Hospital Bill Breakdown (₱)',
   },
   deductionsHint: {
-    taglish: 'Opisyal na bawas batay sa PhilHealth ACR at RA 9994 / RA 10754',
-    cebuano: "Mga bawas sumala sa PhilHealth ACR ug RA 9994 / RA 10754",
-    hil: "Mga bawas suno sa PhilHealth ACR kag RA 9994 / RA 10754",
-    war: "Mga ibanan sumala han PhilHealth ACR ngan RA 9994 / RA 10754",
-    ilocano: "Dagiti maikkat a bayadan sigun iti PhilHealth ACR ken RA 9994 / RA 10754",
-    en: 'Statutory deductions per PhilHealth ACR and RA 9994 / RA 10754',
+    taglish: 'Ang Senior at PWD relief ay ayon sa RA 9994 / RA 10754. Ang PhilHealth na wala sa bill ay planning figure lamang.',
+    cebuano: "Ang Senior ug PWD relief sumala sa RA 9994 / RA 10754. Ang PhilHealth nga wala sa bill planning figure lamang.",
+    hil: "Ang Senior kag PWD relief suno sa RA 9994 / RA 10754. Ang PhilHealth nga wala sa bill planning figure lamang.",
+    war: "An Senior ngan PWD relief sumala han RA 9994 / RA 10754. An PhilHealth nga waray ha bill planning figure la.",
+    ilocano: "Ti Senior ken PWD relief ket sigun iti RA 9994 / RA 10754. Ti PhilHealth a saan a adda iti bill ket planning figure laeng.",
+    en: 'Senior and PWD relief follow RA 9994 / RA 10754. A PhilHealth figure that is not on the bill is a planning figure only.',
   },
   deductionsHeading: {
     taglish: 'Opisyal na Buod ng Statutory Relief at Deductions',
@@ -133,6 +133,14 @@ const copy = {
     war: 'Case Rate han PhilHealth',
     ilocano: 'Case Rate ti PhilHealth',
     en: 'PhilHealth Case Rate',
+  },
+  planningNote: {
+    taglish: 'Planning figure lamang. Hindi ito ibinabawas sa tantya hangga\'t hindi ito ang halaga sa hospital bill. Itanong ang procedure code sa billing desk.',
+    cebuano: 'Planning figure lamang. Dili kini ibawas sa banabana hangtod kini ang kantidad sa hospital bill. Pangutan-a ang billing desk sa procedure code.',
+    hil: 'Planning figure lamang. Indi ini ibawas sa banabana hasta ini ang kantidad sa hospital bill. Pamangkuta ang billing desk sang procedure code.',
+    war: 'Planning figure la. Diri ini ibabawas ha banabana hanggat diri ini an kantidad ha hospital bill. Pakiana ha billing desk an procedure code.',
+    ilocano: 'Planning figure laeng. Saan a maikkat daytoy iti banabana agingga a daytoy ti gatad iti hospital bill. Saludsodem ti billing desk ti procedure code.',
+    en: 'Planning figure only. It is not deducted in this estimate until it is the amount on the hospital bill. Ask the billing desk for the procedure code.',
   },
   back: {
     taglish: 'Bumalik',
@@ -559,13 +567,13 @@ export function TriageStep2Hospital({
     // If DOH Retained or Specialty Medical Center -> public_doh, if LGU -> public_lgu
     const newType: HospitalType = center.hospitalType.includes('LGU') ? 'public_lgu' : 'public_doh';
 
-    onUpdateMedicalCase({
+    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
       ...medicalCase,
       hospitalName: center.hospitalName,
       hospitalType: newType,
       hospitalCity: center.provinceOrCity,
       hasMalasakitCenter: true,
-    });
+    }));
     clearFieldError('hospitalName');
     setIsHospitalDropdownOpen(false);
     setActiveHospitalIndex(-1);
@@ -600,13 +608,13 @@ export function TriageStep2Hospital({
   // Auto-calculate net bill (manual overrides clamp to non-negative centavos)
   const handleBillChange = (total: number, philhealth: number, seniorPwd: number) => {
     const net = Math.max(0, Math.round((total - philhealth - seniorPwd) * 100) / 100);
-    onUpdateMedicalCase({
+    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
       ...medicalCase,
       totalHospitalBill: total,
       philhealthDeduction: philhealth,
       seniorPwdDiscount: seniorPwd,
       netRemainingBalance: net,
-    });
+    }));
   };
 
   // 1-Click Auto-Compute (PhilHealth & Senior/PWD)
@@ -630,6 +638,7 @@ export function TriageStep2Hospital({
       seniorPwdDiscount: breakdown.totalSeniorPwdRelief,
       netRemainingBalance: breakdown.netRemainingBalance,
       isAutoCalculated: true,
+      philhealthDeductionUnconfirmed: breakdown.isPhilhealthEstimated && breakdown.philhealthDeductionAmount > 0,
       philhealthMatchedCondition: breakdown.philhealthMatchedCondition,
       seniorPwdVatExempt: breakdown.vatAmountRemoved,
       seniorPwdDiscountAmount: breakdown.seniorPwdDiscountAmount,
@@ -690,14 +699,17 @@ export function TriageStep2Hospital({
       fallbackDiscountAmount
   );
 
-  const matchedCondition =
-    medicalCase.philhealthMatchedCondition ||
-    autoCalculationState?.philhealthMatchedCondition ||
-    matchPhilHealthCaseRate(
-      medicalCase.diagnosis,
-      medicalCase.category,
-      medicalCase.totalHospitalBill
-    ).matchedName;
+  const liveRateMatch = matchPhilHealthCaseRate(
+    medicalCase.diagnosis,
+    medicalCase.category,
+    medicalCase.totalHospitalBill
+  );
+  const matchedCondition = philhealthAmountLabel({
+    isAutoCalculated: medicalCase.isAutoCalculated,
+    philhealthMatchedCondition: medicalCase.philhealthMatchedCondition,
+    liveMatchedName: medicalCase.isAutoCalculated ? liveRateMatch.matchedName : undefined,
+  });
+  const showMaternityGuide = liveRateMatch.caseRate?.id === 'cesarean_section' || liveRateMatch.caseRate?.id === 'normal_delivery';
 
   return (
         <form
@@ -729,7 +741,7 @@ export function TriageStep2Hospital({
                 value={medicalCase.category}
                 onChange={(e) => {
                   const category = e.target.value as EmergencyCategory;
-                  onUpdateMedicalCase({ ...medicalCase, category });
+                  onUpdateMedicalCase(withStaleAutomaticPhilHealth({ ...medicalCase, category }));
                   if (category === 'burial_funeral') {
                     clearFieldError('diagnosis');
                     clearFieldError('hospitalName');
@@ -862,7 +874,7 @@ export function TriageStep2Hospital({
                 aria-describedby={isFieldInvalid('diagnosis') ? 'case-diagnosis-error' : undefined}
                 value={medicalCase.diagnosis}
                 onChange={(e) => {
-                  onUpdateMedicalCase({ ...medicalCase, diagnosis: e.target.value });
+                  onUpdateMedicalCase(withStaleAutomaticPhilHealth({ ...medicalCase, diagnosis: e.target.value }));
                   clearFieldError('diagnosis');
                 }}
                 onBlur={() => setTouched((prev) => ({ ...prev, diagnosis: true }))}
@@ -907,12 +919,12 @@ export function TriageStep2Hospital({
                     const delta = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
                     const nextIdx = (idx + delta + order.length) % order.length;
                     const nextType = order[nextIdx];
-                    onUpdateMedicalCase({
+                    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
                       ...medicalCase,
                       hospitalType: nextType,
                       hasMalasakitCenter: nextType !== 'private',
                       privateStrategy: nextType === 'private' ? (medicalCase.privateStrategy || 'gl_stacking') : undefined,
-                    });
+                    }));
                     const radios = e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]');
                     radios[nextIdx]?.focus();
                   }
@@ -925,12 +937,12 @@ export function TriageStep2Hospital({
                   aria-checked={medicalCase.hospitalType === 'public_doh'}
                   tabIndex={medicalCase.hospitalType === 'public_doh' ? 0 : -1}
                   onClick={() =>
-                    onUpdateMedicalCase({
+                    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
                       ...medicalCase,
                       hospitalType: 'public_doh',
                       hasMalasakitCenter: true,
                       privateStrategy: undefined,
-                    })
+                    }))
                   }
                   className={`min-h-[44px] p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer focus-ring ${
                     medicalCase.hospitalType === 'public_doh'
@@ -980,12 +992,12 @@ export function TriageStep2Hospital({
                   aria-checked={medicalCase.hospitalType === 'public_lgu'}
                   tabIndex={medicalCase.hospitalType === 'public_lgu' ? 0 : -1}
                   onClick={() =>
-                    onUpdateMedicalCase({
+                    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
                       ...medicalCase,
                       hospitalType: 'public_lgu',
                       hasMalasakitCenter: true,
                       privateStrategy: undefined,
-                    })
+                    }))
                   }
                   className={`min-h-[44px] p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer focus-ring ${
                     medicalCase.hospitalType === 'public_lgu'
@@ -1035,12 +1047,12 @@ export function TriageStep2Hospital({
                   aria-checked={medicalCase.hospitalType === 'private'}
                   tabIndex={medicalCase.hospitalType === 'private' ? 0 : -1}
                   onClick={() =>
-                    onUpdateMedicalCase({
+                    onUpdateMedicalCase(withStaleAutomaticPhilHealth({
                       ...medicalCase,
                       hospitalType: 'private',
                       hasMalasakitCenter: false,
                       privateStrategy: medicalCase.privateStrategy || 'gl_stacking',
-                    })
+                    }))
                   }
                   className={`min-h-[44px] p-4 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer focus-ring ${
                     medicalCase.hospitalType === 'private'
@@ -1447,13 +1459,19 @@ export function TriageStep2Hospital({
                     inputMode="numeric"
                     min="0"
                     value={medicalCase.philhealthDeduction || ''}
-                    onChange={(e) =>
-                      handleBillChange(
-                        medicalCase.totalHospitalBill,
-                        Number(e.target.value) || 0,
-                        medicalCase.seniorPwdDiscount
-                      )
-                    }
+                    onChange={(e) => {
+                      const philhealth = Number(e.target.value) || 0;
+                      const net = Math.max(0, Math.round((medicalCase.totalHospitalBill - philhealth - medicalCase.seniorPwdDiscount) * 100) / 100);
+                      setAutoCalculationState(null);
+                      onUpdateMedicalCase({
+                        ...medicalCase,
+                        philhealthDeduction: philhealth,
+                        netRemainingBalance: net,
+                        isAutoCalculated: false,
+                        philhealthDeductionUnconfirmed: false,
+                        philhealthMatchedCondition: undefined,
+                      });
+                    }}
                     placeholder="₱ 18,000"
                     className="w-full h-11 min-h-11 py-2.5 px-3.5 rounded-lg border border-slate-300 text-base sm:text-sm font-bold text-emerald-800 focus:ring-2 focus:ring-blue-500 focus:outline-hidden bg-white"
                   />
@@ -1495,6 +1513,25 @@ export function TriageStep2Hospital({
                     : medicalCase.netRemainingBalance.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                 </span>
               </div>
+              {savedPhilHealthNeedsBillCheck(medicalCase) && (
+                <p className="text-xs leading-relaxed text-slate-600">{PHILHEALTH_BILL_CHECK_NOTE}</p>
+              )}
+
+              {(liveRateMatch.caseRate && liveRateMatch.isEstimated) && (
+                <p className="text-xs leading-relaxed text-slate-700">
+                  {copy.caseRate[language]} ({liveRateMatch.matchedName}): planning figure ₱{liveRateMatch.rate.toLocaleString('en-PH')}. {copy.planningNote[language]}
+                </p>
+              )}
+              {showMaternityGuide && (
+                <div className="p-3 rounded-lg bg-white border border-[#E2DFD6] space-y-1 text-xs leading-relaxed text-slate-700">
+                  <p>{MATERNITY_CODE_GUIDE_NOTE}</p>
+                  <ul>
+                    {HOSPITAL_MATERNITY_CODE_GUIDE.map((item) => (
+                      <li key={item.code}>{item.code}: ₱{item.rate.toLocaleString('en-PH')} ({item.setting})</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
 
               {/* Transparent Statutory Breakdown Card */}
               {showBreakdownCard && (
@@ -1534,17 +1571,21 @@ export function TriageStep2Hospital({
 
                     {/* If PhilHealth applied */}
                     {isPhilHealthActive && (
-                      <div className="p-3 rounded-lg bg-white border border-[#E2DFD6] flex items-center justify-between text-xs sm:text-sm font-bold text-slate-900">
-                        <span className="truncate pr-2 flex items-center gap-1.5">
-                          <HeartPulse className="w-4 h-4 text-blue-900 shrink-0" />
-                          <span>{copy.caseRate[language]} ({matchedCondition}):</span>
-                        </span>
-                        <span className="tabular-nums text-emerald-700 font-bold shrink-0">
-                          -₱{medicalCase.philhealthDeduction.toLocaleString()}
-                        </span>
+                      <div className="p-3 rounded-lg bg-white border border-[#E2DFD6] space-y-1 text-xs sm:text-sm font-bold text-slate-900">
+                        <div className="flex items-center justify-between">
+                          <span className="truncate pr-2 flex items-center gap-1.5">
+                            <HeartPulse className="w-4 h-4 text-blue-900 shrink-0" />
+                            <span>{copy.caseRate[language]} ({matchedCondition}):</span>
+                          </span>
+                          <span className="tabular-nums text-emerald-700 font-bold shrink-0">
+                            -₱{medicalCase.philhealthDeduction.toLocaleString()}
+                          </span>
+                        </div>
+                        {savedPhilHealthNeedsBillCheck(medicalCase) && (
+                          <p className="text-xs font-normal leading-relaxed text-slate-600">{PHILHEALTH_BILL_CHECK_NOTE}</p>
+                        )}
                       </div>
                     )}
-
                     {/* If in DOH hospital (public_doh) and patient is Senior/PWD or indigent */}
                     {isNbbEligible && (
                       <div className="p-3 rounded-lg bg-emerald-50/80 border border-emerald-200 text-emerald-950 text-xs font-semibold leading-relaxed flex items-center gap-2">

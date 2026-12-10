@@ -50,6 +50,7 @@ import {
   formatBytes,
   getStandardizedDocFileName,
 } from '@/lib/compressor';
+import { PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck, withStaleAutomaticPhilHealth } from '@/lib/billingCalculator';
 import { getWipeGeneration, saveDocuments } from '@/lib/storage';
 import { DocumentType } from '@/types/assistance';
 
@@ -303,7 +304,7 @@ export const PrintFormsView: React.FC<PrintFormsViewProps> = ({
     const patientDisplay = fullName || 'Pasyente';
     const hospitalDisplay = medicalCase.hospitalName || 'Pampublikong Ospital';
     const diagnosisDisplay = medicalCase.diagnosis || 'Medikal na Kasong Pang-ayuda';
-    const balanceDisplay = `₱${medicalCase.netRemainingBalance.toLocaleString()}`;
+    const balanceDisplay = `₱${medicalCase.netRemainingBalance.toLocaleString()}${savedPhilHealthNeedsBillCheck(medicalCase) ? ` ${PHILHEALTH_BILL_CHECK_NOTE}` : ''}`;
     const forms = {
       complete_packet: {
         generate: () => generateCompleteHospitalPacketPdf(patient, representative, medicalCase, documents, includeVaultAttachments),
@@ -870,7 +871,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                 type="text"
                 autoComplete="off"
                 value={medicalCase.diagnosis}
-                onChange={(e) => onUpdateMedicalCase({ ...medicalCase, diagnosis: e.target.value })}
+                onChange={(e) => onUpdateMedicalCase(withStaleAutomaticPhilHealth({ ...medicalCase, diagnosis: e.target.value }))}
                 className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-blue-500"
                 placeholder="Hal. Acute Coronary Syndrome"
               />
@@ -899,7 +900,7 @@ Paalala: 100% LIBRE ang tulong mula sa gobyerno (DOH-MAIP, PCSO, DSWD). Walang k
                 onChange={(e) => {
                   const gross = Number(e.target.value);
                   const net = Math.max(0, gross - medicalCase.philhealthDeduction - medicalCase.seniorPwdDiscount);
-                  onUpdateMedicalCase({ ...medicalCase, totalHospitalBill: gross, netRemainingBalance: net });
+                  onUpdateMedicalCase(withStaleAutomaticPhilHealth({ ...medicalCase, totalHospitalBill: gross, netRemainingBalance: net }));
                 }}
                 className="w-full min-h-[44px] px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-blue-500"
               />

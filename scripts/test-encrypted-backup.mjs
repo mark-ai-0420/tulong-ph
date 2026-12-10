@@ -280,6 +280,14 @@ function validBackupPayload() {
 
 test('encrypted backup roundtrip uses the TulongPH binary header and restores records', async () => {
   const originalPatient = clone(stored.patient);
+  const originalMedicalCase = clone(stored.medicalCase);
+  stored.medicalCase = {
+    ...originalMedicalCase,
+    philhealthDeduction: 6350,
+    isAutoCalculated: true,
+    philhealthDeductionUnconfirmed: true,
+    netRemainingBalance: 90100,
+  };
   const originalEducation = clone(stored.educationSession);
   const originalWorker = clone(stored.workerSession);
   const originalSharedContext = clone(stored.sharedFamilyContext);
@@ -298,6 +306,9 @@ test('encrypted backup roundtrip uses the TulongPH binary header and restores re
   assert.equal(result.success, true);
   assert.equal(result.itemCount, 9);
   assert.deepEqual(stored.patient, originalPatient);
+  assert.equal(stored.medicalCase.philhealthDeduction, 6350);
+  assert.equal(stored.medicalCase.philhealthDeductionUnconfirmed, true);
+  stored.medicalCase = originalMedicalCase;
   assert.deepEqual(stored.documents, documents);
   assert.deepEqual(stored.educationSession, originalEducation);
   assert.deepEqual(stored.workerSession, originalWorker);

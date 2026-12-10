@@ -23,7 +23,8 @@ import { MALASAKIT_CENTERS_DIRECTORY } from '@/lib/data/malasakitCenters';
 import { parseDialableNumber } from '@/lib/phoneUtils';
 import { DOCUMENT_SLOTS } from '@/lib/documentVault';
 
-import { matchPhilHealthZBenefit } from '@/lib/data/philhealthRates';
+import { amountThenBillCheck, PHILHEALTH_BILL_CHECK_NOTE, savedPhilHealthNeedsBillCheck } from '@/lib/billingCalculator';
+import { dialysisSessionKind, matchPhilHealthZBenefit, peritonealDialysisPackage, REVISED_Z_PACKAGE_IDS, zPackageAdvisoryText } from '@/lib/data/philhealthRates';
 import { CANCER_ASSISTANCE_FUND, getCancerAssistanceFundSitesForLocation } from '@/lib/data/cancerAssistanceFund';
 
 // The triage engine provides Taglish and English program advice.
@@ -120,28 +121,28 @@ const copy = {
     en: "for eligible services. An access site assesses each request under program rules and available funds.",
   },
   regionalSites: {
-    taglish: 'Mga site sa inyong rehiyon:',
-    cebuano: "Mga site sa inyong rehiyon:",
-    hil: "Mga lugar nga nagaserbisyo sa inyo rehiyon:",
-    war: "Mga pasilidad nga nakalista ha iyo rehiyon:",
-    ilocano: "Dagiti site iti rehionyo:",
-    en: 'Sites listed for your region:',
+    taglish: 'Mga pangalan para sa rehiyon, hindi kumpirmadong kasalukuyan:',
+    cebuano: "Mga ngalan para sa rehiyon, dili pa kumpirmado nga kasamtangan:",
+    hil: "Mga ngalan para sa rehiyon, wala pa nakumpirma nga subong:",
+    war: "Mga ngaran para ha rehiyon, diri pa nakumpirma nga yana:",
+    ilocano: "Dagiti nagan para iti rehion, saan pay a napasingkedan a agdama:",
+    en: 'Names kept for your region, not confirmed as current:',
   },
   dohLocator: {
-    taglish: 'Buksan ang DOH site locator',
-    cebuano: "Ablihi ang DOH site locator",
-    hil: "Buksa ang DOH site locator",
-    war: "Abrihi an pangitaanan hin pasilidad han DOH",
-    ilocano: "Lukatan ti DOH site locator",
-    en: 'Open the DOH site locator',
+    taglish: 'Buksan ang 2025 access-site list',
+    cebuano: "Ablihi ang 2025 access-site list",
+    hil: "Buksa ang 2025 access-site list",
+    war: "Abrihi an 2025 access-site list",
+    ilocano: "Lukatan ti 2025 access-site list",
+    en: 'Open the 2025 access-site list',
   },
   noCafSites: {
-    taglish: 'Walang site sa napiling rehiyon sa snapshot na ito. I-confirm sa DOH locator ang pinakamalapit na kasalukuyang access site.',
-    cebuano: "Walay site nga nakalista para niining rehiyon. Gamita ang DOH locator aron masusi ang labing duol nga aktibong access site.",
-    hil: "Wala sing site nga narekord para sa sini nga rehiyon. Gamita ang DOH locator para makumpirma ang pinakamalapit nga aktibo nga access site.",
-    war: "Waray pasilidad nga nakalista para hini nga rehiyon ha presente nga kopya. Gamita an pangitaanan han DOH basi makumpirma an pinakahirani nga access site.",
-    ilocano: "Awan ti nailista a site iti daytoy a rehion. Usaren ti DOH locator tapno makumpirma ti kaasitgan nga aktibo nga access site.",
-    en: 'No site is listed for this region in this snapshot. Use the DOH locator to confirm the nearest current access site.',
+    taglish: 'Walang site sa napiling rehiyon sa 2025 access-site list. Dating sanggunian iyon. Magtanong sa DOH o sa ospital para sa pinakamalapit na kasalukuyang desk.',
+    cebuano: "Walay site nga nakalista para niining rehiyon sa 2025 access-site list. Dating reperensya kana. Pangutan-a ang DOH o ang ospital alang sa labing duol nga kasamtangang desk.",
+    hil: "Wala sing site nga narekord para sa sini nga rehiyon sa 2025 access-site list. Dating reperensya ini. Pamangkuta ang DOH ukon ang ospital para sa pinakamalapit nga subong nga desk.",
+    war: "Waray pasilidad nga nakalista para hini nga rehiyon ha 2025 access-site list. Daan nga reperensya ito. Pakianhi an DOH o an ospital para han pinakahirani nga yana nga desk.",
+    ilocano: "Awan ti nailista a site iti daytoy a rehion iti 2025 access-site list. Daan a reperensia dayta. Saludsoden ti DOH wenno ti ospital ti kaasitgan nga agdama a desk.",
+    en: 'No site is listed for this region in the 2025 access-site list. That list is a dated reference. Ask DOH or the hospital for the nearest current desk.',
   },
   dialysisBenefits: {
     taglish: 'PhilHealth Dialysis Benefits',
@@ -176,12 +177,12 @@ const copy = {
     en: "Request an itemized list of any uncovered items.",
   },
   hemodialysis: {
-    taglish: '₱6,350 bawat hemodialysis session, hanggang 156 sessions kada taon sa ilalim ng Circular 2024-0023. Ipa-confirm sa dialysis unit ang aprubadong limit at ang mga supply na kasama.',
-    cebuano: "₱6,350 matag sesyon sa hemodialysis, hangtod 156 ka sesyon kada tuig sumala sa Circular 2024-0023. Ipakumpirma sa dialysis unit ang aprubadong limitasyon ug unsang mga suplay ang apil.",
-    hil: "₱6,350 kada sesyon sang hemodialysis, tubtob 156 ka sesyon kada tuig suno sa Circular 2024-0023. Ipakumpirma sa dialysis unit ang gin-aprobahan nga limitasyon kag ang mga suplay nga nalakip.",
-    war: "₱6,350 kada sesyon han hemodialysis, tubtob 156 nga sesyon kada tuig sumala han Circular 2024-0023. Pakianhi an dialysis unit mahitungod han aprubado nga limitasyon ngan han mga suplay nga sakop.",
-    ilocano: "₱6,350 iti tunggal sesion ti hemodialysis, agingga iti 156 a sesion kada tawen sigun iti Circular 2024-0023. Ipakumpirma iti dialysis unit ti napalubosan a limit ken dagiti suplay a nairaman.",
-    en: '₱6,350 per hemodialysis session, up to 156 sessions a year under Circular 2024-0023. Ask the dialysis unit to confirm the approved limit and which supplies are included.',
+    taglish: '₱6,350 bawat hemodialysis session. Ang Circular 2024-0023 ay nagtatakda ng 156 sessions sa isang taon para sa adjusted hemodialysis package. Itanong sa dialysis unit kung iyon ang package at kung aling supply ang kasama.',
+    cebuano: "₱6,350 matag sesyon sa hemodialysis. Ang Circular 2024-0023 nagtakda og 156 sessions sa usa ka tuig para sa adjusted hemodialysis package. Ipakumpirma sa dialysis unit kon mao ba kini ang package ug unsang mga suplay ang apil.",
+    hil: "₱6,350 kada sesyon sang hemodialysis. Ang Circular 2024-0023 nagtakda sang 156 sessions sa isa ka tuig para sa adjusted hemodialysis package. Ipakumpirma sa dialysis unit kon amo ini ang package kag kon ano nga mga suplay ang nalakip.",
+    war: "₱6,350 kada sesyon han hemodialysis. An Circular 2024-0023 nagtatakda hin 156 sessions ha usa ka tuig para han adjusted hemodialysis package. Pakianhi an dialysis unit kon ini ba an package ngan kon ano nga mga suplay an sakop.",
+    ilocano: "₱6,350 iti tunggal sesion ti hemodialysis. Ti Circular 2024-0023 ket agtakda ti 156 a sesion iti maysa a tawen para iti adjusted hemodialysis package. Saludsoden ti dialysis unit no dayta ti package ken no ania a suplay ti nairaman.",
+    en: '₱6,350 per hemodialysis session. Circular 2024-0023 sets 156 sessions a year for the adjusted hemodialysis package. Ask the dialysis unit whether that package applies and which supplies are included.',
   },
   dialysisSupplies: {
     taglish: 'Ipa-check kung may dokumentadong kakulangan sa EPO, dialyzer, iron sucrose, o iba pang reseta. Itanong sa Malasakit, PCSO, o DSWD kung may tulong para rito.',
@@ -360,20 +361,20 @@ const copy = {
     en: 'Your Public Hospital Zero-Billing Roadmap',
   },
   sequenceHeading: {
-    taglish: 'Tamang Pagkasunod-sunod ng Paglapit (5-Pillar Aid Stacking):',
-    cebuano: "Saktong Pagsunod-sunod sa Lima ka Tinubdan sa Tabang:",
-    hil: "Husto nga Pagsunod-sunod sang Lima ka Ginahalinan sang Bulig:",
-    war: "Kasagaran nga Pagkasunod-sunod han Lima nga Gintitikangan han Bulig:",
-    ilocano: "Umno a Panagsasaruno ti Lima a Paggapuan ti Tulong:",
-    en: 'Official Assistance Stacking Sequence (5 Pillars):',
+    taglish: 'Mga tanong sa desk, hindi ang ayos ng estimate:',
+    cebuano: "Mga pangutana sa desk, dili ang han-ay sa estimate:",
+    hil: "Mga pamangkot sa desk, indi ang han-ay sang estimate:",
+    war: "Mga pakiana ha desk, diri an han-ay han estimate:",
+    ilocano: "Dagiti saludsod iti desk, saan a ti panagsasaruno ti estimate:",
+    en: 'Desk inquiries, not the estimate order:',
   },
   philhealthSequence: {
-    taglish: 'Unang bawas sa billing desk bago ang lahat.',
-    cebuano: "Unang ibawas sa billing desk sa dili pa ang uban.",
-    hil: "Una nga bawason sa billing desk antes ang iban.",
-    war: "Kasagaran ini an siyahan nga igin-iiban ha billing.",
-    ilocano: "Umuna a maikkat iti billing desk sakbay ti dadduma.",
-    en: 'Mandatory first deduction at billing desk.',
+    taglish: 'Itanong sa billing desk ang amount sa statement. Tanong ito sa desk, hindi ang ayos ng estimate.',
+    cebuano: "Pangutana sa billing desk ang amount sa statement. Pangutana kini sa desk, dili ang han-ay sa estimate.",
+    hil: "Pamangkuta sa billing desk ang amount sa statement. Pamangkot ini sa desk, indi ang han-ay sang estimate.",
+    war: "Pakiana ha billing desk an amount ha statement. Pakiana ini ha desk, diri an han-ay han estimate.",
+    ilocano: "Saludsoden ti billing desk ti amount iti statement. Saludsod daytoy iti desk, saan a ti panagsasaruno ti estimate.",
+    en: 'Ask the billing desk for the amount on the statement. This is a desk inquiry, not the estimate order.',
   },
   discountSequence: {
     taglish: 'Diskwento sa doctor fee at gamot (RA 9994/10754).',
@@ -872,12 +873,12 @@ const copy = {
     en: "PhilHealth Case Rates:",
   },
   caseRatesDesc: {
-    taglish: "Awtomatikong statutory deduction sa bill bago kwentahin ang anumang diskwento o bayarin.",
-    cebuano: "Ibawas kini sumala sa balaod sa dili pa kwentahon ang ubang diskwento o bayranan.",
-    hil: "Bawason ini suno sa layi antes kuwentahon ang iban nga diskwento ukon balayran.",
-    war: "Ini an ibanan sumala han balaod antes kwentahon an iba nga diskwento o bayranon.",
-    ilocano: "Maikkat daytoy sigun iti linteg sakbay ti panangkuenta iti dadduma a diskuento wenno bayadan.",
-    en: "The statutory deduction applies before calculating any discounts or charges.",
+    taglish: "Itanong sa billing desk ang case rate sa bill. Hindi ibinabawas dito ang hindi kumpirmadong preset. Ang Senior at PWD relief ang unang kinukuwenta.",
+    cebuano: "Pangutan-a ang billing desk sa case rate sa bill. Dili ibawas dinhi ang wala nakumpirma nga preset. Una kuwentahon ang Senior ug PWD relief.",
+    hil: "Pamangkuta ang billing desk sang case rate sa bill. Indi ibuhin diri ang wala nakumpirma nga preset. Una kuwentahon ang Senior kag PWD relief.",
+    war: "Pakiana ha billing desk an case rate ha bill. Diri ibabawas dinhi an diri pa nakumpirma nga preset. Una kuwentahon an Senior ngan PWD relief.",
+    ilocano: "Saludsodem ti billing desk ti case rate iti bill. Saan a maikkat ditoy ti saan a napasingkedan a preset. Umuna a makuenta ti Senior ken PWD relief.",
+    en: "Ask the billing desk for the case rate on the bill. This estimate does not deduct an unverified preset. Senior and PWD relief is calculated first.",
   },
   seniorDiscountTitle: {
     taglish: "Senior/PWD 20% + 12% VAT Exemption:",
@@ -1095,21 +1096,22 @@ export function SpecialtyBenefitGuidanceCards({
   const cancerCase = category === 'chemotherapy' || /\b(cancer|carcinoma|neoplasm|leukemia|leukaemia|lymphoma)\b/i.test(diagnosis);
   const dialysisCase = category === 'dialysis' || /\b(hemodialysis|haemodialysis|peritoneal dialysis|dialysis|capd|apd|pd first)\b/i.test(diagnosis);
   const highCostTest = category === 'laboratory_diagnostics' || /\b(ct|mri|pet|imaging|diagnostic scan|diagnostic imaging)\b/i.test(diagnosis);
-  const matchedZBenefit = cancerCase || dialysisCase ? matchPhilHealthZBenefit(diagnosis) : undefined;
+  const matchedZBenefit = matchPhilHealthZBenefit(diagnosis);
+  const revisedZCase = Boolean(matchedZBenefit && (REVISED_Z_PACKAGE_IDS as readonly string[]).includes(matchedZBenefit.id));
   const accessSites = cancerCase
     ? getCancerAssistanceFundSitesForLocation({ region, province }).slice(0, 3)
     : [];
 
-  if (!cancerCase && !dialysisCase && !highCostTest) return null;
+  if (!cancerCase && !dialysisCase && !highCostTest && !revisedZCase) return null;
 
   return (
     <div className="grid min-w-0 gap-3 md:grid-cols-2" aria-label={copy.conditionGuidance[language]}>
-      {cancerCase && (
+      {(cancerCase || revisedZCase) && (
         <section className="min-w-0 rounded-xl border border-blue-200 bg-blue-50/70 p-4 space-y-2">
           <h3 className="text-sm font-bold text-blue-950">PhilHealth Z-Benefit</h3>
           <p className="text-xs leading-relaxed text-blue-950">
             {matchedZBenefit
-              ? `${matchedZBenefit.name}: ${matchedZBenefit.amountLabel}. ${copy.cancerMatched[language]}`
+              ? `${zPackageAdvisoryText(matchedZBenefit)} ${copy.cancerMatched[language]}`
               : copy.cancerUnmatched[language]}
           </p>
         </section>
@@ -1148,11 +1150,13 @@ export function SpecialtyBenefitGuidanceCards({
         <section className="min-w-0 rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2">
           <h3 className="text-sm font-bold text-amber-950">{copy.dialysisBenefits[language]}</h3>
           <p className="text-xs leading-relaxed text-amber-950">
-            {/peritoneal dialysis|\bcapd\b|\bapd\b|\bpd first\b/i.test(diagnosis)
-              ? `${copy.pdVariable[language]} ${matchedZBenefit?.amountLabel || copy.pdRate[language]} ${copy.pdItems[language]}`
-              : copy.hemodialysis[language]}
+            {dialysisSessionKind(diagnosis) === 'peritoneal'
+              ? `${copy.pdVariable[language]} ${peritonealDialysisPackage(diagnosis)?.name ?? 'Peritoneal dialysis'}. The benefits-table figure is an overview, not a confirmed current package term. ${copy.pdItems[language]}`
+              : dialysisSessionKind(diagnosis) === 'hemodialysis'
+                ? copy.hemodialysis[language]
+                : copy.pdRate[language]}
           </p>
-          {!/peritoneal dialysis|\bcapd\b|\bapd\b|\bpd first\b/i.test(diagnosis) && (
+          {dialysisSessionKind(diagnosis) === 'hemodialysis' && (
             <p className="text-xs leading-relaxed text-amber-950">
               {copy.dialysisSupplies[language]}
             </p>
@@ -1307,13 +1311,15 @@ export function TriageStep3Roadmap({
     'en'
   );
 
+  const billCheckNote = savedPhilHealthNeedsBillCheck(medicalCase) ? PHILHEALTH_BILL_CHECK_NOTE : '';
+  const remainingBalance = amountThenBillCheck(medicalCase.netRemainingBalance.toLocaleString(), billCheckNote);
   const formalJustificationTl = `Ako po si ${representativeName}, lumalapit sa Kagalang-galang na Senado ng Pilipinas upang humingi ng tulong medikal sa pamamagitan ng Guarantee Letter (GL) para sa aking ${relationshipLabelTl} na si ${patientFullName}. Siya po ay kasalukuyang sumasailalim sa gamutan sa ${
     medicalCase.hospitalName || 'ospital'
-  } dahil sa ${medicalCase.diagnosis || 'sakit'}. Ang aming natitirang babayarin matapos ang PhilHealth deduction ay humigit-kumulang ₱${medicalCase.netRemainingBalance.toLocaleString()}. Dahil po sa kakapusan sa pananalapi, labis po kaming umaasa sa inyong tanggapan upang maibsan ang aming bayarin. Maraming salamat po sa inyong malasakit.`;
+  } dahil sa ${medicalCase.diagnosis || 'sakit'}. Ang aming natitirang babayarin matapos ang PhilHealth deduction ay humigit-kumulang ₱${remainingBalance} Dahil po sa kakapusan sa pananalapi, labis po kaming umaasa sa inyong tanggapan upang maibsan ang aming bayarin. Maraming salamat po sa inyong malasakit.`;
 
   const formalJustificationEn = `I am writing to formally request medical assistance via a Guarantee Letter (GL) from the Senate Public Assistance Office on behalf of my ${relationshipLabelEn}, ${patientFullName}. The patient is currently receiving treatment at ${
     medicalCase.hospitalName || 'the hospital'
-  } for ${medicalCase.diagnosis || 'medical condition'}. Our remaining balance after PhilHealth case rate deductions stands at ₱${medicalCase.netRemainingBalance.toLocaleString()}. Given our limited household financial resources, any assistance granted will go a long way in ensuring continued medical care. Thank you very much for your public service.`;
+  } for ${medicalCase.diagnosis || 'medical condition'}. Our remaining balance after PhilHealth case rate deductions stands at ₱${remainingBalance} Given our limited household financial resources, any assistance granted will go a long way in ensuring continued medical care. Thank you very much for your public service.`;
 
   const knownRelationship = RELATIONSHIP_OPTIONS.find((option) => option === representative.relationshipToPatient);
   const regionalRelationship = (lang: 'cebuano' | 'hil' | 'war' | 'ilocano', self: string, relative: string) => {
@@ -1321,11 +1327,10 @@ export function TriageStep3Roadmap({
     if (knownRelationship === 'Iba pa / Other' || !representative.relationshipToPatient) return relative;
     return knownRelationship ? getRelationshipLabel(knownRelationship, lang).toLowerCase() : representative.relationshipToPatient;
   };
-  const remainingBalance = medicalCase.netRemainingBalance.toLocaleString();
-  const formalJustificationCeb = `Ako si ${representativeName}. Matinahurong nangayo ko og medikal nga tabang pinaagi sa Guarantee Letter (GL) gikan sa Senado sa Pilipinas para sa akong ${regionalRelationship('cebuano', 'kaugalingon', 'paryente')} nga si ${patientFullName}. Gitambalan siya karon sa ${medicalCase.hospitalName || 'ospital'} tungod sa ${medicalCase.diagnosis || 'sakit'}. Ang nahibiling bayranan human sa bawas sa PhilHealth kay mga ₱${remainingBalance}. Tungod sa kakulang sa kuwarta sa among pamilya, dakong tabang ang bisan unsang suporta nga ikahatag sa inyong opisina. Daghang salamat sa inyong pag-atiman.`;
-  const formalJustificationHil = `Ako si ${representativeName}. Matinahuron ako nga nagapangayo sang bulig medikal paagi sa Guarantee Letter (GL) halin sa Senado sang Pilipinas para sa akon ${regionalRelationship('hil', 'kaugalingon', 'paryente')} nga si ${patientFullName}. Ginabulong siya subong sa ${medicalCase.hospitalName || 'ospital'} tungod sa ${medicalCase.diagnosis || 'balatian'}. Ang nabilin nga balayran pagkatapos sang bawas sang PhilHealth mga ₱${remainingBalance}. Tungod sa kakulang sang kuwarta sang amon pamilya, daku nga bulig ang bisan ano nga suporta nga mahatag sang inyo opisina. Madamo gid nga salamat sa inyo pag-atipan.`;
-  const formalJustificationWar = `Ako hi ${representativeName}. Matinahuron nga naghahangyo ako hin bulig medikal pinaagi hin Guarantee Letter (GL) tikang ha Senado han Pilipinas para ha akon ${regionalRelationship('war', 'kalugaringon', 'paryente')} nga hi ${patientFullName}. Gintatambal hiya yana ha ${medicalCase.hospitalName || 'ospital'} tungod han ${medicalCase.diagnosis || 'sakit'}. An nabilin nga bayranon katapos ibanan han PhilHealth ngan han iba pa nga nailista nga ibanan mga ₱${remainingBalance}. Tungod han kakulang han kwarta han amon pamilya, dako nga bulig an bisan ano nga suporta nga maihahatag han iyo opisina. Damo nga salamat han iyo pag-ataman.`;
-  const formalJustificationIlo = `Siak ni ${representativeName}. Sipapakumbaba nga agkiddawak iti tulong medikal babaen iti Guarantee Letter (GL) manipud iti Senado ti Pilipinas para iti ${regionalRelationship('ilocano', 'bagik', 'kabagiak')} a ni ${patientFullName}. Agpapaagas ita iti ${medicalCase.hospitalName || 'ospital'} gapu iti ${medicalCase.diagnosis || 'sakit'}. Ti nabati a bayadan kalpasan ti maikkat ti PhilHealth ket agarup ₱${remainingBalance}. Gapu iti kurang a kuarta ti pamiliami, dakkel a tulong ti aniaman a suporta a mabalin nga ited ti opisinayo. Agyamankami unay iti panangaywanyo.`;
+  const formalJustificationCeb = `Ako si ${representativeName}. Matinahurong nangayo ko og medikal nga tabang pinaagi sa Guarantee Letter (GL) gikan sa Senado sa Pilipinas para sa akong ${regionalRelationship('cebuano', 'kaugalingon', 'paryente')} nga si ${patientFullName}. Gitambalan siya karon sa ${medicalCase.hospitalName || 'ospital'} tungod sa ${medicalCase.diagnosis || 'sakit'}. Ang nahibiling bayranan human sa bawas sa PhilHealth kay mga ₱${remainingBalance} Tungod sa kakulang sa kuwarta sa among pamilya, dakong tabang ang bisan unsang suporta nga ikahatag sa inyong opisina. Daghang salamat sa inyong pag-atiman.`;
+  const formalJustificationHil = `Ako si ${representativeName}. Matinahuron ako nga nagapangayo sang bulig medikal paagi sa Guarantee Letter (GL) halin sa Senado sang Pilipinas para sa akon ${regionalRelationship('hil', 'kaugalingon', 'paryente')} nga si ${patientFullName}. Ginabulong siya subong sa ${medicalCase.hospitalName || 'ospital'} tungod sa ${medicalCase.diagnosis || 'balatian'}. Ang nabilin nga balayran pagkatapos sang bawas sang PhilHealth mga ₱${remainingBalance} Tungod sa kakulang sang kuwarta sang amon pamilya, daku nga bulig ang bisan ano nga suporta nga mahatag sang inyo opisina. Madamo gid nga salamat sa inyo pag-atipan.`;
+  const formalJustificationWar = `Ako hi ${representativeName}. Matinahuron nga naghahangyo ako hin bulig medikal pinaagi hin Guarantee Letter (GL) tikang ha Senado han Pilipinas para ha akon ${regionalRelationship('war', 'kalugaringon', 'paryente')} nga hi ${patientFullName}. Gintatambal hiya yana ha ${medicalCase.hospitalName || 'ospital'} tungod han ${medicalCase.diagnosis || 'sakit'}. An nabilin nga bayranon katapos ibanan han PhilHealth ngan han iba pa nga nailista nga ibanan mga ₱${remainingBalance} Tungod han kakulang han kwarta han amon pamilya, dako nga bulig an bisan ano nga suporta nga maihahatag han iyo opisina. Damo nga salamat han iyo pag-ataman.`;
+  const formalJustificationIlo = `Siak ni ${representativeName}. Sipapakumbaba nga agkiddawak iti tulong medikal babaen iti Guarantee Letter (GL) manipud iti Senado ti Pilipinas para iti ${regionalRelationship('ilocano', 'bagik', 'kabagiak')} a ni ${patientFullName}. Agpapaagas ita iti ${medicalCase.hospitalName || 'ospital'} gapu iti ${medicalCase.diagnosis || 'sakit'}. Ti nabati a bayadan kalpasan ti maikkat ti PhilHealth ket agarup ₱${remainingBalance} Gapu iti kurang a kuarta ti pamiliami, dakkel a tulong ti aniaman a suporta a mabalin nga ited ti opisinayo. Agyamankami unay iti panangaywanyo.`;
 
   const justification = { taglish: formalJustificationTl, cebuano: formalJustificationCeb, hil: formalJustificationHil, war: formalJustificationWar, ilocano: formalJustificationIlo, en: formalJustificationEn }[language];
 
@@ -1951,13 +1956,13 @@ export function TriageStep3Roadmap({
                     <li className="flex items-start gap-2">
                       <span className="tabular-nums text-emerald-700 font-bold shrink-0">•</span>
                       <span>
-                        <strong>{copy.caseRatesTitle[language]}</strong> {copy.caseRatesDesc[language]}
+                        <strong>{copy.seniorDiscountTitle[language]}</strong> {copy.seniorDiscountDesc[language]}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">
                       <span className="tabular-nums text-emerald-700 font-bold shrink-0">•</span>
                       <span>
-                        <strong>{copy.seniorDiscountTitle[language]}</strong> {copy.seniorDiscountDesc[language]}
+                        <strong>{copy.caseRatesTitle[language]}</strong> {copy.caseRatesDesc[language]}
                       </span>
                     </li>
                     <li className="flex items-start gap-2">

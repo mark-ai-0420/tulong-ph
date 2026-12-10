@@ -1785,9 +1785,9 @@ async function runE2ETests() {
     console.log(`  ✓ Auto-calculated Senior/PWD relief: ₱${seniorPwdVal}`);
     console.log(`  ✓ Net remaining balance display: ${netRemainingText?.trim()}`);
 
-    assert.strictEqual(Number(philHealthVal), 32000, 'PhilHealth deduction for Moderate Pneumonia should be 32,000');
+    assert.strictEqual(Number(philHealthVal), 0, 'An unverified pneumonia preset is not an automatic PhilHealth deduction');
     assert.strictEqual(Number(seniorPwdVal), 28571.43, 'Senior PWD relief for 100k private bill should be 28,571.43');
-    assert.ok(netRemainingText?.includes('39,428.57') || netRemainingText?.includes('39,429'), `Net remaining balance text should show ₱ 39,428.57 (got ${netRemainingText?.trim()})`);
+    assert.ok(netRemainingText?.includes('71,428.57') || netRemainingText?.includes('71,429'), `Net remaining balance text should show ₱ 71,428.57 (got ${netRemainingText?.trim()})`);
 
     // Assert Statutory Breakdown Card is rendered
     const ra9994Card = await page.$('text=RA 9994 / RA 10754 Mandated Relief');
