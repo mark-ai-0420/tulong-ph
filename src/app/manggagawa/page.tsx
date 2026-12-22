@@ -9,6 +9,7 @@ import { CivicFooter } from '@/components/shared/CivicFooter';
 import { PisonetPrivacyDialog } from '@/components/shared/PisonetPrivacyDialog';
 import { CivicStatusBanner } from '@/components/shared/CivicStatusBanner';
 import { CivicHeroBanner } from '@/components/shared/CivicHeroBanner';
+import { CivicWorkflowTabs } from '@/components/shared/CivicWorkflowTabs';
 import { Navbar } from '@/components/Navbar';
 import { WorkerWizard } from '@/components/worker/WorkerWizard';
 import { WorkerPrintView } from '@/components/worker/WorkerPrintView';
@@ -349,12 +350,12 @@ export default function WorkerPage() {
     catch { manualWipe.current = false; setWiping(false); setWipeError(t.wipeIncomplete); }
   }
   return <CivicPageShell className="worker-page" navigation={
-    <Navbar currentTab={tab} onTabChange={handleTabChange} language={language} onToggleLanguage={() => {
+    <Navbar language={language} onToggleLanguage={() => {
       const next = getNextLanguage(language);
       setLanguage(next);
       localStorage.setItem('tulong_lang', next);
-    }} readyDocCount={documents.filter((document) => document.isCompliantUnder2MB).length} onOpenPrivacyModal={() => setPrivacyOpen(true)} isManualWipePending={() => manualWipe.current} />
-  } footer={<CivicFooter language={language} onTabChange={handleTabChange} onOpenPrivacyModal={() => setPrivacyOpen(true)} disclaimer={text.disclaimer} />}
+    }} onOpenPrivacyModal={() => setPrivacyOpen(true)} isManualWipePending={() => manualWipe.current} onResetTab={() => handleTabChange('triage')} />
+  } footer={<CivicFooter language={language} disclaimer={text.disclaimer} />}
     overlays={<PisonetPrivacyDialog open={privacyOpen} busy={wiping} cancelDisabled={writesDisabled} error={wipeError} language={language} titleId="worker-wipe-title" descriptionId="worker-wipe-desc" confirmAriaLabel={language === 'taglish' ? 'Oo, Burahin Lahat' : undefined} onCancel={() => setPrivacyOpen(false)} onConfirm={wipe} />}>
     {privacyToast && <CivicStatusBanner language={language} onDismiss={() => setPrivacyToast(false)} />}
     {bridgeNotice && <div role="status" className="mb-4 flex min-w-0 flex-col gap-3 rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 text-sm text-slate-900 sm:flex-row sm:items-center sm:justify-between">
@@ -363,10 +364,18 @@ export default function WorkerPage() {
         {text.dismiss}<X aria-hidden="true" className="h-4 w-4" />
       </button>
     </div>}
-    {tab === 'triage' && <CivicHeroBanner language={language} badge={text.badge} title={text.title} accent={text.accent}
+    <CivicHeroBanner
+      language={language}
+      title={text.title}
+      accent={text.accent}
       subtitle={text.subtitle}
-      onStart={() => { const target = document.getElementById('worker-wizard'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}
-      onPrint={() => handleTabChange('print_forms')} onDirectory={() => handleTabChange('directory')} />}
+    />
+    <CivicWorkflowTabs
+      currentTab={tab}
+      onTabChange={handleTabChange}
+      language={language}
+      readyDocCount={documents.filter((document) => document.isCompliantUnder2MB).length}
+    />
     {error && <p role="alert" className="border border-amber-300 bg-amber-50 rounded-xl p-4 print:hidden">{error === 'sessionReadError' || error === 'sessionSaveError' ? text[error] : t[error]}</p>}
     {!loaded ? <p role="status">{text.loading}</p> : writesDisabled ? <p role="status">{t.savingPaused}</p> : tab === 'triage' ? <div id="worker-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><WorkerWizard language={language} profile={profile} onChange={update} onOpenPrintWorksheet={openPrintWorksheet} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} worksheet={worksheet} onWorksheetChange={updateWorksheet} /></div> : tab === 'print_forms' ? <WorkerPrintView initialWorksheet={initialWorksheet} profile={profile} language={language} worksheet={worksheet} onWorksheetChange={updateWorksheet} documents={documents} onUpdateDocuments={updateDocuments} /> : <WorkerDirectoryView language={language} region={profile.region} province={profile.province} />}
   </CivicPageShell>;

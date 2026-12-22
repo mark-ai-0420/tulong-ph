@@ -9,6 +9,7 @@ import { CivicFooter } from '@/components/shared/CivicFooter';
 import { PisonetPrivacyDialog } from '@/components/shared/PisonetPrivacyDialog';
 import { CivicStatusBanner } from '@/components/shared/CivicStatusBanner';
 import { CivicHeroBanner } from '@/components/shared/CivicHeroBanner';
+import { CivicWorkflowTabs } from '@/components/shared/CivicWorkflowTabs';
 import { Navbar } from '@/components/Navbar';
 import { TriageWizard } from '@/components/TriageWizard';
 import { PrintFormsView, type MedicalPrintableForm } from '@/components/PrintFormsView';
@@ -372,10 +373,12 @@ export default function Home() {
 
   return (
     <CivicPageShell navigation={<Navbar
-        currentTab={currentTab} onTabChange={handleTabChange} language={language}
-        onToggleLanguage={handleToggleLanguage} readyDocCount={readyDocsCount}
-        onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)} isManualWipePending={() => manualWipe.current}
-      />} footer={<CivicFooter language={language} onTabChange={handleTabChange} onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)}
+        language={language}
+        onToggleLanguage={handleToggleLanguage}
+        onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)}
+        isManualWipePending={() => manualWipe.current}
+        onResetTab={() => handleTabChange('triage')}
+      />} footer={<CivicFooter language={language}
         disclaimer={text.disclaimer}
       />} overlays={<>
         <PisonetPrivacyDialog open={isPrivacyModalOpen} busy={wiping} cancelDisabled={writesFrozen} error={wipeError} language={language}
@@ -441,13 +444,21 @@ export default function Home() {
           <X className="h-5 w-5" aria-hidden="true" />
         </button>
       </div>}
-      {currentTab === 'triage' && <CivicHeroBanner language={language} badge={t.badgeOfficialData}
+      <CivicHeroBanner
+        language={language}
         title={text.title}
         accent={text.accent}
-        subtitle={t.appSubtitle} startHref="#triage-wizard-root" startLabel={text.start}
-        onStart={() => { const target = document.getElementById('triage-wizard-root'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}
-        onPrint={() => handleTabChange('print_forms')} thirdIcon={Layers}
-        thirdLabel={text.infographic} onThird={() => setIsInfographicModalOpen(true)} />}
+        subtitle={t.appSubtitle}
+        inlineActionIcon={Layers}
+        inlineActionLabel={text.infographic}
+        onInlineAction={() => setIsInfographicModalOpen(true)}
+      />
+      <CivicWorkflowTabs
+        currentTab={currentTab}
+        onTabChange={handleTabChange}
+        language={language}
+        readyDocCount={readyDocsCount}
+      />
 
         {/* View Switcher Container hosting the 3 consolidated tabs */}
         <div
