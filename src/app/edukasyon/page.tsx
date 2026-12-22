@@ -9,6 +9,7 @@ import { CivicFooter } from '@/components/shared/CivicFooter';
 import { PisonetPrivacyDialog } from '@/components/shared/PisonetPrivacyDialog';
 import { CivicStatusBanner } from '@/components/shared/CivicStatusBanner';
 import { CivicHeroBanner } from '@/components/shared/CivicHeroBanner';
+import { CivicWorkflowTabs } from '@/components/shared/CivicWorkflowTabs';
 import { Navbar } from '@/components/Navbar';
 import { EducationWizard } from '@/components/education/EducationWizard';
 import { EducationPrintView } from '@/components/education/EducationPrintView';
@@ -318,12 +319,12 @@ export default function EducationPage() {
   }
 
   return <CivicPageShell className="education-page" navigation={
-    <Navbar currentTab={currentTab} onTabChange={handleTabChange} language={language} onToggleLanguage={() => {
+    <Navbar language={language} onToggleLanguage={() => {
       const next = getNextLanguage(language);
       setLanguage(next);
       localStorage.setItem('tulong_lang', next);
-    }} readyDocCount={documents.filter((document) => document.isCompliantUnder2MB).length} onOpenPrivacyModal={() => setPrivacyOpen(true)} isManualWipePending={() => manualWipe.current} />
-  } footer={<CivicFooter language={language} onTabChange={handleTabChange} onOpenPrivacyModal={() => setPrivacyOpen(true)} disclaimer={text.disclaimer} />}
+    }} onOpenPrivacyModal={() => setPrivacyOpen(true)} isManualWipePending={() => manualWipe.current} onResetTab={() => handleTabChange('triage')} />
+  } footer={<CivicFooter language={language} disclaimer={text.disclaimer} />}
     overlays={<PisonetPrivacyDialog open={privacyOpen} busy={wiping} cancelDisabled={writesDisabled} error={wipeError} language={language} titleId="education-wipe-title" descriptionId="education-wipe-desc" onCancel={() => setPrivacyOpen(false)} onConfirm={wipe} />}>
     {privacyToast && <CivicStatusBanner language={language} onDismiss={() => setPrivacyToast(false)} />}
     {bridgeNotice && <div role="status" className="mb-4 flex min-w-0 flex-col gap-3 rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 text-sm text-slate-900 sm:flex-row sm:items-center sm:justify-between">
@@ -333,15 +334,22 @@ export default function EducationPage() {
       </button>
     </div>}
     {error && <p role="alert" className="print:hidden rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error === 'sessionReadError' || error === 'sessionSaveError' ? text[error] : t[error]}</p>}
+    <CivicHeroBanner
+      language={language}
+      title={text.title}
+      accent={text.accent}
+      subtitle={text.subtitle}
+    />
+    <CivicWorkflowTabs
+      currentTab={currentTab}
+      onTabChange={handleTabChange}
+      language={language}
+      readyDocCount={documents.filter((document) => document.isCompliantUnder2MB).length}
+    />
     {!loaded ? <p role="status" className="text-sm">{text.loading}</p>
       : writesDisabled ? <p role="status" className="text-sm">{t.savingPaused}</p>
       : currentTab === 'print_forms' ? <EducationPrintView profile={profile} onChange={update} language={language} documents={documents} onUpdateDocuments={updateDocuments} initialWorksheet={initialWorksheet} focusOnMount={initialWorksheet !== undefined} />
       : currentTab === 'directory' ? <EducationDirectoryView language={language} />
-      : <><CivicHeroBanner language={language} badge={text.badge}
-        title={text.title} accent={text.accent}
-        subtitle={text.subtitle}
-        onStart={() => { const target = document.getElementById('education-wizard'); target?.focus({ preventScroll: true }); target?.scrollIntoView({ block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); }}
-        onPrint={() => handleTabChange('print_forms')} onDirectory={() => handleTabChange('directory')} />
-        <div id="education-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><EducationWizard profile={profile} onChange={update} onPrint={() => handleTabChange('print_forms')} onOpenPrintWorksheet={(worksheet) => handleTabChange('print_forms', worksheet)} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} language={language} /></div></>}
+      : <div id="education-wizard" tabIndex={-1} className="scroll-mt-40 outline-none"><EducationWizard profile={profile} onChange={update} onPrint={() => handleTabChange('print_forms')} onOpenPrintWorksheet={(worksheet) => handleTabChange('print_forms', worksheet)} hydrated={loaded} stepOverride={activeBridgeOverride ? 1 : undefined} onClearBridgeOverride={() => setActiveBridgeOverride(false)} writesBlocked={writesDisabled} language={language} /></div>}
   </CivicPageShell>;
 }

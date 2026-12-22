@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { execSync } from 'node:child_process';
-import { writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright-core';
 import assert from 'node:assert';
 
@@ -653,7 +653,7 @@ async function runCivicPillarTests(browser, baseUrl) {
     const profile = JSON.parse(localStorage.getItem('tulongph_education_session') ?? '{}');
     return profile.location === 'HUC' && profile.regionalDailyWage === 777;
   });
-  await page.locator('header button:visible').filter({ hasText: /Forms/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /2\. Forms/ }).first().click();
   await page.fill('#edu-print-school', 'UP');
   await page.getByRole('option', { name: /University of the Philippines Diliman/ }).click();
   await page.selectOption('#edu-print-recipient', 'DSWD Crisis Intervention Unit');
@@ -678,7 +678,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.fill('#edu-print-barangay', 'Daine 1');
   assert.ok((await page.locator('.education-print-packet').innerText()).includes('Daine I, Indang, Cavite'));
   await checkPacket(page, 'education');
-  await page.locator('header button:visible').filter({ hasText: /Direktoryo/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /3\. Direktoryo/ }).first().click();
   await page.waitForSelector('#edu-directory-search');
   await assertPrivacyControls(page); await assertNoOverflow(page);
   await page.getByRole('button', { name: 'SHS Voucher', exact: true }).click();
@@ -695,7 +695,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   assert.ok(await page.getByText('Walang tumugma.', { exact: false }).isVisible());
   await page.reload();
   await page.waitForSelector('#edu-directory-search');
-  await page.locator('header button:visible').filter({ hasText: /Gabay/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /1\. Gabay/ }).first().click();
   await page.getByRole('button', { name: /1\. Paaralan at Tuition/ }).click();
   await page.waitForSelector('#edu-tuition');
   assert.equal(await page.inputValue('#edu-tuition'), '30000', 'Education session survives reload');
@@ -703,7 +703,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   assert.equal(await page.inputValue('#edu-city'), 'Indang');
   assert.equal(await page.inputValue('#edu-barangay'), 'Daine I');
 
-  await page.getByRole('link', { name: 'Manggagawa at Benepisyo', exact: true }).click();
+  await page.getByRole('link', { name: 'Manggagawa', exact: true }).click();
   await page.waitForSelector('#worker-sector');
   await assertPrivacyControls(page); await assertNoOverflow(page);
   await assertLocationHierarchy(page, 'worker');
@@ -768,8 +768,8 @@ async function runCivicPillarTests(browser, baseUrl) {
     sessionStorage.getItem('tulongph_worker_highest_six_salary_credit_manual'),
     sessionStorage.getItem('tulongph_worker_pagibig_tav_manual'),
   ]), ['true', 'true', 'true'], 'Manual flags persist even when each entered value equals its current estimate');
-  await page.locator('header button:visible').filter({ hasText: /Forms/ }).first().click();
-  await page.locator('header button:visible').filter({ hasText: /Gabay|Navigator/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /2\. Forms/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /1\. Gabay|1\. Guide/ }).first().click();
   await page.waitForSelector('#worker-monthlySalary');
   await openOptionalDetails(page, '#worker-averageMonthlySalaryCredit');
   await page.fill('#worker-monthlySalary', '18000');
@@ -875,8 +875,8 @@ async function runCivicPillarTests(browser, baseUrl) {
     && saved.worksheetProjectTitle === 'Sari-Sari Store at Bigasan'
     && saved.worksheetProposedBudget === 'Tools and materials: PHP 25,000');
   assert.equal(worksheetSave.worksheetName, 'Synthetic Worker');
-  await page.locator('header button:visible').filter({ hasText: /Gabay|Navigator/ }).first().click();
-  await page.locator('header button:visible').filter({ hasText: /Forms/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /1\. Gabay|1\. Guide/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /2\. Forms/ }).first().click();
   assert.equal(await page.inputValue('#worker-print-name'), 'Synthetic Worker', 'Worksheet survives print tab unmount and remount');
   assert.equal(await page.inputValue('#worker-print-address'), 'Synthetic Employer Address');
   assert.equal(await page.inputValue('#worker-print-start'), '2020-01-02');
@@ -890,7 +890,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.fill('#worker-print-address', 'Synthetic Employer Address');
   await page.fill('#worker-print-unpaid', 'Hindi nabayarang sahod\nHindi nabayarang 13th Month Pay');
   await checkPacket(page, 'worker');
-  await page.locator('header button:visible').filter({ hasText: /Direktoryo/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /3\. Direktoryo/ }).first().click();
   await page.waitForSelector('#worker-directory-search');
   await assertPrivacyControls(page); await assertNoOverflow(page);
   await page.getByRole('button', { name: 'Unpaid Sahod 1349', exact: true }).click();
@@ -904,7 +904,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   assert.ok(await page.getByText('Walang tugma.', { exact: false }).isVisible());
   await page.reload();
   await page.waitForSelector('#worker-directory-search');
-  await page.locator('header button:visible').filter({ hasText: /Gabay/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /1\. Gabay/ }).first().click();
   await page.getByRole('button', { name: /1\. Sektor at Kontribusyon/ }).click();
   await page.waitForSelector('#worker-monthlySalary');
   assert.equal(await page.inputValue('#worker-monthlySalary'), '30000', 'Worker session survives reload');
@@ -935,11 +935,11 @@ async function runCivicPillarTests(browser, baseUrl) {
   assert.ok(await guidePage.getByText('Itanong sa SSS ang pension record at sa Pag-IBIG ang MP2 savings', { exact: true }).isVisible());
   assert.equal(await guidePage.getByText('Ask SSS about the claim and the records it needs', { exact: true }).count(), 0, 'Pension and MP2 directions are not replaced by generic claim guidance');
   await guideContext.close();
-  await page.locator('header button:visible').filter({ hasText: /Forms/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /2\. Forms/ }).first().click();
   assert.equal(await page.inputValue('#worker-print-name'), 'Synthetic Worker');
   assert.equal(await page.inputValue('#worker-print-address'), 'Synthetic Employer Address');
   assert.equal(await page.inputValue('#worker-print-unpaid'), 'Hindi nabayarang sahod\nHindi nabayarang 13th Month Pay');
-  await page.locator('header button:visible').filter({ hasText: /Gabay|Navigator/ }).first().click();
+  await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /1\. Gabay|1\. Guide/ }).first().click();
   await page.waitForSelector('#worker-sector');
   await page.getByLabel('Emergency cash / calamity loan', { exact: true }).check();
   await openOptionalDetails(page, '#worker-averageMonthlySalaryCredit');
@@ -1108,7 +1108,7 @@ async function runPrivacyRecoveryTest(browser, baseUrl) {
     await page.reload();
     await waitForPageConditionWithNodePolling(page, () => document.querySelector('#patient-first-name')?.value === 'Fresh synthetic');
     assert.equal(await page.inputValue('#patient-first-name'), 'Fresh synthetic', 'Patient saves work after privacy-page wipe');
-    await page.getByRole('link', { name: 'Manggagawa at Benepisyo', exact: true }).click();
+    await page.getByRole('link', { name: 'Manggagawa', exact: true }).click();
     await page.waitForSelector('#worker-monthlySalary');
     assert.equal(await page.inputValue('#worker-monthlySalary'), '');
     assert.equal(await page.getAttribute('#worker-monthlySalary', 'placeholder'), '0');
@@ -1198,7 +1198,7 @@ async function runInstallGuideTests(browser, baseUrl) {
       localStorage.setItem('synthetic-private-record', 'wipe-me');
       sessionStorage.setItem('synthetic-private-record', 'wipe-me');
     });
-    await privacyPage.locator('header a[href="/install"]').click();
+    await privacyPage.locator('footer a[href="/install"]').click();
     await privacyPage.waitForURL('**/install');
     const reloadPromise = privacyPage.waitForNavigation({ waitUntil: 'domcontentloaded' }).catch(() => null);
     await privacyPage.clock.fastForward(15 * 60 * 1000 + 1000);
@@ -1316,9 +1316,9 @@ async function runInstallGuideTests(browser, baseUrl) {
     const page = await context.newPage();
     await page.goto(baseUrl);
     await page.waitForSelector('#patient-first-name');
-    const navbarInstallLink = page.locator('header a[href="/install"]');
-    assert.equal(await navbarInstallLink.count(), 1, 'Navbar links to the install guide');
-    assert.equal(await page.locator('footer a[href="/install"]').count(), 1, 'Footer links to the install guide');
+    assert.equal(await page.locator('header a[href="/install"]').count(), 0, 'Header does not duplicate the install guide link');
+    const footerInstallLink = page.locator('footer a[href="/install"]');
+    assert.equal(await footerInstallLink.count(), 1, 'Footer links to the install guide');
 
     const beforeInstallPromptWasCaptured = await page.evaluate(() => {
       window.__tulongInstallPromptCalls = 0;
@@ -1333,7 +1333,7 @@ async function runInstallGuideTests(browser, baseUrl) {
 
     await page.setViewportSize({ width: 320, height: 800 });
     await assertNoOverflow(page);
-    await navbarInstallLink.click();
+    await footerInstallLink.click();
     await page.waitForURL('**/install');
     await page.getByRole('heading', { level: 1 }).waitFor();
     await assertPrivacyControls(page);
@@ -1420,8 +1420,12 @@ async function runUniformDesignTests(browser, baseUrl) {
       const page = await context.newPage();
       await page.goto(baseUrl + route.path); await page.waitForSelector(route.ready);
       const footer = page.locator('footer');
+      const workflowNav = page.locator('main nav[aria-label="Daloy ng tulong"]');
       assert.ok(await footer.getByText('· Open-Source Philippine Assistance Navigator', { exact: true }).isVisible());
-      await footer.getByRole('button', { name: 'Direktoryo at Desks', exact: true }).click();
+      assert.equal(await page.locator('header nav[aria-label="Main Navigation"]').count(), 0, 'Header does not duplicate workflow tabs');
+      assert.equal(await footer.getByRole('button').count(), 0, 'Footer has no duplicate workflow or wipe buttons');
+      assert.equal(await workflowNav.locator('button').count(), 3, 'Inline workflow bar has exactly 3 linear tabs');
+      await workflowNav.getByRole('button', { name: '3. Direktoryo', exact: true }).click();
       await assertPrivacyControls(page); await assertNoOverflow(page);
       assert.ok(await footer.isVisible(), 'Footer remains on directory');
       if (route.path === '/') {
@@ -1445,7 +1449,7 @@ async function runUniformDesignTests(browser, baseUrl) {
       await copy.click();
       await page.getByRole('status').filter({ hasText: /Hindi (?:nakopya|makopya)/ }).waitFor();
       await page.evaluate(() => window.restoreClipboardForTest());
-      await footer.getByRole('button', { name: 'I-print ang Forms', exact: true }).click();
+      await workflowNav.getByRole('button', { name: /2\. Forms & PDF/ }).click();
       await assertPrivacyControls(page); await assertNoOverflow(page);
       if (route.path === '/') {
         const downloadReady = page.waitForEvent('download');
@@ -1457,9 +1461,7 @@ async function runUniformDesignTests(browser, baseUrl) {
       await page.emulateMedia({ media: 'print' });
       assert.equal(await footer.isVisible(), false, 'Shared footer never prints');
       await page.emulateMedia({ media: 'screen' });
-      await footer.getByRole('button', { name: 'Gabay sa Tulong', exact: true }).click();
-      await page.getByRole(route.path === '/' ? 'link' : 'button', { name: 'Simulan ang Pagtutuos', exact: true }).click();
-      assert.equal(await page.evaluate(() => document.activeElement?.id), route.start, 'Hero start focuses the wizard');
+      await workflowNav.getByRole('button', { name: '1. Gabay', exact: true }).click();
       const steps = page.getByRole('navigation', { name: 'Mga hakbang', exact: true });
       assert.equal(await steps.locator('[aria-current="step"]').count(), 1);
       for (const width of [320, 375, 390, 414, 768, 1024, 1280]) {
@@ -1468,9 +1470,8 @@ async function runUniformDesignTests(browser, baseUrl) {
         if (width === 375 || width === 1280) shellMetrics.push({ route: route.path, width, metrics: await page.evaluate(() => {
           const main = document.querySelector('main');
           const heading = main.querySelector('h1');
-          const hero = heading.closest('section');
-          const m = getComputedStyle(main), h = getComputedStyle(heading), c = getComputedStyle(hero);
-          return { mainWidth: main.getBoundingClientRect().width, left: m.paddingLeft, right: m.paddingRight, font: h.fontFamily, size: h.fontSize, weight: h.fontWeight, lineHeight: h.lineHeight, border: c.borderColor, radius: c.borderRadius, cardPadding: c.paddingLeft };
+          const m = getComputedStyle(main), h = getComputedStyle(heading);
+          return { mainWidth: main.getBoundingClientRect().width, left: m.paddingLeft, right: m.paddingRight, font: h.fontFamily, size: h.fontSize, weight: h.fontWeight, lineHeight: h.lineHeight };
         }) });
       }
       for (const [step, label] of [[1, route.step1], [2, route.step2], [3, route.step3]]) {
@@ -1543,8 +1544,8 @@ async function runUniformDesignTests(browser, baseUrl) {
         await page.getByRole('button', { name: 'I-clear ang roadmap filter', exact: true }).click();
         assert.equal(await page.inputValue(route.search), '');
       } else await page.fill(route.search, '');
-      for (const [tab, label] of [['print', 'I-print ang Forms'], ['directory', 'Direktoryo at Desks']]) {
-        await footer.getByRole('button', { name: label, exact: true }).click();
+      for (const [tab, label] of [['print', /2\. Forms & PDF/], ['directory', /3\. Direktoryo/]]) {
+        await workflowNav.getByRole('button', { name: label }).click();
         for (const width of [320, 375, 390, 414, 768, 1024, 1280]) {
           await page.setViewportSize({ width, height: 812 });
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -1557,7 +1558,7 @@ async function runUniformDesignTests(browser, baseUrl) {
         }
       }
     } finally { await context.close(); }
-    for (const origin of ['navbar', 'footer']) {
+    for (const origin of ['navbar']) {
       const context = await browser.newContext({ viewport: { width: 375, height: 600 } });
       try {
         const page = await context.newPage();
@@ -1625,12 +1626,13 @@ async function runUniformDesignTests(browser, baseUrl) {
       } finally { await context.close(); }
     }
   }
+  await mkdir('/private/tmp/tulongph-uniform-execution', { recursive: true });
   await writeFile('/private/tmp/tulongph-uniform-execution/ui-metrics.json', JSON.stringify(shellMetrics, null, 2));
   for (const width of [375, 1280]) {
     const measurements = shellMetrics.filter(item => item.width === width);
     for (const item of measurements.slice(1)) assert.deepEqual(item.metrics, measurements[0].metrics, 'Equivalent shells, hero type, borders, radius and gutters match across pillars');
   }
-  console.log('  PASS: shared footer, focused hero, keyboard stepper, roadmap clear, 7 widths, 6 wipe origins, failure retry and busy guards');
+  console.log('  PASS: shared footer, streamlined workflow tabs, keyboard stepper, roadmap clear, 7 widths, 3 wipe origins, failure retry and busy guards');
 }
 
 async function runE2ETests() {

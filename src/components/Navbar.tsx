@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { TulongLogo } from './shared/TulongLogo';
-import { Languages, Compass, Building2, Printer, Trash2, Download } from 'lucide-react';
+import { Languages, Trash2 } from 'lucide-react';
 import { getNextLanguage, Language, supportedLanguages, translations } from '@/lib/i18n';
 
 const compactLanguageNames: Record<Language, string> = {
@@ -16,24 +16,56 @@ const compactLanguageNames: Record<Language, string> = {
   en: 'English',
 };
 
+const PILLARS: { href: string; labels: Record<Language, string> }[] = [
+  {
+    href: '/',
+    labels: {
+      taglish: 'Kalusugan',
+      cebuano: 'Panglawas',
+      hil: 'Ikaayong Lawas',
+      war: 'Kalusugan',
+      ilocano: 'Salun-at',
+      en: 'Health',
+    },
+  },
+  {
+    href: '/edukasyon',
+    labels: {
+      taglish: 'Edukasyon',
+      cebuano: 'Edukasyon',
+      hil: 'Edukasyon',
+      war: 'Edukasyon',
+      ilocano: 'Edukasion',
+      en: 'Education',
+    },
+  },
+  {
+    href: '/manggagawa',
+    labels: {
+      taglish: 'Manggagawa',
+      cebuano: 'Mamumuo',
+      hil: 'Mamumugon',
+      war: 'Trabahador',
+      ilocano: 'Mangmangged',
+      en: 'Workers',
+    },
+  },
+];
+
 interface NavbarProps {
-  currentTab: string;
-  onTabChange: (tab: string) => void;
   language: Language;
   onToggleLanguage: () => void;
-  readyDocCount: number;
   onOpenPrivacyModal?: () => void;
   isManualWipePending?: () => boolean;
+  onResetTab?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
-  currentTab,
-  onTabChange,
   language,
   onToggleLanguage,
-  readyDocCount,
   onOpenPrivacyModal,
   isManualWipePending,
+  onResetTab,
 }) => {
   const t = translations[language];
   const currentLanguage = supportedLanguages.find(({ id }) => id === language) ?? supportedLanguages[0];
@@ -60,130 +92,46 @@ export const Navbar: React.FC<NavbarProps> = ({
     };
   }, [pathname]);
 
-  // Consolidated to 3 core workflows
-  const navItems = [
-    { id: 'triage', label: pathname === '/' ? t.navTriage : t.navGuideCalc, icon: Compass },
-    {
-      id: 'print_forms',
-      label: t.navPrintForms,
-      icon: Printer,
-      badge: readyDocCount > 0 ? readyDocCount : undefined,
-    },
-    { id: 'directory', label: t.navDirectory, icon: Building2 },
-  ];
-
   return (
-    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#E2DFD6] shadow-xs print:hidden">
-      <div className="max-w-7xl 2xl:max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-6 xl:px-8">
-        <nav aria-label={t.navPillarsAria} className="grid grid-cols-3 gap-1 py-2 border-b border-[#E2DFD6]">
-          {[
-            { href: '/', label: t.navPillarMedical },
-            { href: '/edukasyon', label: t.navPillarEducation },
-            { href: '/manggagawa', label: t.navPillarWorker },
-          ].map(pillar => (
-            <Link key={pillar.href} href={pillar.href} aria-current={pathname === pillar.href ? 'page' : undefined}
-              className={`min-h-[44px] min-w-0 flex items-center justify-center rounded-lg px-2 py-2 text-center text-xs sm:text-sm font-bold focus-ring ${pathname === pillar.href ? 'bg-blue-900 text-white' : 'text-slate-700 hover:bg-stone-100'}`}>
-              {pillar.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="flex items-center justify-between lg:gap-2 h-16 sm:h-20">
-          {/* Logo & Authoritative Civic Emblem */}
-          <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
-            <button
-              type="button"
-              onClick={() => onTabChange('triage')}
-              className="flex items-center gap-2.5 sm:gap-3 cursor-pointer group focus-ring rounded-xl min-h-[44px] py-1 pr-1 sm:pr-2 text-left"
-            >
-              <div className="flex flex-col">
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <TulongLogo className="h-8 sm:h-10 w-auto shrink-0" />
-                  <span className="text-xs sm:text-sm font-bold tracking-tight text-slate-800">
-                    Tulong<span className="text-blue-900">PH</span>
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 font-medium hidden sm:block lg:hidden 2xl:block">
-                  {t.navBrandSubtitle}
-                </p>
-              </div>
-            </button>
-
-            <Link
-              href="/privacy"
-              className="hidden xl:inline-flex items-center gap-1.5 min-h-[44px] px-2.5 xl:px-3 py-2 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200/80 hover:bg-emerald-100 hover:border-emerald-300 transition-colors focus-ring cursor-pointer shrink-0"
-              title={t.navSavedLocalTitle}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-              <span className="inline 2xl:hidden">{t.navSavedLocalShort}</span>
-              <span className="hidden 2xl:inline">{t.navSavedLocalLong}</span>
-            </Link>
-          </div>
-
-          {/* Navigation Links - Desktop: Unified Segmented Rail (lg: 1024px+) */}
-          <nav
-            className="hidden lg:flex min-w-0 items-center bg-[#F3F2EC] p-1 rounded-xl border border-[#E2DFD6]"
-            aria-label={t.navMainAria}
+    <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#E2DFD6] print:hidden">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="h-14 sm:h-16 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => onResetTab?.()}
+            className="flex items-center gap-1.5 sm:gap-2 min-h-[44px] py-1 pr-1 rounded-lg cursor-pointer group focus-ring shrink-0"
           >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = currentTab === item.id;
+            <TulongLogo className="h-8 sm:h-9 w-auto shrink-0" />
+            <span className="text-xs sm:text-sm font-bold tracking-tight text-slate-800 whitespace-nowrap">
+              Tulong<span className="text-blue-900">PH</span>
+            </span>
+          </button>
+
+          <nav aria-label={t.navPillarsAria} className="hidden md:flex items-center gap-1 shrink-0">
+            {PILLARS.map((pillar) => {
+              const isActive = pathname === pillar.href;
               return (
-                <button
-                  key={item.id}
-                  type="button"
+                <Link
+                  key={pillar.href}
+                  href={pillar.href}
                   aria-current={isActive ? 'page' : undefined}
-                  onClick={() => onTabChange(item.id)}
-                  className={`relative h-11 min-h-[44px] min-w-0 px-2.5 xl:px-3.5 py-2 xl:py-2.5 rounded-lg text-xs xl:text-sm font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 xl:gap-2 focus-ring cursor-pointer ${
+                  className={`min-h-[44px] rounded-lg px-3.5 py-2 text-sm flex items-center justify-center whitespace-nowrap transition-colors focus-ring ${
                     isActive
-                      ? 'bg-white text-slate-900 shadow-2xs border border-[#E2DFD6] font-bold'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-white/60 border border-transparent'
+                      ? 'bg-blue-900 text-white font-bold'
+                      : 'text-slate-600 hover:text-slate-900 hover:bg-stone-100 font-semibold'
                   }`}
                 >
-                  <Icon className={`w-3.5 h-3.5 xl:w-4 xl:h-4 shrink-0 ${isActive ? 'text-blue-900' : 'text-slate-500'}`} aria-hidden="true" />
-                  <span className="truncate">{item.label}</span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`px-1.5 xl:px-2 py-0.5 rounded-full text-xs font-bold tabular-nums ${
-                        isActive ? 'bg-blue-900 text-white' : 'bg-blue-50 text-blue-900'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
+                  {pillar.labels[language]}
+                </Link>
               );
             })}
           </nav>
 
-          {/* Utility Cluster: Pisonet Privacy Mode + Language Toggle */}
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
-            {/* Public Computer Shop Privacy Wipe Button (Available on all screens) */}
-            <button
-              type="button"
-              onClick={onOpenPrivacyModal}
-              className="inline-flex items-center justify-center gap-1.5 h-11 min-h-[44px] min-w-[44px] px-2.5 2xl:px-3.5 py-2.5 rounded-lg border border-[#E2DFD6] bg-white hover:bg-stone-100 hover:border-[#CDC8BD] text-xs font-semibold text-slate-700 hover:text-red-700 shadow-2xs transition-colors focus-ring cursor-pointer group shrink-0"
-              aria-label={t.navWipeAria}
-              title={t.navWipeAria}
-            >
-              <Trash2 className="w-3.5 h-3.5 text-slate-600 group-hover:text-red-600 transition-colors shrink-0" aria-hidden="true" />
-              <span className="hidden 2xl:inline">{t.navWipeShort}</span>
-            </button>
-
-            <Link
-              href="/install"
-              className="inline-flex h-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#E2DFD6] bg-white px-2.5 py-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:border-blue-300 hover:bg-blue-50/60 hover:text-blue-900 focus-ring"
-              aria-label={t.navInstallAria}
-              title={t.navInstallAria}
-            >
-              <Download className="h-3.5 w-3.5 shrink-0 text-blue-900" aria-hidden="true" />
-              <span className="hidden md:inline">{t.navInstallShort}</span>
-            </Link>
-
-            {/* Language Toggle */}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={onToggleLanguage}
-              className="h-11 min-h-[44px] min-w-[44px] px-1.5 sm:px-2.5 xl:px-3 2xl:px-3.5 py-2.5 rounded-lg border border-[#E2DFD6] bg-white hover:bg-stone-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 sm:gap-2 focus-ring cursor-pointer shrink-0"
+              className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-2 rounded-lg border border-[#E2DFD6] bg-white hover:bg-stone-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 focus-ring cursor-pointer shrink-0"
               aria-label={`Current language: ${currentLanguage.label}. Switch to ${nextLanguage.label}`}
               title={`Current language: ${currentLanguage.label}. Switch to ${nextLanguage.label}`}
             >
@@ -192,50 +140,39 @@ export const Navbar: React.FC<NavbarProps> = ({
               <span className="hidden sm:inline 2xl:hidden">{compactLanguageNames[language]}</span>
               <span className="hidden 2xl:inline">{currentLanguage.label}</span>
             </button>
+
+            <button
+              type="button"
+              onClick={onOpenPrivacyModal}
+              className="min-h-[44px] min-w-[44px] px-2.5 xl:px-3 py-2 rounded-lg border border-[#E2DFD6] bg-white hover:bg-stone-100 hover:border-[#CDC8BD] text-xs font-semibold text-slate-700 hover:text-red-700 shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 focus-ring cursor-pointer group shrink-0"
+              aria-label={t.navWipeAria}
+              title={t.navWipeAria}
+            >
+              <Trash2 className="w-4 h-4 text-slate-600 group-hover:text-red-600 transition-colors shrink-0" aria-hidden="true" />
+              <span className="hidden xl:inline whitespace-nowrap">{t.navWipeShort}</span>
+            </button>
           </div>
         </div>
 
-        {/* Mobile & Tablet Navigation Row (Equal 3-column grid - 100% visible across mobile viewports) */}
-        <div className="lg:hidden pb-2.5 pt-1.5 border-t border-[#E2DFD6]">
-          <div className="grid grid-cols-3 gap-1 bg-[#F3F2EC] p-1 rounded-xl border border-[#E2DFD6] w-full max-w-xl mx-auto">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = currentTab === item.id;
-              const shortLabels: Record<string, Record<Language, string>> = {
-                triage: { taglish: 'Gabay', cebuano: 'Giya', hil: 'Giya', war: 'Giya', ilocano: 'Giya', en: 'Navigator' },
-                print_forms: { taglish: 'Forms', cebuano: 'Porma', hil: 'Pormas', war: 'Porma', ilocano: 'Porma', en: 'Forms' },
-                directory: { taglish: 'Direktoryo', cebuano: 'Direktoryo', hil: 'Direktoryo', war: 'Direktoryo', ilocano: 'Direktoryo', en: 'Directory' },
-              };
-              const shortLabel = shortLabels[item.id]?.[language] || item.label;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-current={isActive ? 'page' : undefined}
-                  onClick={() => onTabChange(item.id)}
-                  className={`h-11 min-h-[44px] px-1 sm:px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all flex items-center justify-center gap-1 sm:gap-1.5 focus-ring cursor-pointer ${
-                    isActive
-                      ? 'bg-white text-slate-900 shadow-2xs border border-[#E2DFD6] font-bold'
-                      : 'text-slate-600 hover:text-slate-900 border border-transparent'
-                  }`}
-                >
-                  <Icon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${isActive ? 'text-blue-900' : 'text-slate-500'}`} aria-hidden="true" />
-                  <span className="sm:hidden truncate">{shortLabel}</span>
-                  <span className="hidden sm:inline truncate">{item.label}</span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={`px-1.5 py-0.5 rounded-full text-xs font-bold tabular-nums leading-none shrink-0 ${
-                        isActive ? 'bg-blue-900 text-white' : 'bg-blue-50 text-blue-900'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
+        <nav aria-label={t.navPillarsAria} className="md:hidden grid grid-cols-3 gap-1 pb-2">
+          {PILLARS.map((pillar) => {
+            const isActive = pathname === pillar.href;
+            return (
+              <Link
+                key={pillar.href}
+                href={pillar.href}
+                aria-current={isActive ? 'page' : undefined}
+                className={`min-h-[44px] min-w-0 flex items-center justify-center rounded-lg px-1 py-2 text-center text-xs transition-colors focus-ring whitespace-nowrap ${
+                  isActive
+                    ? 'bg-blue-900 text-white font-bold'
+                    : 'text-slate-600 hover:text-slate-900 hover:bg-stone-100 font-semibold'
+                }`}
+              >
+                {pillar.labels[language]}
+              </Link>
+            );
+          })}
+        </nav>
       </div>
     </header>
   );
