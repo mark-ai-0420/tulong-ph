@@ -39,6 +39,9 @@ interface AssistantCopy {
   offlineBody: string;
   unconfiguredTitle: string;
   unconfiguredBody: string;
+  unreachableTitle: string;
+  unreachableBody: string;
+  retryCheckLabel: string;
   checkingStatus: string;
   quickPromptsLabel: string;
   placeholder: string;
@@ -82,6 +85,9 @@ const copy: Record<Language, AssistantCopy> = {
     offlineBody: 'Kailangan ng internet ang online Q&A. Gumagana pa rin nang 100% offline ang lahat ng calculator, direktoryo, at PDF packet sa TulongPH.',
     unconfiguredTitle: 'Hindi pa aktibo ang AI Q&A sa server na ito',
     unconfiguredBody: 'Walang naka-set na GEMINI_API_KEY sa deployment na ito. Magagamit pa rin nang libre at offline ang lahat ng calculator at gabay.',
+    unreachableTitle: 'Hindi makakonekta sa Q&A server ngayon',
+    unreachableBody: 'Nagkaroon ng pansamantalang problema sa koneksyon. Subukan ulit o gamitin muna ang mga offline calculator at gabay.',
+    retryCheckLabel: 'Subukan ulit',
     checkingStatus: 'Sinusuri ang koneksyon ng Q&A...',
     quickPromptsLabel: 'Mga halimbawang tanong:',
     placeholder: 'Magtanong tungkol sa Malasakit, PCSO, scholarship, o DOLE (huwag maglagay ng pangalan o ID)...',
@@ -144,6 +150,9 @@ const copy: Record<Language, AssistantCopy> = {
     offlineBody: 'Nagkinahanglan og internet ang online Q&A. Nagpadayon gihapon nga 100% offline ang tanang calculator, direktoryo, ug PDF packet.',
     unconfiguredTitle: 'Dili pa aktibo ang AI Q&A niini nga server',
     unconfiguredBody: 'Walay naka-set nga GEMINI_API_KEY niini nga deployment. Magamit gihapon nga libre ang tanang offline calculator.',
+    unreachableTitle: 'Dili makakonekta sa Q&A server karon',
+    unreachableBody: 'Adunay temporaryo nga problema sa koneksyon. Sulayi pag-usab o gamita una ang offline calculators ug giya.',
+    retryCheckLabel: 'Sulayi pag-usab',
     checkingStatus: 'Gisusi ang koneksyon sa Q&A...',
     quickPromptsLabel: 'Mga pananglitan nga pangutana:',
     placeholder: 'Pangutana bahin sa Malasakit, PCSO, scholarship, o DOLE (ayaw ibutang ang ngalan o ID)...',
@@ -206,6 +215,9 @@ const copy: Record<Language, AssistantCopy> = {
     offlineBody: 'Nagakinahanglan sang internet ang online Q&A. Nagagana gihapon nga 100% offline ang tanan nga calculator, direktoryo, kag PDF packet.',
     unconfiguredTitle: 'Indi pa aktibo ang AI Q&A sa sini nga server',
     unconfiguredBody: 'Wala sang naka-set nga GEMINI_API_KEY sa sini nga deployment. Magamit gihapon nga libre ang tanan nga offline calculator.',
+    unreachableTitle: 'Indi makakonekta sa Q&A server subong',
+    unreachableBody: 'May temporaryo nga problema sa koneksyon. Tilawi liwat ukon gamita anay ang offline calculators kag giya.',
+    retryCheckLabel: 'Tilawi liwat',
     checkingStatus: 'Ginausisa ang koneksyon sang Q&A...',
     quickPromptsLabel: 'Mga halimbawa nga pamangkot:',
     placeholder: 'Mamangkot parte sa Malasakit, PCSO, scholarship, ukon DOLE (indi magbutang sang ngalan ukon ID)...',
@@ -268,6 +280,9 @@ const copy: Record<Language, AssistantCopy> = {
     offlineBody: 'Kinahanglan hin internet an online Q&A. Nagtatrabaho la gihap nga 100% offline an ngatanan nga calculator, direktoryo, ngan PDF packet.',
     unconfiguredTitle: 'Diri pa aktibo an AI Q&A hini nga server',
     unconfiguredBody: 'Waray naka-set nga GEMINI_API_KEY hini nga deployment. Magagamit la gihap nga libre an ngatanan nga offline calculator.',
+    unreachableTitle: 'Diri nakakakonekta ha Q&A server yana',
+    unreachableBody: 'May temporaryo nga problema ha koneksyon. Sarihi utro o gamita anay an offline calculators ngan giya.',
+    retryCheckLabel: 'Sarihi utro',
     checkingStatus: 'Ginsususi an koneksyon han Q&A...',
     quickPromptsLabel: 'Mga ehemplo nga pakiana:',
     placeholder: 'Magpakiana parte ha Malasakit, PCSO, scholarship, o DOLE (ayaw pagbutang hin ngaran o ID)...',
@@ -330,6 +345,9 @@ const copy: Record<Language, AssistantCopy> = {
     offlineBody: 'Masapul ti internet ti online Q&A. Agandar pay laeng a 100% offline amin a calculator, direktoryo, ken PDF packet.',
     unconfiguredTitle: 'Saan pay nga aktibo ti AI Q&A itoy a server',
     unconfiguredBody: 'Awan ti naka-set a GEMINI_API_KEY itoy a deployment. Mausar pay laeng a libre amin nga offline calculator.',
+    unreachableTitle: 'Saan a makakonekta iti Q&A server ita',
+    unreachableBody: 'Adda temporario a parikut iti koneksion. Padasen manen wenno usaren pay dagiti offline calculator ken giya.',
+    retryCheckLabel: 'Padasen manen',
     checkingStatus: 'Sukimaten ti koneksion ti Q&A...',
     quickPromptsLabel: 'Pagarigan a saludsod:',
     placeholder: 'Agsaludsod maipapan iti Malasakit, PCSO, scholarship, wenno DOLE (awan ti nagan wenno ID)...',
@@ -392,6 +410,9 @@ const copy: Record<Language, AssistantCopy> = {
     offlineBody: 'Online Q&A needs an internet connection. All TulongPH calculators, directories, and PDF packets still work 100% offline.',
     unconfiguredTitle: 'AI Q&A is not configured on this server',
     unconfiguredBody: 'No GEMINI_API_KEY is set for this deployment. All offline calculators and guides remain free and available.',
+    unreachableTitle: 'Could not reach the Q&A server right now',
+    unreachableBody: 'There was a temporary connection issue. Retry below or keep using the offline calculators and guides.',
+    retryCheckLabel: 'Retry connection',
     checkingStatus: 'Checking Q&A availability...',
     quickPromptsLabel: 'Try a sample question:',
     placeholder: 'Ask about Malasakit, PCSO, scholarships, or DOLE (no names or ID numbers)...',
@@ -468,7 +489,7 @@ export function CivicAidAssistant({ language }: { language: Language }) {
   const [open, setOpen] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [isOnline, setIsOnline] = useState(true);
-  const [serverStatus, setServerStatus] = useState<'idle' | 'configured' | 'unconfigured'>('idle');
+  const [serverStatus, setServerStatus] = useState<'idle' | 'configured' | 'unconfigured' | 'unreachable'>('idle');
   const [messages, setMessages] = useState<AssistantMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
@@ -480,7 +501,13 @@ export function CivicAidAssistant({ language }: { language: Language }) {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    const syncOnline = () => setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine);
+    const syncOnline = () => {
+      const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+      setIsOnline(online);
+      if (online) {
+        setServerStatus((prev) => (prev === 'unreachable' ? 'idle' : prev));
+      }
+    };
     syncOnline();
     window.addEventListener('online', syncOnline);
     window.addEventListener('offline', syncOnline);
@@ -510,14 +537,19 @@ export function CivicAidAssistant({ language }: { language: Language }) {
     if (!open || !isOnline || serverStatus !== 'idle') return;
     let active = true;
     fetch('/api/assistant', { method: 'GET', cache: 'no-store' })
-      .then((res) => (res.ok ? res.json() : { configured: false }))
-      .then((data: { configured?: boolean }) => {
+      .then(async (res) => {
+        if (!res.ok) {
+          throw new Error(`availability_http_${res.status}`);
+        }
+        return (await res.json()) as { configured?: boolean };
+      })
+      .then((data) => {
         if (!active) return;
         setServerStatus(data.configured ? 'configured' : 'unconfigured');
       })
       .catch(() => {
         if (!active) return;
-        setServerStatus('unconfigured');
+        setServerStatus('unreachable');
       });
     return () => {
       active = false;
@@ -619,15 +651,19 @@ export function CivicAidAssistant({ language }: { language: Language }) {
       });
 
       if (!response.ok || !response.body) {
-        if (response.status === 503) {
-          setServerStatus('unconfigured');
-          throw new Error(text.unconfiguredBody);
-        }
         const errData = (await response.json().catch(() => null)) as {
           error?: string;
           message?: string;
           retryAfterSeconds?: number;
         } | null;
+        if (response.status === 503) {
+          if (errData?.error === 'not_configured' || errData?.error === 'disabled') {
+            setServerStatus('unconfigured');
+            throw new Error(text.unconfiguredBody);
+          }
+          setServerStatus('unreachable');
+          throw new Error(errData?.message || text.unreachableBody);
+        }
         if (response.status === 429) {
           if (errData?.error === 'budget_exhausted') {
             throw new Error(text.budgetReachedMsg);
@@ -709,7 +745,10 @@ export function CivicAidAssistant({ language }: { language: Language }) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setServerStatus((prev) => (prev === 'unreachable' ? 'idle' : prev));
+          setOpen(true);
+        }}
         aria-label={text.triggerAria}
         className="fixed bottom-4 right-4 z-40 print:hidden bg-blue-900 hover:bg-blue-800 text-white min-h-[44px] h-11 px-4 rounded-xl font-bold text-xs sm:text-sm shadow-md border border-blue-950/20 inline-flex items-center gap-2 transition-colors focus-ring cursor-pointer"
       >
@@ -771,6 +810,22 @@ export function CivicAidAssistant({ language }: { language: Language }) {
             </div>
           )}
 
+          {isOnline && serverStatus === 'unreachable' && (
+            <div className="rounded-xl bg-[#F3F2EC] border border-[#E2DFD6] border-l-4 border-l-blue-900 p-4 text-xs sm:text-sm text-slate-800 space-y-2.5">
+              <div className="space-y-1">
+                <p className="font-bold text-slate-900">{text.unreachableTitle}</p>
+                <p className="text-slate-700 leading-relaxed">{text.unreachableBody}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setServerStatus('idle')}
+                className="min-h-[44px] h-11 px-4 rounded-xl border border-[#E2DFD6] bg-white hover:bg-stone-50 text-xs font-bold text-slate-900 focus-ring cursor-pointer"
+              >
+                {text.retryCheckLabel}
+              </button>
+            </div>
+          )}
+
           {!consentAccepted ? (
             <div className="rounded-xl border border-[#E2DFD6] bg-[#FAF9F5] p-4 sm:p-5 space-y-3">
               <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
@@ -804,7 +859,7 @@ export function CivicAidAssistant({ language }: { language: Language }) {
                       <button
                         key={prompt}
                         type="button"
-                        disabled={!isOnline || serverStatus === 'unconfigured' || isStreaming}
+                        disabled={!isOnline || serverStatus === 'unconfigured' || serverStatus === 'unreachable' || isStreaming}
                         onClick={() => void sendQuestion(prompt)}
                         className="w-full min-h-[44px] text-left px-4 py-2.5 rounded-xl border border-[#E2DFD6] bg-white hover:bg-stone-50 disabled:opacity-50 disabled:cursor-not-allowed text-xs sm:text-sm font-medium text-slate-800 transition-colors focus-ring cursor-pointer"
                       >
@@ -948,7 +1003,7 @@ export function CivicAidAssistant({ language }: { language: Language }) {
                 ) : (
                   <button
                     type="submit"
-                    disabled={!isOnline || serverStatus === 'unconfigured' || !draft.trim()}
+                    disabled={!isOnline || serverStatus === 'unconfigured' || serverStatus === 'unreachable' || !draft.trim()}
                     className="min-h-[44px] h-11 px-5 rounded-xl bg-blue-900 hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 transition-colors focus-ring cursor-pointer"
                   >
                     <Send className="w-4 h-4 shrink-0" aria-hidden="true" />

@@ -8,6 +8,7 @@ export const APPROVED_ASSISTANT_MODELS = [
 
 export const DEFAULT_ASSISTANT_MODEL = 'gemini-3.5-flash-lite';
 export const MAX_BODY_BYTES = 16_384;
+export const MAX_OUTPUT_TOKENS = 1100;
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
@@ -170,11 +171,18 @@ export function createAssistantGuard(overrides?: Partial<AssistantGuardConfig>) 
   }
 
   return {
-    acquire(clientKey: string, estimatedInputTokens: number, nowMs: number = Date.now()): GuardAcquireResult {
+    acquire(
+      clientKey: string,
+      estimatedInputTokens: number,
+      reservedOutputTokens: number = MAX_OUTPUT_TOKENS,
+      nowMs: number = Date.now(),
+    ): GuardAcquireResult {
       rolloverIfNeeded(nowMs);
 
       const safeEstimatedInput = Math.max(0, Math.ceil(estimatedInputTokens));
-      if (dailyRequests >= config.dailyRequestLimit || dailyTokens + safeEstimatedInput > config.dailyTokenBudget) {
+      const safeReservedOutput = Math.max(0, Math.ceil(reservedOutputTokens));
+      const totalReserved = safeEstimatedInput + safeReservedOutput;
+      if (dailyRequests >= config.dailyRequestLimit || dailyTokens + totalReserved > config.dailyTokenBudget) {
         return {
           allowed: false,
           reason: 'budget_exhausted',
@@ -222,15 +230,16 @@ export function createAssistantGuard(overrides?: Partial<AssistantGuardConfig>) 
         };
       }
 
+      const acquiredDay = currentDay;
       state.timestamps.push(nowMs);
       state.active += 1;
       dailyRequests += 1;
-      dailyTokens += safeEstimatedInput;
+      dailyTokens += totalReserved;
 
       let released = false;
       return {
         allowed: true,
-        release(actualOutputChars = 0) {
+        release(actualOutputChars = 0, releaseNowMs?: number) {
           if (released) return;
           released = true;
           const current = clients.get(clientKey);
@@ -238,8 +247,10 @@ export function createAssistantGuard(overrides?: Partial<AssistantGuardConfig>) 
             current.active = Math.max(0, current.active - 1);
             current.lastSeen = Math.max(current.lastSeen, nowMs);
           }
-          if (actualOutputChars > 0) {
-            dailyTokens += Math.ceil(actualOutputChars / 4);
+          rolloverIfNeeded(releaseNowMs ?? nowMs);
+          if (currentDay === acquiredDay) {
+            const actualOutputTokens = actualOutputChars > 0 ? Math.ceil(actualOutputChars / 4) : 0;
+            dailyTokens = Math.max(0, dailyTokens - safeReservedOutput + actualOutputTokens);
           }
         },
       };

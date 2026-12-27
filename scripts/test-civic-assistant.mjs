@@ -178,51 +178,87 @@ test('assistantGuard enforces RPM, RPH, concurrency, daily request/token budgets
   });
 
   const t0 = Date.UTC(2026, 11, 27, 12, 0, 0);
-  const first = guard.acquire('ip-a', 100, t0);
+  const first = guard.acquire('ip-a', 100, 100, t0);
   assert.equal(first.allowed, true);
 
   // Concurrent request blocked while first is active.
-  const concurrent = guard.acquire('ip-a', 100, t0 + 100);
+  const concurrent = guard.acquire('ip-a', 100, 100, t0 + 100);
   assert.equal(concurrent.allowed, false);
   assert.equal(concurrent.reason, 'concurrent_limit');
 
-  first.release(400); // adds 100 estimated output tokens (total 200)
-  first.release(400); // idempotent double release check
+  first.release(400, t0 + 500); // reconciles reserved 100 output tokens to actual 100 (total 200)
+  first.release(400, t0 + 600); // idempotent double release check
 
-  const second = guard.acquire('ip-a', 100, t0 + 1000);
+  const second = guard.acquire('ip-a', 100, 100, t0 + 1000);
   assert.equal(second.allowed, true);
-  second.release(0);
+  second.release(0, t0 + 1100);
 
   // RPM limit (2/min) reached.
-  const rpmDenied = guard.acquire('ip-a', 100, t0 + 2000);
+  const rpmDenied = guard.acquire('ip-a', 100, 100, t0 + 2000);
   assert.equal(rpmDenied.allowed, false);
   assert.equal(rpmDenied.reason, 'rate_limited');
   assert.ok(rpmDenied.retryAfterSeconds > 0);
 
   // After 61 seconds, RPM clears; 3rd request allowed, 4th blocked by RPH (3/hr).
-  const third = guard.acquire('ip-a', 100, t0 + 61_000);
+  const third = guard.acquire('ip-a', 100, 100, t0 + 61_000);
   assert.equal(third.allowed, true);
-  third.release(0);
+  third.release(0, t0 + 61_100);
 
-  const rphDenied = guard.acquire('ip-a', 100, t0 + 62_000);
+  const rphDenied = guard.acquire('ip-a', 100, 100, t0 + 62_000);
   assert.equal(rphDenied.allowed, false);
   assert.equal(rphDenied.reason, 'rate_limited');
 
   // Another IP hits global daily request limit (4/day total across all IPs).
-  const fourth = guard.acquire('ip-b', 100, t0 + 63_000);
+  const fourth = guard.acquire('ip-b', 100, 100, t0 + 63_000);
   assert.equal(fourth.allowed, true);
-  fourth.release(0);
+  fourth.release(0, t0 + 63_100);
 
-  const budgetDenied = guard.acquire('ip-c', 100, t0 + 64_000);
+  const budgetDenied = guard.acquire('ip-c', 100, 100, t0 + 64_000);
   assert.equal(budgetDenied.allowed, false);
   assert.equal(budgetDenied.reason, 'budget_exhausted');
   assert.equal(guard.getSnapshot(t0 + 64_000).trackedClients <= 2, true);
 
   // Next UTC day resets global daily budget.
   const nextDay = Date.UTC(2026, 11, 28, 0, 1, 0);
-  const afterReset = guard.acquire('ip-c', 100, nextDay);
+  const afterReset = guard.acquire('ip-c', 100, 100, nextDay);
   assert.equal(afterReset.allowed, true);
-  afterReset.release(0);
+  afterReset.release(0, nextDay + 100);
+});
+
+test('assistantGuard reserves output tokens at admission and reconciles safely across UTC rollover', () => {
+  const guard = createAssistantGuard({
+    rpmLimit: 10,
+    rphLimit: 20,
+    maxConcurrentPerIp: 1,
+    dailyRequestLimit: 20,
+    dailyTokenBudget: 1500,
+    maxTrackedClients: 10,
+  });
+
+  const t0 = Date.UTC(2026, 11, 27, 23, 59, 0);
+  // Client A reserves 200 input + 1100 output = 1300 tokens.
+  const reqA = guard.acquire('client-a', 200, 1100, t0);
+  assert.equal(reqA.allowed, true);
+  assert.equal(guard.getSnapshot(t0).dailyTokens, 1300);
+
+  // Concurrent Client B needs 200 input + 1100 output = 1300 tokens (1300 + 1300 > 1500 -> denied).
+  const reqBBlocked = guard.acquire('client-b', 200, 1100, t0 + 100);
+  assert.equal(reqBBlocked.allowed, false);
+  assert.equal(reqBBlocked.reason, 'budget_exhausted');
+
+  // Client A finishes with 400 output chars (100 actual output tokens -> total 300).
+  reqA.release(400, t0 + 500);
+  assert.equal(guard.getSnapshot(t0 + 500).dailyTokens, 300);
+
+  // Now Client B fits cleanly within 1500 (300 + 100 + 1100 = 1500).
+  const reqBAllowed = guard.acquire('client-b', 100, 1100, t0 + 1000);
+  assert.equal(reqBAllowed.allowed, true);
+  assert.equal(guard.getSnapshot(t0 + 1000).dailyTokens, 1500);
+
+  // Release Client B after UTC midnight rollover; next day's counter must remain 0.
+  const afterMidnight = Date.UTC(2026, 11, 28, 0, 0, 30);
+  reqBAllowed.release(400, afterMidnight);
+  assert.equal(guard.getSnapshot(afterMidnight).dailyTokens, 0);
 });
 
 test('resolveSafeAssistantModel, isAssistantEnabled, getHashedClientKey, and isAllowedRequestOrigin enforce safe defaults', () => {
@@ -271,6 +307,8 @@ test('CivicAidAssistant and route enforce security, formatting, blur minimize, a
   assert.ok(source.includes('rateLimitedMsg'), 'CivicAidAssistant must localize rate-limit errors');
   assert.ok(source.includes('budgetReachedMsg'), 'CivicAidAssistant must localize budget errors');
   assert.ok(source.includes('promptBlockedMsg'), 'CivicAidAssistant must localize prompt-blocked errors');
+  assert.ok(source.includes("'unreachable'"), 'CivicAidAssistant must distinguish transient unreachable failures');
+  assert.ok(source.includes('retryCheckLabel'), 'CivicAidAssistant must provide a localized retry button');
   assert.equal(source.includes('dangerouslySetInnerHTML'), false, 'CivicAidAssistant must not use dangerouslySetInnerHTML');
   assert.equal(source.includes('\u2014'), false, 'CivicAidAssistant must not contain em-dashes');
 
@@ -278,7 +316,8 @@ test('CivicAidAssistant and route enforce security, formatting, blur minimize, a
     new URL('../src/app/api/assistant/route.ts', import.meta.url),
     'utf8',
   );
-  assert.ok(routeSource.includes('max_output_tokens: 1100'), 'API route must cap output tokens at 1100');
+  assert.ok(routeSource.includes('max_output_tokens: MAX_OUTPUT_TOKENS'), 'API route must reuse MAX_OUTPUT_TOKENS');
+  assert.ok(routeSource.includes('assistantGuard.acquire(clientKey, estimatedInputTokens, MAX_OUTPUT_TOKENS)'), 'API route must reserve output tokens at admission');
   assert.ok(routeSource.includes('MAX_BODY_BYTES'), 'API route must enforce request body size cap');
   assert.ok(routeSource.includes('detectPromptInjection'), 'API route must block prompt injection before Gemini call');
   assert.ok(routeSource.includes('assistantGuard.acquire'), 'API route must enforce rate limit and daily budget');

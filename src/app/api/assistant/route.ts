@@ -6,6 +6,7 @@ import {
   isAllowedRequestOrigin,
   isAssistantEnabled,
   MAX_BODY_BYTES,
+  MAX_OUTPUT_TOKENS,
   resolveSafeAssistantModel,
 } from '@/lib/assistantGuard';
 import {
@@ -139,7 +140,7 @@ export async function POST(request: Request) {
   const estimatedInputTokens = Math.ceil((systemInstruction.length + interactionInput.length) / 4);
   const clientKey = getHashedClientKey(request.headers);
 
-  const guardResult = assistantGuard.acquire(clientKey, estimatedInputTokens);
+  const guardResult = assistantGuard.acquire(clientKey, estimatedInputTokens, MAX_OUTPUT_TOKENS);
   if (!guardResult.allowed) {
     const message =
       guardResult.reason === 'budget_exhausted'
@@ -182,7 +183,7 @@ export async function POST(request: Request) {
           store: false,
           stream: true,
           generation_config: {
-            max_output_tokens: 1100,
+            max_output_tokens: MAX_OUTPUT_TOKENS,
             temperature: 0.3,
           },
         });
