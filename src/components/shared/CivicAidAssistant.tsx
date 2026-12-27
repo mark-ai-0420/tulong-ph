@@ -55,6 +55,10 @@ interface AssistantCopy {
   assistantLabel: string;
   streamingStatus: string;
   genericError: string;
+  rateLimitedMsg: string;
+  concurrentLimitMsg: string;
+  budgetReachedMsg: string;
+  promptBlockedMsg: string;
   starters: Record<'/' | '/edukasyon' | '/manggagawa', [string, string, string]>;
 }
 
@@ -99,6 +103,10 @@ const copy: Record<Language, AssistantCopy> = {
     assistantLabel: 'TulongPH Gabay',
     streamingStatus: 'Sumasagot...',
     genericError: 'Hindi maabot ang Gemini ngayon. Subukan ulit o gamitin ang mga offline calculator.',
+    rateLimitedMsg: 'Maraming tanong sa maikling oras. Maghintay muna ng ilang segundo ({s}s) bago magtanong ulit. Gumagana pa rin nang offline ang mga calculator.',
+    concurrentLimitMsg: 'Pakihintay muna matapos ang kasalukuyang sagot bago magpadala ng bagong tanong.',
+    budgetReachedMsg: 'Naabot na ang limitasyon ng online Q&A ngayong araw. Magagamit pa rin nang 100% offline ang lahat ng calculator at gabay.',
+    promptBlockedMsg: 'Tungkol lamang sa tulong medikal, edukasyon, at manggagawa sa Pilipinas ang sinasagot ng assistant na ito.',
     starters: {
       '/': [
         'Paano ang tamang pagkakasunod ng PhilHealth, Malasakit, at PCSO?',
@@ -157,6 +165,10 @@ const copy: Record<Language, AssistantCopy> = {
     assistantLabel: 'TulongPH Giya',
     streamingStatus: 'Nagtubag...',
     genericError: 'Dili maabot ang Gemini karon. Sulayi pag-usab o gamita ang offline calculators.',
+    rateLimitedMsg: 'Daghan kaayong pangutana sa mubong panahon. Palihog paghulat og {s}s sa dili pa mangutana pag-usab. Magamit gihapon offline ang calculators.',
+    concurrentLimitMsg: 'Palihog huwata una mahuman ang kasamtangang tubag sa dili pa mopadala og bag-ong pangutana.',
+    budgetReachedMsg: 'Naabot na ang limitasyon sa online Q&A karong adlawa. Magamit gihapon nga 100% offline ang tanang calculator ug giya.',
+    promptBlockedMsg: 'Bahin ra sa tabang medikal, edukasyon, ug mamumuo sa Pilipinas ang tubagon niini nga assistant.',
     starters: {
       '/': [
         'Unsa ang hustong han-ay sa PhilHealth, Malasakit, ug PCSO?',
@@ -215,6 +227,10 @@ const copy: Record<Language, AssistantCopy> = {
     assistantLabel: 'TulongPH Giya',
     streamingStatus: 'Nagasabat...',
     genericError: 'Indi maabot ang Gemini subong. Tilawi liwat ukon gamita ang offline calculators.',
+    rateLimitedMsg: 'Madamo nga pamangkot sa malip-ot nga tion. Palihog maghulat sang {s}s antes mamangkot liwat. Nagagana gihapon offline ang calculators.',
+    concurrentLimitMsg: 'Palihog hulata anay matapos ang subong nga sabat antes magpadala sang bag-o nga pamangkot.',
+    budgetReachedMsg: 'Nalambot na ang limitasyon sang online Q&A subong nga adlaw. Magamit gihapon nga 100% offline ang tanan nga calculator kag giya.',
+    promptBlockedMsg: 'Parte lang sa bulig medikal, edukasyon, kag mamumugon sa Pilipinas ang ginasabat sang sini nga assistant.',
     starters: {
       '/': [
         'Paano ang husto nga pagkasunod sang PhilHealth, Malasakit, kag PCSO?',
@@ -273,6 +289,10 @@ const copy: Record<Language, AssistantCopy> = {
     assistantLabel: 'TulongPH Giya',
     streamingStatus: 'Nabaton...',
     genericError: 'Diri maabot an Gemini yana. Sarihi utro o gamita an offline calculators.',
+    rateLimitedMsg: 'Damu nga pakiana ha halipot nga oras. Alayon paghulat hin {s}s antes magpakiana utro. Nagtatrabaho la gihap offline an calculators.',
+    concurrentLimitMsg: 'Alayon hulata anay mahuman an yana nga baton antes magpadara hin bag-o nga pakiana.',
+    budgetReachedMsg: 'Naabot na an limitasyon han online Q&A yana nga adlaw. Magagamit la gihap nga 100% offline an ngatanan nga calculator ngan giya.',
+    promptBlockedMsg: 'Parte la ha bulig medikal, edukasyon, ngan trabahador ha Pilipinas an ginbabaton hini nga assistant.',
     starters: {
       '/': [
         'Paano an husto nga pagkasunod han PhilHealth, Malasakit, ngan PCSO?',
@@ -331,6 +351,10 @@ const copy: Record<Language, AssistantCopy> = {
     assistantLabel: 'TulongPH Giya',
     streamingStatus: 'Sumungbat...',
     genericError: 'Saan a madanon ti Gemini ita. Padasen manen wenno usaren dagiti offline calculator.',
+    rateLimitedMsg: 'Adu unay a saludsod iti ababa nga oras. Pangngaasi nga aguray iti {s}s sakbay nga agsaludsod manen. Agandar latta offline dagiti calculator.',
+    concurrentLimitMsg: 'Pangngaasi nga urayen a malpas ti agdama a sungbat sakbay nga agipatulod iti baro a saludsod.',
+    budgetReachedMsg: 'Nadanonen ti limitasion ti online Q&A itoy nga aldaw. Mausar latta a 100% offline amin a calculator ken giya.',
+    promptBlockedMsg: 'Maipapan laeng iti tulong medikal, edukasion, ken mangmangged iti Pilipinas ti sungbatan daytoy nga assistant.',
     starters: {
       '/': [
         'Kasano ti umiso a panagsasaruno ti PhilHealth, Malasakit, ken PCSO?',
@@ -389,6 +413,10 @@ const copy: Record<Language, AssistantCopy> = {
     assistantLabel: 'TulongPH Guide',
     streamingStatus: 'Responding...',
     genericError: 'Unable to reach Gemini right now. Please try again or use the offline calculators.',
+    rateLimitedMsg: 'Too many questions sent in a short time. Please wait {s}s before asking again. All offline calculators remain available.',
+    concurrentLimitMsg: 'Please wait for the current answer to finish before sending another question.',
+    budgetReachedMsg: 'Daily online Q&A capacity has been reached. All calculators and guides remain 100% available offline.',
+    promptBlockedMsg: 'This assistant only answers questions about Philippine medical, education, and worker assistance.',
     starters: {
       '/': [
         'What is the deduction order for PhilHealth, Malasakit, and PCSO?',
@@ -447,6 +475,7 @@ export function CivicAidAssistant({ language }: { language: Language }) {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [piiWarningReasons, setPiiWarningReasons] = useState<PiiReason[] | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const cooldownTimerRef = useRef<number | null>(null);
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -513,6 +542,10 @@ export function CivicAidAssistant({ language }: { language: Language }) {
     return () => {
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
+      if (cooldownTimerRef.current !== null) {
+        window.clearTimeout(cooldownTimerRef.current);
+        cooldownTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -541,6 +574,10 @@ export function CivicAidAssistant({ language }: { language: Language }) {
   const sendQuestion = async (rawQuestion: string, skipPiiCheck = false) => {
     const question = rawQuestion.trim();
     if (!question || isStreaming || !consentAccepted || !isOnline) return;
+    if (cooldownTimerRef.current !== null) {
+      setErrorMessage(text.rateLimitedMsg.replace('{s}', '2'));
+      return;
+    }
     if (question.length > MAX_QUESTION_LENGTH) {
       setErrorMessage(`Max ${MAX_QUESTION_LENGTH} characters.`);
       return;
@@ -554,6 +591,9 @@ export function CivicAidAssistant({ language }: { language: Language }) {
       }
     }
 
+    cooldownTimerRef.current = window.setTimeout(() => {
+      cooldownTimerRef.current = null;
+    }, 2000);
     setPiiWarningReasons(null);
     setErrorMessage(null);
     const historySnapshot = messages.slice(-MAX_HISTORY_TURNS);
@@ -583,7 +623,24 @@ export function CivicAidAssistant({ language }: { language: Language }) {
           setServerStatus('unconfigured');
           throw new Error(text.unconfiguredBody);
         }
-        const errData = (await response.json().catch(() => null)) as { message?: string } | null;
+        const errData = (await response.json().catch(() => null)) as {
+          error?: string;
+          message?: string;
+          retryAfterSeconds?: number;
+        } | null;
+        if (response.status === 429) {
+          if (errData?.error === 'budget_exhausted') {
+            throw new Error(text.budgetReachedMsg);
+          }
+          if (errData?.error === 'concurrent_limit') {
+            throw new Error(text.concurrentLimitMsg);
+          }
+          const retrySeconds = errData?.retryAfterSeconds ?? 10;
+          throw new Error(text.rateLimitedMsg.replace('{s}', String(retrySeconds)));
+        }
+        if (errData?.error === 'prompt_blocked') {
+          throw new Error(text.promptBlockedMsg);
+        }
         throw new Error(errData?.message || text.genericError);
       }
 
