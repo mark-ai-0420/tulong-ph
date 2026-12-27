@@ -168,16 +168,19 @@ test('buildInteractionInput wraps untrusted history and question in delimiters',
 });
 
 test('assistantGuard enforces RPM, RPH, concurrency, daily request/token budgets, and UTC rollover', () => {
-  const guard = createAssistantGuard({
-    rpmLimit: 2,
-    rphLimit: 3,
-    maxConcurrentPerIp: 1,
-    dailyRequestLimit: 4,
-    dailyTokenBudget: 1000,
-    maxTrackedClients: 2,
-  });
-
   const t0 = Date.UTC(2026, 11, 27, 12, 0, 0);
+  const guard = createAssistantGuard(
+    {
+      rpmLimit: 2,
+      rphLimit: 3,
+      maxConcurrentPerIp: 1,
+      dailyRequestLimit: 4,
+      dailyTokenBudget: 1000,
+      maxTrackedClients: 2,
+    },
+    () => t0,
+  );
+
   const first = guard.acquire('ip-a', 100, 100, t0);
   assert.equal(first.allowed, true);
 
@@ -226,16 +229,19 @@ test('assistantGuard enforces RPM, RPH, concurrency, daily request/token budgets
 });
 
 test('assistantGuard reserves output tokens at admission and reconciles safely across UTC rollover', () => {
-  const guard = createAssistantGuard({
-    rpmLimit: 10,
-    rphLimit: 20,
-    maxConcurrentPerIp: 1,
-    dailyRequestLimit: 20,
-    dailyTokenBudget: 1500,
-    maxTrackedClients: 10,
-  });
-
   const t0 = Date.UTC(2026, 11, 27, 23, 59, 0);
+  const guard = createAssistantGuard(
+    {
+      rpmLimit: 10,
+      rphLimit: 20,
+      maxConcurrentPerIp: 1,
+      dailyRequestLimit: 20,
+      dailyTokenBudget: 1500,
+      maxTrackedClients: 10,
+    },
+    () => t0,
+  );
+
   // Client A reserves 200 input + 1100 output = 1300 tokens.
   const reqA = guard.acquire('client-a', 200, 1100, t0);
   assert.equal(reqA.allowed, true);
