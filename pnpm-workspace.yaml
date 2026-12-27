@@ -1,6 +1,7 @@
 allowBuilds:
   core-js: true
   ffmpeg-static: true
+  protobufjs: false
   sharp: false
   unrs-resolver: false
 

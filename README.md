@@ -43,6 +43,7 @@
 
 ### 5. 🛡️ Privacy, Encrypted Backup (`/privacy`) & Offline PWA Install (`/install`)
 - **100% Client-Side Privacy**: All records and scans stay in local browser storage (`IndexedDB` / `localStorage`). Zero server uploads or analytics on applicant PII.
+- **Optional Zero-PII Q&A Assistant**: Opt-in multilingual Civic Aid Q&A powered by the Gemini Interactions API (`gemini-3.5-flash-lite`, `store: false`, streaming via `/api/assistant`) with pre-send PII checks and full offline fallback.
 - **Pisonet Mode & Idle Privacy Guard**: 1-click total privacy wipe (`clearAllUserData()`) plus automatic inactivity protection (13-minute warning + 15-minute auto-wipe) purging all `IndexedDB` stores, `localStorage`, `sessionStorage`, `CacheStorage`, and active print `blob:` URLs/iframes.
 - **Encrypted `.tulongph` Backup (`/privacy`)**: Optional AES-GCM 256-bit + PBKDF2-SHA256 local export/restore for personal smartphones and home computers, with prominent warnings against use on shared Pisonet terminals.
 - **Installable Offline PWA & Printable QR Poster (`/install`)**: Dedicated installation guide for Android, iOS, and desktop backed by `public/sw.js` precaching all 5 static shell routes (`/`, `/edukasyon`, `/manggagawa`, `/privacy`, `/install`), plus an offline QR code preview (`https://tulongph.vercel.app`) and printable A4 QR poster PDF.
@@ -79,6 +80,8 @@ pnpm install
 # Start development server
 pnpm run dev
 ```
+
+To enable the optional **Civic Aid Q&A Assistant**, set `GEMINI_API_KEY` in `.env.local` (or your deployment environment variables). You can optionally override the model with `GEMINI_MODEL` (defaults to `gemini-3.5-flash-lite`). Without it, TulongPH remains 100% functional offline with all calculators, directories, and PDF packets.
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
