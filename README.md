@@ -43,6 +43,7 @@
 
 ### 5. 🛡️ Privacy, Encrypted Backup (`/privacy`) & Offline PWA Install (`/install`)
 - **100% Client-Side Privacy**: All records and scans stay in local browser storage (`IndexedDB` / `localStorage`). Zero server uploads or analytics on applicant PII.
+- **Optional Zero-PII Q&A Assistant**: Opt-in multilingual Civic Aid Q&A powered by the Gemini Interactions API (`gemini-3.5-flash-lite`, `store: false`, streaming via `/api/assistant`) with pre-send PII checks and full offline fallback.
 - **Pisonet Mode & Idle Privacy Guard**: 1-click total privacy wipe (`clearAllUserData()`) plus automatic inactivity protection (13-minute warning + 15-minute auto-wipe) purging all `IndexedDB` stores, `localStorage`, `sessionStorage`, `CacheStorage`, and active print `blob:` URLs/iframes.
 - **Encrypted `.tulongph` Backup (`/privacy`)**: Optional AES-GCM 256-bit + PBKDF2-SHA256 local export/restore for personal smartphones and home computers, with prominent warnings against use on shared Pisonet terminals.
 - **Installable Offline PWA & Printable QR Poster (`/install`)**: Dedicated installation guide for Android, iOS, and desktop backed by `public/sw.js` precaching all 5 static shell routes (`/`, `/edukasyon`, `/manggagawa`, `/privacy`, `/install`), plus an offline QR code preview (`https://tulongph.vercel.app`) and printable A4 QR poster PDF.
@@ -79,6 +80,16 @@ pnpm install
 # Start development server
 pnpm run dev
 ```
+
+To enable the optional **Civic Aid Q&A Assistant**, set `GEMINI_API_KEY` in `.env.local` (or your deployment environment variables). You can optionally override the model with `GEMINI_MODEL` (defaults to `gemini-3.5-flash-lite`; restricted to an allowlist of low-cost models). Without it, TulongPH remains 100% functional offline with all calculators, directories, and PDF packets.
+
+#### AI Security, Rate Limits & Budget Controls
+The `/api/assistant` route enforces layered protections out of the box (no extra database required):
+- **Rate Limits & Concurrency:** Per-IP sliding window (`ASSISTANT_RPM_LIMIT`, default `6`/min; `ASSISTANT_RPH_LIMIT`, default `30`/hr) and max `1` active stream per IP, using process-salted SHA-256 IP hashes (never raw IPs).
+- **Daily Budget Cap & Output Cap:** Global UTC-day limits (`ASSISTANT_DAILY_REQUEST_LIMIT`, default `500`/day; `ASSISTANT_DAILY_TOKEN_BUDGET`, default `500000` estimated tokens/day per server instance), plus `max_output_tokens: 1100`, `16KB` request body cap, and `800`-char question / `4`-turn history caps.
+- **Emergency Kill Switch:** Set `ASSISTANT_ENABLED=false` to immediately pause online Q&A without affecting offline tools.
+- **Prompt-Injection & Origin Defense:** Same-origin check (`403`), invisible-character stripping, `<user_question>` / `<conversation_history>` delimiter wrapping, deterministic pre-flight injection blocking (`400`, zero tokens spent), and strict civic domain scope in the system prompt.
+- **Recommended for High-Traffic Production:** Pair these per-instance guards with Vercel Firewall rate limits and a hard spend alert/cap in Google AI Studio.
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 

@@ -4,6 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { TulongLogo } from './shared/TulongLogo';
+import { CivicAidAssistant } from './shared/CivicAidAssistant';
 import { Languages, Trash2 } from 'lucide-react';
 import { getNextLanguage, Language, supportedLanguages, translations } from '@/lib/i18n';
 
@@ -93,6 +94,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   }, [pathname]);
 
   return (
+    <>
     <header className="sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-[#E2DFD6] print:hidden">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="h-14 sm:h-16 flex items-center justify-between gap-2">
@@ -175,5 +177,7 @@ export const Navbar: React.FC<NavbarProps> = ({
         </nav>
       </div>
     </header>
+    <CivicAidAssistant language={language} />
+    </>
   );
 };
