@@ -261,6 +261,41 @@ test('assistantGuard reserves output tokens at admission and reconciles safely a
   assert.equal(guard.getSnapshot(afterMidnight).dailyTokens, 0);
 });
 
+test('assistantGuard uses release-time clock so prior-day release never clears new-day reservations', () => {
+  let fakeNow = Date.UTC(2026, 11, 27, 23, 59, 50);
+  const guard = createAssistantGuard(
+    {
+      rpmLimit: 10,
+      rphLimit: 20,
+      maxConcurrentPerIp: 1,
+      dailyRequestLimit: 20,
+      dailyTokenBudget: 2000,
+      maxTrackedClients: 10,
+    },
+    () => fakeNow,
+  );
+
+  // Client A acquires before UTC midnight.
+  const reqA = guard.acquire('client-a', 200, 1100);
+  assert.equal(reqA.allowed, true);
+
+  // Clock crosses UTC midnight and Client B reserves 1200 tokens on the new day.
+  fakeNow = Date.UTC(2026, 11, 28, 0, 0, 5);
+  const reqB = guard.acquire('client-b', 100, 1100);
+  assert.equal(reqB.allowed, true);
+  assert.equal(guard.getSnapshot().dailyTokens, 1200);
+  assert.equal(guard.getSnapshot().dailyRequests, 1);
+
+  // Release Client A with NO explicit timestamp (matching route.ts production call).
+  reqA.release(400);
+  assert.equal(guard.getSnapshot().dailyTokens, 1200);
+  assert.equal(guard.getSnapshot().dailyRequests, 1);
+
+  // Release Client B with NO explicit timestamp; reconciles 1100 reserved -> 100 actual (total 200).
+  reqB.release(400);
+  assert.equal(guard.getSnapshot().dailyTokens, 200);
+});
+
 test('resolveSafeAssistantModel, isAssistantEnabled, getHashedClientKey, and isAllowedRequestOrigin enforce safe defaults', () => {
   assert.equal(resolveSafeAssistantModel('gemini-3.1-flash-lite'), 'gemini-3.1-flash-lite');
   assert.equal(resolveSafeAssistantModel('gemini-4-carbon'), 'gemini-3.5-flash-lite');

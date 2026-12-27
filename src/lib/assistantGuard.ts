@@ -132,20 +132,23 @@ export function getDefaultGuardConfig(): AssistantGuardConfig {
   };
 }
 
-export function createAssistantGuard(overrides?: Partial<AssistantGuardConfig>) {
+export function createAssistantGuard(
+  overrides?: Partial<AssistantGuardConfig>,
+  clock: () => number = Date.now,
+) {
   const config: AssistantGuardConfig = {
     ...getDefaultGuardConfig(),
     ...overrides,
   };
 
   const clients = new Map<string, ClientState>();
-  let currentDay = utcDayKey(Date.now());
+  let currentDay = utcDayKey(clock());
   let dailyRequests = 0;
   let dailyTokens = 0;
 
   function rolloverIfNeeded(nowMs: number) {
     const day = utcDayKey(nowMs);
-    if (day !== currentDay) {
+    if (day > currentDay) {
       currentDay = day;
       dailyRequests = 0;
       dailyTokens = 0;
@@ -175,7 +178,7 @@ export function createAssistantGuard(overrides?: Partial<AssistantGuardConfig>) 
       clientKey: string,
       estimatedInputTokens: number,
       reservedOutputTokens: number = MAX_OUTPUT_TOKENS,
-      nowMs: number = Date.now(),
+      nowMs: number = clock(),
     ): GuardAcquireResult {
       rolloverIfNeeded(nowMs);
 
@@ -239,15 +242,15 @@ export function createAssistantGuard(overrides?: Partial<AssistantGuardConfig>) 
       let released = false;
       return {
         allowed: true,
-        release(actualOutputChars = 0, releaseNowMs?: number) {
+        release(actualOutputChars = 0, releaseNowMs: number = clock()) {
           if (released) return;
           released = true;
           const current = clients.get(clientKey);
           if (current) {
             current.active = Math.max(0, current.active - 1);
-            current.lastSeen = Math.max(current.lastSeen, nowMs);
+            current.lastSeen = Math.max(current.lastSeen, releaseNowMs);
           }
-          rolloverIfNeeded(releaseNowMs ?? nowMs);
+          rolloverIfNeeded(releaseNowMs);
           if (currentDay === acquiredDay) {
             const actualOutputTokens = actualOutputChars > 0 ? Math.ceil(actualOutputChars / 4) : 0;
             dailyTokens = Math.max(0, dailyTokens - safeReservedOutput + actualOutputTokens);
@@ -255,7 +258,7 @@ export function createAssistantGuard(overrides?: Partial<AssistantGuardConfig>) 
         },
       };
     },
-    getSnapshot(nowMs: number = Date.now()) {
+    getSnapshot(nowMs: number = clock()) {
       rolloverIfNeeded(nowMs);
       return {
         day: currentDay,
