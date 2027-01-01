@@ -33,8 +33,8 @@ The server computes `<key>` as the first 24 hexadecimal characters of HMAC-SHA25
 | Redis key | Values | Expiry |
 | --- | --- | --- |
 | `tulongph:assistant:client:<key>:ts` | Sorted set of random request IDs scored by admission time in milliseconds | 3,660 seconds after the latest admission. Entries at least one hour old are pruned during checks. |
-| `tulongph:assistant:client:<key>:leases` | Sorted set of random lease IDs scored by expiry time in milliseconds | 120 seconds after the latest admission. Each lease expires after 60 seconds and release removes it early. |
-| `tulongph:assistant:pending:<dayIndex>` | Hash whose fields are the random request IDs admitted that UTC day and not yet released. It lets a release reconcile tokens exactly once, even if the 60 second concurrency lease already expired. | One hour after the next UTC midnight |
+| `tulongph:assistant:client:<key>:leases` | Sorted set of random lease IDs scored by expiry time in milliseconds | 240 seconds after the latest admission. Each lease expires after 120 seconds and release removes it early. |
+| `tulongph:assistant:pending:<dayIndex>` | Hash whose fields are the random request IDs admitted that UTC day and not yet released. It lets a release reconcile tokens exactly once, even if the 120 second concurrency lease already expired. | One hour after the next UTC midnight |
 | `tulongph:assistant:day:<dayIndex>` | Hash with global `requests` and `tokens`. The day index is the number of whole UTC days since the Unix epoch. | One hour after the next UTC midnight |
 
 Release removes the lease and the pending marker. The pending marker, not the lease, decides whether this is the first release, so a release that arrives after the lease expired still reconciles tokens. On the same UTC day it replaces the reserved output with the emitted character count divided by four, rounded up. A failed release leaves the reservation counted. The lease expires automatically. A release after midnight leaves the new day's counters untouched.

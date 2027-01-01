@@ -96,8 +96,8 @@ if retry then return {'rate_limited', retry} end
 -- A unique member preserves simultaneous requests with identical timestamps.
 redis.call('ZADD', timestamps, nowMs, leaseId)
 redis.call('EXPIRE', timestamps, 3660)
-redis.call('ZADD', leases, nowMs + 60000, leaseId)
-redis.call('EXPIRE', leases, 120)
+redis.call('ZADD', leases, nowMs + 120000, leaseId)
+redis.call('EXPIRE', leases, 240)
 redis.call('HINCRBY', day, 'requests', 1)
 redis.call('HINCRBY', day, 'tokens', reserved)
 redis.call('EXPIRE', day, untilMidnight + 3600)

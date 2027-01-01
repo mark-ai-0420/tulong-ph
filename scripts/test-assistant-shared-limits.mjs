@@ -78,7 +78,7 @@ function fakeRedis(t) {
     }
     history.push(state.now);
     timestamps.set(keys[0], history);
-    active.set(id, state.now + 60000);
+    active.set(id, state.now + 120000);
     leases.set(leaseKey, active);
     const markers = pending.get(day) ?? new Set();
     markers.add(id);
@@ -157,7 +157,7 @@ test('Lua uses Redis time and performs ordered checks and writes inside EVAL', (
     "redis.call('ZREMRANGEBYSCORE', leases", "redis.call('ZCARD', leases)", "redis.call('ZREMRANGEBYSCORE', timestamps",
     "redis.call('ZCOUNT'", "redis.call('ZRANGEBYSCORE'", 'checkWindow(60000, rpm)', 'checkWindow(3600000, rph)',
     "redis.call('ZADD', timestamps, nowMs, leaseId)", "redis.call('EXPIRE', timestamps, 3660)",
-    "redis.call('ZADD', leases, nowMs + 60000", "redis.call('EXPIRE', leases, 120)",
+    "redis.call('ZADD', leases, nowMs + 120000", "redis.call('EXPIRE', leases, 240)",
     "redis.call('HINCRBY', day, 'requests', 1)", "redis.call('HINCRBY', day, 'tokens', reserved)", 'untilMidnight + 3600',
   ];
   let offset = 0;
@@ -225,7 +225,7 @@ test('expired leases free capacity and a late release still reconciles tokens ex
   redis.now = Date.UTC(2026, 0, 1, 12, 0, 0); // stay inside one UTC day
   const store = new UpstashLimitStore(config, limits);
   const first = await store.acquire(client, 2, 8);
-  redis.now += 60000;
+  redis.now += 120000;
   const next = await store.acquire(client, 2, 8);
   assert.ok(next.allowed);
   // Reserved 10 + 10. Late release of first (0 output chars) refunds its 8 reserved output tokens.
