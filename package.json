@@ -9,7 +9,8 @@
     "lint": "eslint",
     "test": "pnpm run test:unit && node scripts/test-e2e-autocompute.mjs",
     "test:unit": "node --test scripts/test-billing-calculator.mjs scripts/test-triage-engine.mjs scripts/test-education-engine.mjs scripts/test-worker-calculator.mjs scripts/test-worker-wage-calculator.mjs scripts/test-worker-job-loss-pack.mjs scripts/test-unified-document-vault.mjs scripts/test-zbenefits-and-caf.mjs scripts/test-priority-degrees-calendar.mjs scripts/test-worker-directory.mjs scripts/test-i18n-regional-languages.mjs scripts/test-worker-pension-calculator.mjs scripts/test-encrypted-backup.mjs scripts/test-treatment-quota-tracker.mjs scripts/test-ofw-case-tracker.mjs scripts/test-lgu-scholarship-directory.mjs scripts/test-gwa-tracker.mjs scripts/test-generic-prescription-guide.mjs scripts/test-cross-pillar-bridge.mjs scripts/test-pdf-packets.mjs scripts/test-gl-cooldown-tracker.mjs scripts/test-ph-locations.mjs scripts/test-ph-schools.mjs scripts/test-brand-assets-and-metadata.mjs scripts/test-idle-and-print-wipe.mjs scripts/test-step1-continuity-share-qr.mjs scripts/test-steps34-medical-education-guides.mjs scripts/test-civic-assistant.mjs scripts/test-assistant-shared-limits.mjs",
-    "test:e2e": "node scripts/test-e2e-autocompute.mjs"
+    "test:e2e": "node scripts/test-e2e-autocompute.mjs",
+    "test:smoke": "playwright test -c playwright.smoke.config.ts"
   },
   "dependencies": {
     "@google/genai": "^3.12.0",
@@ -23,10 +24,12 @@
     "tailwind-merge": "^3.7.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "axe-core": "4.11.1",
     "eslint": "^9",
     "eslint-config-next": "16.5.3",
     "ffmpeg-static": "^5.3.0",
