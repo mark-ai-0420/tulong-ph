@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 const routes = ["/", "/edukasyon", "/manggagawa", "/install", "/privacy"];
@@ -18,7 +19,9 @@ for (const route of routes) {
     // Give hydration and service-worker registration a moment to surface errors.
     await page.waitForTimeout(1500);
 
-    await page.addScriptTag({ path: axePath });
+    // Load axe through Playwright evaluation, which is not subject to the page CSP.
+    // addScriptTag inserts an inline <script>, which the hash-based script-src blocks.
+    await page.evaluate(readFileSync(axePath, "utf8"));
     const violations = await page.evaluate(async () => {
       const axe = (window as unknown as {
         axe: { run: (ctx: Document, opts: unknown) => Promise<{ violations: AxeViolation[] }> };
