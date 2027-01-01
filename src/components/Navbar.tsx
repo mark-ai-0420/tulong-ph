@@ -134,7 +134,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onToggleLanguage}
               className="min-h-[44px] min-w-[44px] px-2.5 sm:px-3 py-2 rounded-lg border border-[#E2DFD6] bg-white hover:bg-stone-50 text-xs font-semibold text-slate-700 shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 focus-ring cursor-pointer shrink-0"
-              aria-label={`Current language: ${currentLanguage.label}. Switch to ${nextLanguage.label}`}
               title={`Current language: ${currentLanguage.label}. Switch to ${nextLanguage.label}`}
             >
               <Languages className="w-4 h-4 text-blue-900 shrink-0" aria-hidden="true" />
@@ -147,7 +146,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               type="button"
               onClick={onOpenPrivacyModal}
               className="min-h-[44px] min-w-[44px] px-2.5 xl:px-3 py-2 rounded-lg border border-[#E2DFD6] bg-white hover:bg-stone-100 hover:border-[#CDC8BD] text-xs font-semibold text-slate-700 hover:text-red-700 shadow-2xs transition-colors inline-flex items-center justify-center gap-1.5 focus-ring cursor-pointer group shrink-0"
-              aria-label={t.navWipeAria}
               title={t.navWipeAria}
             >
               <Trash2 className="w-4 h-4 text-slate-600 group-hover:text-red-600 transition-colors shrink-0" aria-hidden="true" />

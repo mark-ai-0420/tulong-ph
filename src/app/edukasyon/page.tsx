@@ -346,7 +346,7 @@ export default function EducationPage() {
       language={language}
       readyDocCount={documents.filter((document) => document.isCompliantUnder2MB).length}
     />
-    {!loaded ? <p role="status" className="text-sm">{text.loading}</p>
+    {!loaded ? <p role="status" className="min-h-[1400px] text-sm">{text.loading}</p>
       : writesDisabled ? <p role="status" className="text-sm">{t.savingPaused}</p>
       : currentTab === 'print_forms' ? <EducationPrintView profile={profile} onChange={update} language={language} documents={documents} onUpdateDocuments={updateDocuments} initialWorksheet={initialWorksheet} focusOnMount={initialWorksheet !== undefined} />
       : currentTab === 'directory' ? <EducationDirectoryView language={language} />

@@ -749,7 +749,6 @@ export function CivicAidAssistant({ language }: { language: Language }) {
           setServerStatus((prev) => (prev === 'unreachable' ? 'idle' : prev));
           setOpen(true);
         }}
-        aria-label={text.triggerAria}
         className="fixed bottom-4 right-4 z-40 print:hidden bg-blue-900 hover:bg-blue-800 text-white min-h-[44px] h-11 px-4 rounded-xl font-bold text-xs sm:text-sm shadow-md border border-blue-950/20 inline-flex items-center gap-2 transition-colors focus-ring cursor-pointer"
       >
         <MessageSquareText className="w-4 h-4 shrink-0" aria-hidden="true" />
