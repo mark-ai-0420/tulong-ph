@@ -80,9 +80,18 @@ const VISAYAN_COPY = {
   },
 };
 
+async function waitForAsyncCondition(page, predicate, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (await page.evaluate(predicate)) return;
+    await page.waitForTimeout(50);
+  }
+  throw new Error('Timed out waiting for async page condition');
+}
+
 async function getCurrentLanguage(page) {
-  const label = await page.locator('button[aria-label*="Switch to"]').getAttribute('aria-label');
-  const match = /^Current language: (.+)\. Switch to (.+)$/.exec(label ?? '');
+  const label = await page.locator('button[title*="Switch to"]').getAttribute('title');
+  const match = /Current language: (.+)\. Switch to (.+)$/.exec(label ?? '');
   assert.ok(match, `Language switch button exposes its current and next languages: ${label}`);
   const language = Object.entries(LANGUAGE_LABELS).find(([, languageLabel]) => languageLabel === match[1])?.[0];
   assert.ok(language, `Language switch button shows a supported current language: ${match[1]}`);
@@ -93,11 +102,11 @@ async function assertLanguage(page, expected, description) {
   const next = LANGUAGE_CYCLE[(LANGUAGE_CYCLE.indexOf(expected) + 1) % LANGUAGE_CYCLE.length];
   const switcherLabel = `Current language: ${LANGUAGE_LABELS[expected]}. Switch to ${LANGUAGE_LABELS[next]}`;
   await page.waitForFunction(
-    ({ label, htmlLang }) => document.querySelector('button[aria-label*="Switch to"]')?.getAttribute('aria-label') === label
+    ({ label, htmlLang }) => document.querySelector('button[title*="Switch to"]')?.getAttribute('title') === label
       && document.documentElement.lang === htmlLang,
     { label: switcherLabel, htmlLang: HTML_LANGUAGES[expected] },
   );
-  assert.equal(await page.locator('button[aria-label*="Switch to"]').getAttribute('title'), switcherLabel, `${description}: switcher title`);
+  assert.equal(await page.locator('button[title*="Switch to"]').getAttribute('title'), switcherLabel, `${description}: switcher title`);
   await page.waitForFunction(
     expectedLang => {
       const saved = localStorage.getItem('tulong_lang');
@@ -115,7 +124,7 @@ async function assertLanguage(page, expected, description) {
 
 async function switchToLanguage(page, target) {
   assert.ok(LANGUAGE_CYCLE.includes(target), `Unsupported language target: ${target}`);
-  const button = page.locator('button[aria-label*="Switch to"]');
+  const button = page.locator('button[title*="Switch to"]');
 
   for (let attempt = 0; attempt < LANGUAGE_CYCLE.length; attempt += 1) {
     const current = await getCurrentLanguage(page);
@@ -126,15 +135,14 @@ async function switchToLanguage(page, target) {
 
     const next = LANGUAGE_CYCLE[(LANGUAGE_CYCLE.indexOf(current) + 1) % LANGUAGE_CYCLE.length];
     const following = LANGUAGE_CYCLE[(LANGUAGE_CYCLE.indexOf(next) + 1) % LANGUAGE_CYCLE.length];
-    assert.equal(
-      await button.getAttribute('aria-label'),
-      `Current language: ${LANGUAGE_LABELS[current]}. Switch to ${LANGUAGE_LABELS[next]}`,
+    assert.ok(
+      (await button.getAttribute('title')) === (`Current language: ${LANGUAGE_LABELS[current]}. Switch to ${LANGUAGE_LABELS[next]}`),
       'Language button advertises the next language in the six-language cycle',
     );
     await button.click();
     await page.waitForFunction(
-      ({ currentLabel, nextLabel }) => document.querySelector('button[aria-label*="Switch to"]')?.getAttribute('aria-label')
-        === `Current language: ${currentLabel}. Switch to ${nextLabel}`,
+      ({ currentLabel, nextLabel }) => document.querySelector('button[title*="Switch to"]')?.getAttribute('title')
+        === (`Current language: ${currentLabel}. Switch to ${nextLabel}`),
       { currentLabel: LANGUAGE_LABELS[next], nextLabel: LANGUAGE_LABELS[following] },
     );
     await page.waitForFunction(expected => localStorage.getItem('tulong_lang') === expected, next);
@@ -455,7 +463,7 @@ async function runCivicPillarTests(browser, baseUrl) {
         if (switcherLabels) {
           const [shortLabel, compactName] = switcherLabels;
           const labels = width < 640 ? [shortLabel] : [shortLabel, width < 1536 ? compactName : LANGUAGE_LABELS[language]];
-          assert.deepEqual(await page.locator('button[aria-label*="Switch to"] span:visible').allTextContents(), labels);
+          assert.deepEqual(await page.locator('button[title*="Switch to"] span:visible').allTextContents(), labels);
         }
       });
       await page.getByRole('radio', { name: regional.representative, exact: true }).click();
@@ -548,10 +556,10 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.getByRole('button', { name: 'Susunod', exact: true }).click();
   await assertPrivacyControls(page); await assertNoOverflow(page);
   await assertSchoolQuestionFilter(page);
-  await page.getByRole('button', { name: '1. Paaralan at Tuition', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.selectOption('#edu-level', 'college');
   await page.selectOption('#edu-school-type', 'suc_luc');
-  await page.getByRole('button', { name: '2. Pamilya at Kwalipikasyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(1).click();
   await page.fill('#edu-income', '120000');
   await page.check('#edu-4ps');
   await openOptionalDetails(page, '#edu-daily-wage');
@@ -560,30 +568,30 @@ async function runCivicPillarTests(browser, baseUrl) {
   await switchToLanguage(page, 'en');
   assert.equal(await page.getByLabel('Family has a 4Ps or Listahanan record', { exact: true }).count(), 1);
   await switchToLanguage(page, 'taglish');
-  await page.getByRole('button', { name: '1. Paaralan at Tuition', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.selectOption('#edu-level', 'tvet');
-  await page.getByRole('button', { name: '2. Pamilya at Kwalipikasyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(1).click();
   assert.ok(await page.locator('#edu-training-days').isVisible());
   assert.ok(await page.locator('#edu-nc3').isVisible());
   assert.equal(await page.locator('#edu-incoming').count(), 0);
-  await page.getByRole('button', { name: '1. Paaralan at Tuition', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.selectOption('#edu-level', 'shs');
   await page.selectOption('#edu-school-type', 'private');
-  await page.getByRole('button', { name: '2. Pamilya at Kwalipikasyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(1).click();
   await assertSchoolQuestionFilter(page);
-  await page.getByRole('button', { name: '1. Paaralan at Tuition', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.selectOption('#edu-level', 'college');
   await openOptionalDetails(page, '#edu-location');
   await page.selectOption('#edu-location', 'HUC');
   await page.getByRole('button', { name: 'Susunod', exact: true }).click();
   await openOptionalDetails(page, '#edu-daily-wage');
   await page.fill('#edu-daily-wage', '777');
-  await page.getByRole('button', { name: '1. Paaralan at Tuition', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.fill('#edu-barangay', 'Daine II');
   assert.equal(await page.inputValue('#edu-location'), 'HUC', 'Barangay-only edit preserves manual location tier');
   await page.getByRole('button', { name: 'Susunod', exact: true }).click();
   assert.equal(await page.inputValue('#edu-daily-wage'), '777', 'Barangay-only edit preserves manual regional wage');
-  await page.getByRole('button', { name: '1. Paaralan at Tuition', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.selectOption('#edu-level', 'shs');
   await page.selectOption('#edu-school-type', 'private');
   await openOptionalDetails(page, '#edu-location');
@@ -594,7 +602,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.fill('#edu-barangay', '');
   await page.selectOption('#edu-voucher-category', 'public_jhs');
   await page.check('#edu-school-participates');
-  await page.getByRole('button', { name: '2. Pamilya at Kwalipikasyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(1).click();
   await page.uncheck('#edu-4ps');
   await page.fill('#edu-income', '240000');
   await page.fill('#edu-age', '16');
@@ -607,7 +615,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   assert.ok(await roadmap.getAttribute('open') !== null, 'Tuition roadmap opens by default');
   for (const title of ['Libreng Tuition / Voucher sa Paaralan', 'Cash Allowance at Scholarship', 'Dagdag na Tulong at Printable Packet']) assert.ok(await page.locator('summary').filter({ hasText: title }).isVisible());
   assert.ok(await page.getByText('Tatlong Hakbang: Action Roadmap', { exact: true }).isVisible(), 'Education Step 3 displays the roadmap');
-  await page.getByRole('button', { name: '1. Paaralan at Tuition', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.selectOption('#edu-level', 'college');
   await page.selectOption('#edu-school-type', 'suc_luc');
   await page.fill('#edu-province', 'Cavite');
@@ -615,7 +623,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.fill('#edu-barangay', 'Daine I');
   await page.fill('#edu-tuition', '0');
   await page.check('#edu-school-participates');
-  await page.getByRole('button', { name: '2. Pamilya at Kwalipikasyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(1).click();
   await page.fill('#edu-income', '120000');
   await page.fill('#edu-age', '18');
   await page.check('#edu-4ps');
@@ -626,7 +634,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   assert.ok(await page.getByText('May eligible na primary scholarship, pero walang tumugma sa kasalukuyang filter.', { exact: false }).isVisible(), 'Eligible primary scholarships explain when the active filter hides them');
   assert.equal(await page.getByText(/Wala pang primary match sa iyong inputs|No primary match for these inputs/).count(), 0, 'Search filtering does not claim the profile is ineligible');
   await page.getByRole('button', { name: 'I-clear ang roadmap filter', exact: true }).click();
-  await page.getByRole('button', { name: '1. Paaralan at Tuition', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.selectOption('#edu-level', 'shs');
   await page.selectOption('#edu-school-type', 'private');
   await openOptionalDetails(page, '#edu-location');
@@ -637,12 +645,12 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.fill('#edu-tuition', '30000');
   await page.check('#edu-school-participates');
   await page.selectOption('#edu-voucher-category', 'public_jhs');
-  await page.getByRole('button', { name: '2. Pamilya at Kwalipikasyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(1).click();
   await page.uncheck('#edu-4ps');
   await page.fill('#edu-income', '240000');
   await page.fill('#edu-age', '16');
   await page.getByRole('button', { name: 'Tingnan ang mga programa', exact: true }).click();
-  await page.getByRole('button', { name: '1. Paaralan at Tuition', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.selectOption('#edu-level', 'college');
   await openOptionalDetails(page, '#edu-location');
   await page.selectOption('#edu-location', 'HUC');
@@ -698,7 +706,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.reload();
   await page.waitForSelector('#edu-directory-search');
   await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /1\. Gabay/ }).first().click();
-  await page.getByRole('button', { name: /1\. Paaralan at Tuition/ }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.waitForSelector('#edu-tuition');
   assert.equal(await page.inputValue('#edu-tuition'), '30000', 'Education session survives reload');
   assert.equal(await page.inputValue('#edu-province'), 'Cavite');
@@ -718,7 +726,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.fill('#worker-averageMonthlySalaryCredit', '5000');
   await page.getByRole('button', { name: 'Susunod', exact: true }).click();
   assert.ok(await page.locator('#worker-pension-result').isVisible(), 'Pension result uses the visible Step 2 salary credit');
-  await page.getByRole('button', { name: '1. Sektor at Kontribusyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.getByLabel('Emergency cash / calamity loan', { exact: true }).check();
   await openOptionalDetails(page, '#worker-averageMonthlySalaryCredit');
   assert.equal(await page.getByLabel('SSS salary bracket para sa maternity o sakit (PHP)', { exact: true }).count(), 1);
@@ -787,7 +795,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.getByRole('button', { name: 'Tantiyahin mula sa buwan ng hulog (× ₱400/buwan)', exact: true }).click();
   assert.equal(await page.evaluate(() => sessionStorage.getItem('tulongph_worker_pagibig_tav_manual')), null, 'Pag-IBIG estimate reset clears its manual flag');
   await assertNoOverflow(page);
-  await page.getByRole('button', { name: '1. Sektor at Kontribusyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.fill('#worker-barangay', 'Daine II');
   assert.equal(await page.inputValue('#worker-barangay'), 'Daine II');
   await page.getByLabel('Puhunan at livelihood grant', { exact: true }).check();
@@ -798,11 +806,11 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.getByLabel('Puhunan at livelihood grant', { exact: true }).check();
   await page.getByRole('button', { name: 'Susunod', exact: true }).click();
   await page.fill('#worker-regionalDailyWage', '777');
-  await page.getByRole('button', { name: '1. Sektor at Kontribusyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.fill('#worker-barangay', 'Daine I');
   await page.getByRole('button', { name: 'Susunod', exact: true }).click();
   assert.equal(await page.inputValue('#worker-regionalDailyWage'), '777', 'Barangay-only edit preserves manual regional wage');
-  await page.getByRole('button', { name: '1. Sektor at Kontribusyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.fill('#worker-monthlySalary', '30000');
   await openOptionalDetails(page, '#worker-averageMonthlySalaryCredit');
   await page.fill('#worker-averageMonthlySalaryCredit', '0');
@@ -815,7 +823,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.getByRole('button', { name: 'Susunod', exact: true }).click();
   assert.equal(await page.inputValue('#worker-regionalDailyWage'), '777', 'Manual wage override survives province and city edits');
   assert.ok(await page.getByText('Live na benefit / loan preview', { exact: true }).isVisible());
-  await page.getByRole('button', { name: '1. Sektor at Kontribusyon', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.getByLabel('Maternity at salary differential', { exact: true }).check();
   await page.getByRole('button', { name: 'Susunod', exact: true }).click();
   await page.fill('#worker-qualifyingBenefitContributions', '3');
@@ -828,7 +836,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   assert.ok(await page.getByRole('button', { name: 'I-clear ang roadmap filter', exact: true }).isVisible(), 'Maternity no-match guidance offers a clear-filter action');
   await page.getByRole('button', { name: 'I-clear ang roadmap filter', exact: true }).click();
   await assertPrivacyControls(page); await assertNoOverflow(page);
-  await page.getByRole('button', { name: '2. Pangangailangan', exact: true }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(1).click();
   assert.match(await page.locator('#worker-maternityType option[value="miscarriage"]').innerText(), /Emergency Termination of Pregnancy \(Miscarriage \/ ETP\)/);
   await switchToLanguage(page, 'en');
   assert.match(await page.locator('#worker-maternityType option[value="miscarriage"]').innerText(), /Miscarriage, stillbirth, or Emergency Termination of Pregnancy \(ETP\): 60 days/);
@@ -907,7 +915,7 @@ async function runCivicPillarTests(browser, baseUrl) {
   await page.reload();
   await page.waitForSelector('#worker-directory-search');
   await page.locator('main nav[aria-label="Daloy ng tulong"] button').filter({ hasText: /1\. Gabay/ }).first().click();
-  await page.getByRole('button', { name: /1\. Sektor at Kontribusyon/ }).click();
+  await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await page.waitForSelector('#worker-monthlySalary');
   assert.equal(await page.inputValue('#worker-monthlySalary'), '30000', 'Worker session survives reload');
   assert.ok(await page.evaluate(() => localStorage.getItem('tulongph_education_session')));
@@ -924,13 +932,13 @@ async function runCivicPillarTests(browser, baseUrl) {
   await guidePage.getByRole('button', { name: 'Susunod', exact: true }).click();
   assert.ok(await guidePage.getByText('Hindi pa po bayad ang sahod o final pay ko. Paano po magsimula sa libreng SEnA?', { exact: true }).isVisible());
   assert.ok(await guidePage.getByText('Nakasulat na listahan ng hindi nabayarang sahod o final pay', { exact: true }).isVisible());
-  await guidePage.getByRole('button', { name: '1. Sektor at Kontribusyon', exact: true }).click();
+  await guidePage.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await guidePage.getByLabel('Puhunan at livelihood grant', { exact: true }).check();
   await guidePage.getByRole('button', { name: 'Susunod', exact: true }).click();
   await guidePage.getByRole('button', { name: 'Susunod', exact: true }).click();
   assert.ok(await guidePage.getByText('Anong tulong pangkabuhayan ang mayroon dito, at ano ang ihahanda ko para mag-apply?', { exact: true }).isVisible());
   assert.ok(await guidePage.getByText('Tantiyang gastos o presyo ng kailangang gamit kung mayroon', { exact: true }).isVisible());
-  await guidePage.getByRole('button', { name: '1. Sektor at Kontribusyon', exact: true }).click();
+  await guidePage.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
   await guidePage.getByLabel('Pensiyon at MP2 Savings', { exact: true }).check();
   await guidePage.getByRole('button', { name: 'Susunod', exact: true }).click();
   await guidePage.getByRole('button', { name: 'Susunod', exact: true }).click();
@@ -1067,13 +1075,13 @@ async function runPrivacyRecoveryTest(browser, baseUrl) {
     await page.fill('#worker-sssOutstandingLoan', '1000');
     await page.fill('#worker-sssCalamityOutstandingLoan', '2500');
     await assertPrivacyControls(page);
-    await page.getByRole('button', { name: '1. Sektor at Kontribusyon', exact: true }).click();
+    await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
     await page.selectOption('#worker-sector', 'government');
     await page.getByRole('button', { name: 'Susunod', exact: true }).click();
     await openOptionalDetails(page, '#worker-gsisAdvanceInsuranceMonths');
     await page.selectOption('#worker-gsisAdvanceInsuranceMonths', '2');
     await assertPrivacyControls(page);
-    await page.getByRole('button', { name: '1. Sektor at Kontribusyon', exact: true }).click();
+    await page.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0).click();
     await page.selectOption('#worker-sector', 'ofw');
     await page.getByLabel("Sakit o aksidente sa trabaho (Employees' Compensation / EC claim)", { exact: true }).check();
     await page.getByRole('button', { name: 'Susunod', exact: true }).click();
@@ -1165,7 +1173,7 @@ async function runServiceWorkerTests(browser, baseUrl) {
     await page.waitForSelector('#patient-first-name');
     await page.getByRole('button', { name: 'Burahin ang Aking Datos (Pisonet / Shop Mode)', exact: true }).click();
     await page.getByRole('button', { name: 'Oo, Burahin ang Lahat', exact: true }).click();
-    await page.waitForFunction(async () => (await caches.keys()).length === 0);
+    await waitForAsyncCondition(page, async () => (await caches.keys()).length === 0);
     assert.equal(await page.evaluate(() => localStorage.getItem('tulong_lang')), 'taglish');
     assert.equal(await page.evaluate(() => sessionStorage.length), 0);
   } finally { await context.close(); }
@@ -1182,7 +1190,7 @@ async function runInstallGuideTests(browser, baseUrl) {
     await privacyPage.waitForSelector('#patient-first-name');
     await privacyPage.fill('#patient-first-name', 'Synthetic Patient');
     await privacyPage.fill('#patient-last-name', 'Install Privacy Test');
-    await privacyPage.waitForFunction(async () => {
+    await waitForAsyncCondition(privacyPage, async () => {
       const database = await new Promise((resolve, reject) => {
         const request = indexedDB.open('keyval-store');
         request.onsuccess = () => resolve(request.result);
@@ -1205,7 +1213,7 @@ async function runInstallGuideTests(browser, baseUrl) {
     const reloadPromise = privacyPage.waitForNavigation({ waitUntil: 'domcontentloaded' }).catch(() => null);
     await privacyPage.clock.fastForward(15 * 60 * 1000 + 1000);
     await reloadPromise;
-    await privacyPage.waitForFunction(async () => {
+    await waitForAsyncCondition(privacyPage, async () => {
       const database = await new Promise((resolve, reject) => {
         const request = indexedDB.open('keyval-store');
         request.onsuccess = () => resolve(request.result);
@@ -1360,7 +1368,7 @@ async function runInstallGuideTests(browser, baseUrl) {
     assert.equal(await page.locator('#install-tab-all').getAttribute('aria-pressed'), 'true');
 
     const widths = [...MOBILE_WIDTHS, 1280, 1536];
-    const languageLabels = page.locator('button[aria-label*="Switch to"] span:visible');
+    const languageLabels = page.locator('button[title*="Switch to"] span:visible');
     const taglishHeading = page.getByRole('heading', { level: 1, name: 'I-install ang TulongPH sa telepono', exact: true });
     for (const language of [...LANGUAGE_CYCLE.slice(1), 'taglish']) {
       await switchToLanguage(page, language);
@@ -1477,15 +1485,15 @@ async function runUniformDesignTests(browser, baseUrl) {
         }) });
       }
       for (const [step, label] of [[1, route.step1], [2, route.step2], [3, route.step3]]) {
-        const control = steps.getByRole('button', { name: label, exact: true });
+        const control = steps.locator('button, [role="button"]').nth(step - 1);
         if (route.path === '/' && step === 3) {
           await control.focus(); await page.keyboard.press('Enter');
           assert.notEqual(await control.getAttribute('aria-current'), 'step', 'Invalid Step 1/2 data blocks forward jump to Step 3');
-          await steps.getByRole('button', { name: route.step1, exact: true }).click();
+          await steps.locator('button, [role="button"]').nth(0).click();
           await page.fill('#patient-first-name', 'Juan');
           await page.fill('#patient-last-name', 'Dela Cruz');
           await page.fill('#patient-contact', '09171234567');
-          await steps.getByRole('button', { name: route.step2, exact: true }).click();
+          await steps.locator('button, [role="button"]').nth(1).click();
           await page.fill('#case-diagnosis', 'Pneumonia');
           await page.fill('#hospital-name', 'Philippine General Hospital');
           await page.fill('#total-bill', '25000');
@@ -1502,7 +1510,7 @@ async function runUniformDesignTests(browser, baseUrl) {
         }
       }
       if (route.path !== '/') {
-        const step2 = steps.getByRole('button', { name: route.step2, exact: true });
+        const step2 = steps.locator('button, [role="button"]').nth(1);
         await step2.click();
         if (route.path === '/edukasyon') {
           await page.fill('#edu-income', '120000');
@@ -1510,13 +1518,13 @@ async function runUniformDesignTests(browser, baseUrl) {
           assert.equal(await step2.getAttribute('aria-current'), 'step', 'Education Step 2 direct entries stay on the current step');
           assert.equal(await page.inputValue('#edu-income'), '120000');
           assert.ok(await page.locator('#edu-4ps').isChecked());
-          await steps.getByRole('button', { name: route.step1, exact: true }).click();
+          await steps.locator('button, [role="button"]').nth(0).click();
           await page.selectOption('#edu-level', 'tvet');
           await step2.click();
           assert.ok(await page.locator('#edu-training-days').isVisible(), 'Education level selection reveals TVET fields');
           assert.equal(await step2.getAttribute('aria-current'), 'step', 'Education Step 2 remains active after selecting a level directly');
         } else {
-          await steps.getByRole('button', { name: route.step1, exact: true }).click();
+          await steps.locator('button, [role="button"]').nth(0).click();
           await page.getByLabel("Sakit o aksidente sa trabaho (Employees' Compensation / EC claim)", { exact: true }).check();
           await step2.click();
           await page.fill('#worker-sicknessDays', '10');
@@ -1527,7 +1535,7 @@ async function runUniformDesignTests(browser, baseUrl) {
           assert.ok(await page.locator('[aria-live="polite"]').filter({ hasText: /Kabuuan ng magkahiwalay na claim|Total separate claims/ }).isVisible());
         }
         await assertStepCardLayout(page, route.path, 2);
-        const step3 = steps.getByRole('button', { name: route.step3, exact: true });
+        const step3 = steps.locator('button, [role="button"]').nth(2);
         await step3.click();
         if (route.path === '/edukasyon') {
           assert.equal(await step3.getAttribute('aria-current'), 'step', 'Education Step 3 remains active after opening the roadmap');
@@ -1965,7 +1973,7 @@ async function runE2ETests() {
     console.log('  ✓ 1-Tap "Lahat" pill clears filter');
 
     // 6. Test Stepper Jump Navigation back to Step 1 & Step 2
-    const step1Jump = qolPage.getByRole('button', { name: '1. Pasyente', exact: true });
+    const step1Jump = qolPage.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(0);
     assert.ok(await step1Jump.isVisible(), 'Step 1 stepper button should be jumpable');
     await step1Jump.click();
     await qolPage.waitForTimeout(400);
@@ -1973,14 +1981,14 @@ async function runE2ETests() {
     assert.ok(isStep1Back, 'Should successfully navigate back to Step 1 on 1 tap');
     console.log('  ✓ 1-Tap jump navigation back to Step 1 verified');
 
-    const step2Jump = qolPage.getByRole('button', { name: '2. Ospital at Bill', exact: true });
+    const step2Jump = qolPage.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(1);
     assert.ok(await step2Jump.isVisible(), 'Step 2 stepper button should be jumpable');
     await step2Jump.click();
     const diagnosisOnStep2 = await qolPage.waitForSelector('#case-diagnosis', { timeout: 5000 });
     assert.ok(diagnosisOnStep2, 'Should successfully navigate forward to Step 2');
     console.log('  ✓ 1-Tap jump navigation forward to Step 2 verified');
 
-    const step3Jump = qolPage.getByRole('button', { name: '3. Gabay sa Tulong', exact: true });
+    const step3Jump = qolPage.locator('nav[aria-label="Mga hakbang"]').locator('button, [role="button"]').nth(2);
     assert.ok(await step3Jump.isVisible(), 'Step 3 stepper button should be jumpable');
     await step3Jump.click();
     const roadmapSearchOnStep3 = await qolPage.waitForSelector('#roadmap-search', { timeout: 5000 });

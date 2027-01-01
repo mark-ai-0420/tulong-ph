@@ -529,7 +529,6 @@ export default function InstallPage() {
               type="button"
               onClick={changeLanguage}
               className="inline-flex h-11 min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-[#E2DFD6] bg-white px-2.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-stone-50 focus-ring"
-              aria-label={`Current language: ${languageInfo.label}. Switch to ${nextLanguageInfo.label}`}
               title={`Current language: ${languageInfo.label}. Switch to ${nextLanguageInfo.label}`}
             >
               <Languages className="h-4 w-4 shrink-0 text-blue-900" aria-hidden="true" />
@@ -562,7 +561,7 @@ export default function InstallPage() {
             rel="noreferrer"
             className="inline-flex min-h-[44px] max-w-full items-center justify-center break-all rounded-lg px-2 text-sm font-semibold text-blue-900 underline focus-ring"
           >
-            {INSTALL_URL}
+            TulongPH {INSTALL_URL}
           </Link>
           {standalone ? (
             <p role="status" className="mx-auto inline-flex min-h-[44px] max-w-full items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-950">
@@ -593,8 +592,8 @@ export default function InstallPage() {
         </div>
       </section>
 
-      <aside className={`rounded-xl border border-[#E2DFD6] border-l-4 bg-[#F3F2EC] p-4 text-slate-800 ${inAppBrowser ? 'border-l-amber-700' : 'border-l-blue-900'}`}>
-        <h2 className="font-bold">{text.browserWarningTitle}</h2>
+      <aside aria-labelledby="install-browser-note-title" className={`rounded-xl border border-[#E2DFD6] border-l-4 bg-[#F3F2EC] p-4 text-slate-800 ${inAppBrowser ? 'border-l-amber-700' : 'border-l-blue-900'}`}>
+        <h2 id="install-browser-note-title" className="font-bold">{text.browserWarningTitle}</h2>
         <p className="mt-1 text-sm leading-relaxed">{text.browserWarningBody}</p>
         {!inAppBrowser && <p className="mt-2 text-sm font-semibold text-slate-700">{text.browserTip}</p>}
       </aside>
@@ -633,7 +632,7 @@ export default function InstallPage() {
               <ol className="space-y-3">
                 <li className="flex min-w-0 gap-3 text-sm leading-relaxed text-slate-800">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F3F2EC] text-xs font-bold text-blue-900">1</span>
-                  <p className="min-w-0 break-words">{text.androidOpenPrefix}<a href={INSTALL_URL} target="_blank" rel="noreferrer" className="break-all font-semibold text-blue-900 underline focus-ring">{INSTALL_URL}</a>{text.androidOpenSuffix}</p>
+                  <p className="min-w-0 break-words">{text.androidOpenPrefix}<a href={INSTALL_URL} target="_blank" rel="noreferrer" className="break-all font-semibold text-blue-900 underline focus-ring">TulongPH {INSTALL_URL}</a>{text.androidOpenSuffix}</p>
                 </li>
                 {text.androidSteps.map((step, index) => (
                   <li key={step} className="flex min-w-0 gap-3 text-sm leading-relaxed text-slate-800">
@@ -658,7 +657,7 @@ export default function InstallPage() {
               <ol className="space-y-3">
                 <li className="flex min-w-0 gap-3 text-sm leading-relaxed text-slate-800">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F3F2EC] text-xs font-bold text-blue-900">1</span>
-                  <p className="min-w-0 break-words">{text.iosOpenPrefix}<a href={INSTALL_URL} target="_blank" rel="noreferrer" className="break-all font-semibold text-blue-900 underline focus-ring">{INSTALL_URL}</a>{text.iosOpenSuffix}</p>
+                  <p className="min-w-0 break-words">{text.iosOpenPrefix}<a href={INSTALL_URL} target="_blank" rel="noreferrer" className="break-all font-semibold text-blue-900 underline focus-ring">TulongPH {INSTALL_URL}</a>{text.iosOpenSuffix}</p>
                 </li>
                 {text.iosSteps.map((step, index) => (
                   <li key={step} className="flex min-w-0 gap-3 text-sm leading-relaxed text-slate-800">
@@ -716,8 +715,8 @@ export default function InstallPage() {
         </div>
       </section>
 
-      <aside className="rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 text-slate-800">
-        <h2 className="font-bold">{text.publicComputerTitle}</h2>
+      <aside aria-labelledby="install-public-computer-title" className="rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 text-slate-800">
+        <h2 id="install-public-computer-title" className="font-bold">{text.publicComputerTitle}</h2>
         <p className="mt-1 text-sm leading-relaxed">{text.publicComputerBody}</p>
         <Link href="/privacy" className="mt-2 inline-flex min-h-[44px] items-center gap-1 font-semibold text-blue-900 underline focus-ring">
           {text.privacyLink}<span aria-hidden="true">↗</span>

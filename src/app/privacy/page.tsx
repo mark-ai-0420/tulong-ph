@@ -188,7 +188,6 @@ export default function PrivacyPage() {
                 onClick={handleToggleLanguage}
                 className="h-11 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl border border-[#E2DFD6] bg-white hover:bg-stone-50 text-xs sm:text-sm font-bold text-slate-800 shadow-2xs transition-colors inline-flex items-center gap-2 focus-ring cursor-pointer"
                 title={`Current language: ${currentLanguage.label}. Switch to ${nextLanguage.label}`}
-                aria-label={`Current language: ${currentLanguage.label}. Switch to ${nextLanguage.label}`}
               >
                 <Languages className="w-4 h-4 text-blue-900 shrink-0" />
                 <span>{currentLanguage.shortLabel}</span>
