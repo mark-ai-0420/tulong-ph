@@ -19,7 +19,8 @@ import type { BeforeInstallPromptEvent } from '@/components/shared/ServiceWorker
 import { getHtmlLang, getNextLanguage, isLanguage, supportedLanguages } from '@/lib/i18n';
 import type { Language } from '@/lib/i18n';
 import { encodeQrVersion3M } from '@/lib/qrCode';
-import { downloadQrPosterPdf, QR_POSTER_URL } from '@/lib/pdf/qrPosterPdfBuilder';
+// The poster PDF builder statically imports jsPDF (~133 KB gzip); load it only when the poster is downloaded.
+const QR_POSTER_URL = 'https://tulongph.vercel.app';
 import { isWipeFailedFrozen, isWipingInProgress } from '@/lib/storage';
 
 const INSTALL_URL = QR_POSTER_URL;
@@ -473,11 +474,9 @@ export default function InstallPage() {
       setPosterError('wipeError');
       return;
     }
-    try {
-      downloadQrPosterPdf(language);
-    } catch {
-      setPosterError('genericError');
-    }
+    void import('@/lib/pdf/qrPosterPdfBuilder')
+      .then(({ downloadQrPosterPdf }) => downloadQrPosterPdf(language))
+      .catch(() => setPosterError('genericError'));
   }
 
   const changeLanguage = () => {
@@ -517,7 +516,7 @@ export default function InstallPage() {
       navigation={(
         <header className="sticky top-0 z-40 border-b border-[#E2DFD6] bg-white/95 shadow-2xs backdrop-blur-md">
           <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 lg:px-8">
-            <Link
+            <Link prefetch={false}
               href="/"
               className="inline-flex min-h-[44px] max-w-full min-w-0 items-center gap-2 rounded-xl border border-[#E2DFD6] bg-[#F3F2EC] px-3.5 py-2 text-xs font-bold text-slate-800 transition-colors hover:bg-[#EAE8E0] focus-ring sm:text-sm"
               title={text.returnLabel.replace('← ', '')}
@@ -541,7 +540,7 @@ export default function InstallPage() {
         <footer className="border-t border-[#E2DFD6] bg-white py-5 text-xs text-slate-600">
           <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 sm:px-6 lg:px-8">
             <span className="font-semibold text-slate-800">TulongPH · {text.footerHome}</span>
-            <Link href="/privacy" className="inline-flex min-h-[44px] items-center rounded font-semibold text-blue-900 underline focus-ring">
+            <Link prefetch={false} href="/privacy" className="inline-flex min-h-[44px] items-center rounded font-semibold text-blue-900 underline focus-ring">
               {text.privacyLink}
             </Link>
           </div>
@@ -555,7 +554,7 @@ export default function InstallPage() {
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{text.title}</h1>
           <p className="mx-auto max-w-2xl text-sm leading-relaxed text-slate-700 sm:text-base">{text.intro}</p>
-          <Link
+          <Link prefetch={false}
             href={INSTALL_URL}
             target="_blank"
             rel="noreferrer"
@@ -718,7 +717,7 @@ export default function InstallPage() {
       <aside aria-labelledby="install-public-computer-title" className="rounded-xl border border-[#E2DFD6] border-l-4 border-l-blue-900 bg-[#F3F2EC] p-4 text-slate-800">
         <h2 id="install-public-computer-title" className="font-bold">{text.publicComputerTitle}</h2>
         <p className="mt-1 text-sm leading-relaxed">{text.publicComputerBody}</p>
-        <Link href="/privacy" className="mt-2 inline-flex min-h-[44px] items-center gap-1 font-semibold text-blue-900 underline focus-ring">
+        <Link prefetch={false} href="/privacy" className="mt-2 inline-flex min-h-[44px] items-center gap-1 font-semibold text-blue-900 underline focus-ring">
           {text.privacyLink}<span aria-hidden="true">↗</span>
         </Link>
       </aside>

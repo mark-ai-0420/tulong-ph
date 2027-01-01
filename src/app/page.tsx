@@ -1,8 +1,15 @@
 'use client';
 
+import type { MedicalPrintableForm } from '@/components/PrintFormsView';
+
 import { useCivicRouteSync } from '@/components/shared/useCivicRouteSync';
+import { lazyOnDemand } from '@/components/shared/lazyOnDemand';
 
 import React, { useState, useEffect, useRef } from 'react';
+// Secondary tabs load on demand so the initial medical wizard
+// does not pay for the print, directory and infographic code.
+const PrintFormsView = lazyOnDemand(() => import('@/components/PrintFormsView').then((m) => m.PrintFormsView));
+const DirectoryView = lazyOnDemand(() => import('@/components/DirectoryView').then((m) => m.DirectoryView));
 import { CivicPageShell } from '@/components/shared/CivicPageShell';
 import { CivicDialog } from '@/components/shared/CivicDialog';
 import { CivicFooter } from '@/components/shared/CivicFooter';
@@ -12,8 +19,7 @@ import { CivicHeroBanner } from '@/components/shared/CivicHeroBanner';
 import { CivicWorkflowTabs } from '@/components/shared/CivicWorkflowTabs';
 import { Navbar } from '@/components/Navbar';
 import { TriageWizard } from '@/components/TriageWizard';
-import { PrintFormsView, type MedicalPrintableForm } from '@/components/PrintFormsView';
-import { DirectoryView } from '@/components/DirectoryView';
+import { StackingInfographic } from '@/components/StackingInfographic';
 import {
   PatientProfile,
   RepresentativeProfile,
@@ -38,6 +44,7 @@ import {
   isWipeFailedFrozen,
   isWipingInProgress,
   applySharedFamilyContextToPatient,
+  loadLocationData,
   defaultPatientProfile,
   defaultRepresentativeProfile,
   defaultMedicalCase,
@@ -54,7 +61,6 @@ import {
 import { resolveLocationMetadata } from '@/lib/data/phLocations';
 import { getNextLanguage, Language, translations } from '@/lib/i18n';
 import { X, Layers } from 'lucide-react';
-import { StackingInfographic } from '@/components/StackingInfographic';
 
 const copy: Record<Language, {
   disclaimer: string;
@@ -221,6 +227,7 @@ export default function Home() {
           loadDocuments(),
           loadApplications(),
           loadSharedFamilyContext().catch(() => null),
+          loadLocationData().catch(() => null),
         ]);
         if (!active) return;
         if (getWipeGeneration() !== generation) {

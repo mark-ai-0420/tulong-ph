@@ -168,7 +168,7 @@ export default function PrivacyPage() {
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 sm:h-20 gap-3">
             {/* Return Link */}
-            <Link
+            <Link prefetch={false}
               href="/"
               className="inline-flex items-center gap-2 h-11 min-h-[44px] px-3.5 sm:px-4 py-2 rounded-xl bg-[#F3F2EC] hover:bg-[#EAE8E0] text-slate-800 hover:text-slate-950 font-bold text-xs sm:text-sm transition-colors border border-[#E2DFD6] focus-ring"
               title={isTaglish ? 'Bumalik sa Gabay sa Tulong' : 'Return to Aid Navigator'}
@@ -278,7 +278,7 @@ export default function PrivacyPage() {
             <p className="text-xs text-slate-500 sm:hidden font-medium">
               {isTaglish ? '← Mag-swipe pakaliwa o pakanan para sa buong matrix →' : '← Swipe horizontally to inspect full matrix →'}
             </p>
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-[#FBFBFA]">
+            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-[#FBFBFA]" tabIndex={0} role="region" aria-label="Technical verification matrix">
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead className="bg-[#F3F2EC] text-slate-900 border-b border-slate-200 text-xs font-bold uppercase tracking-wider">
                   <tr>
@@ -900,7 +900,7 @@ export default function PrivacyPage() {
             </span>
           </div>
 
-          <Link
+          <Link prefetch={false}
             href="/"
             className="inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl text-blue-900 hover:text-blue-950 font-bold hover:bg-blue-50 transition-colors focus-ring"
           >

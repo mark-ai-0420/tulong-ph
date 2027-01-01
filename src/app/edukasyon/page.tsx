@@ -1,8 +1,12 @@
 'use client';
 
 import { useCivicRouteSync } from '@/components/shared/useCivicRouteSync';
+import { lazyOnDemand } from '@/components/shared/lazyOnDemand';
 
 import { useEffect, useRef, useState } from 'react';
+// Print and directory tabs load on demand; the wizard is the initial view.
+const EducationPrintView = lazyOnDemand(() => import('@/components/education/EducationPrintView').then((m) => m.EducationPrintView));
+const EducationDirectoryView = lazyOnDemand(() => import('@/components/education/EducationDirectoryView').then((m) => m.EducationDirectoryView));
 import { X } from 'lucide-react';
 import { CivicPageShell } from '@/components/shared/CivicPageShell';
 import { CivicFooter } from '@/components/shared/CivicFooter';
@@ -12,9 +16,7 @@ import { CivicHeroBanner } from '@/components/shared/CivicHeroBanner';
 import { CivicWorkflowTabs } from '@/components/shared/CivicWorkflowTabs';
 import { Navbar } from '@/components/Navbar';
 import { EducationWizard } from '@/components/education/EducationWizard';
-import { EducationPrintView } from '@/components/education/EducationPrintView';
 import type { EducationWorksheetSelection } from '@/lib/pdfGenerator';
-import { EducationDirectoryView } from '@/components/education/EducationDirectoryView';
 import { defaultEducationProfile, normalizeEducationProfile } from '@/lib/educationEngine';
 import {
   clearAllUserData,
@@ -25,6 +27,7 @@ import {
   loadEducationSession,
   loadSharedFamilyContext,
   mergeEducationSharedContext,
+  loadLocationData,
   loadDocuments,
   saveDocuments,
   saveEducationSession,
@@ -184,6 +187,7 @@ export default function EducationPage() {
             if (active) setError('documentsReadError');
             return [];
           }),
+          loadLocationData().catch(() => null),
         ]);
         if (!active) return;
         if (getWipeGeneration() !== generation) {
