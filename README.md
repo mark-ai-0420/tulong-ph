@@ -90,6 +90,7 @@ The `/api/assistant` route enforces layered protections out of the box (no extra
 - **Emergency Kill Switch:** Set `ASSISTANT_ENABLED=false` to immediately pause online Q&A without affecting offline tools.
 - **Prompt-Injection & Origin Defense:** Same-origin check (`403`), invisible-character stripping, `<user_question>` / `<conversation_history>` delimiter wrapping, deterministic pre-flight injection blocking (`400`, zero tokens spent), and strict civic domain scope in the system prompt.
 - **Recommended for High-Traffic Production:** Pair these per-instance guards with Vercel Firewall rate limits and a hard spend alert/cap in Google AI Studio.
+- **Optional shared limits:** See [Shared limits setup](docs/SHARED-LIMITS-SETUP.md) for cross-instance rate limits, concurrency and daily budgets with Upstash Redis.
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 

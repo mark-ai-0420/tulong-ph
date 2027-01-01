@@ -97,14 +97,18 @@ function getProcessSalt(): string {
   return globalStore.__tulongphAssistantSalt;
 }
 
-export function getHashedClientKey(headers: Headers): string {
-  const rawIp =
+export function extractClientIp(headers: Headers): string {
+  return (
     headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim() ||
     headers.get('cf-connecting-ip')?.trim() ||
     headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
     headers.get('x-real-ip')?.trim() ||
-    'local';
+    'local'
+  );
+}
 
+export function getHashedClientKey(headers: Headers): string {
+  const rawIp = extractClientIp(headers);
   return createHash('sha256')
     .update(`${getProcessSalt()}:${rawIp}`)
     .digest('hex')
