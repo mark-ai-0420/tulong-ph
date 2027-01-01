@@ -25,7 +25,7 @@ export default function NotFound() {
         </div>
 
         <div className="pt-2">
-          <Link
+          <Link prefetch={false}
             href="/"
             className="w-full inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-blue-900 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-colors focus-ring"
           >

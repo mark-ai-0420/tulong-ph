@@ -7,7 +7,41 @@ import type { TreatmentSessionTracker } from './treatmentTracker';
 import type { OFWCaseRecord } from './ofwTracker';
 import { isGWATrackerRecord, type GWATrackerRecord } from './gwaTracker.ts';
 import type { WorkerProfileInput } from '@/types/worker';
-import { getCity, getProvince, resolveLocationMetadata } from './data/phLocations.ts';
+import type * as PhLocations from './data/phLocations.ts';
+
+// The Philippine location dataset is ~180 KB gzip. Importing it statically here put it on
+// every route, including /privacy and /install, because the root layout imports this module.
+// It now loads on demand: pages that merge shared family context await loadLocationData()
+// first, and the async shared-context writes await it themselves.
+let locationData: typeof PhLocations | null = null;
+let locationDataPromise: Promise<typeof PhLocations> | null = null;
+
+export function loadLocationData(): Promise<typeof PhLocations> {
+  if (!locationDataPromise) {
+    locationDataPromise = import('./data/phLocations.ts').then((mod) => {
+      locationData = mod;
+      return mod;
+    }).catch((error) => {
+      locationDataPromise = null;
+      throw error;
+    });
+  }
+  return locationDataPromise;
+}
+
+function getProvince(province: string) {
+  // Test harnesses stub the dataset with an empty module, as they did for the static import.
+  return typeof locationData?.getProvince === 'function' ? locationData.getProvince(province) : undefined;
+}
+function getCity(province: string, city: string) {
+  return typeof locationData?.getCity === 'function' ? locationData.getCity(province, city) : undefined;
+}
+function resolveLocationMetadata(province: string, city: string) {
+  // Same fallback shape resolveLocationMetadata returns for an unknown place.
+  return typeof locationData?.resolveLocationMetadata === 'function'
+    ? locationData.resolveLocationMetadata(province, city)
+    : { region: '', locationTier: 'other' as const, regionalDailyWage: 0, wageInfo: null };
+}
 import { purgePrintArtifacts } from './printLifecycle.ts';
 
 export type RestoreSessionToken = symbol;
@@ -1622,6 +1656,7 @@ export async function saveSharedFamilyContext(
     if (typeof window === 'undefined' || isWipingInProgress()) return false;
     if (!canWriteDuringRestore(token)) return false;
     const generation = wipeGeneration;
+    await loadLocationData().catch(() => null);
     const previous = readStoredSharedFamilyContext();
     if (isWipingInProgress() || generation !== wipeGeneration || !canWriteDuringRestore(token)) return false;
     const merged = normalizeSharedFamilyContext({ ...previous, ...context, updatedAt: new Date().toISOString() });
@@ -1649,6 +1684,7 @@ export async function saveSharedFamilyContext(
   const runQueuedWrite = async (): Promise<boolean> => {
     await ensureReadyForStorage();
     if (typeof window === 'undefined') return false;
+    await loadLocationData().catch(() => null);
     // Reconcile persistent restore state BEFORE checking generation/wipe/freeze.
     if (!canWriteDuringRestore(undefined)) return false;
     if (submittedGeneration !== getWipeGeneration() || isWipingInProgress() || isWipeFailedFrozen()) return false;

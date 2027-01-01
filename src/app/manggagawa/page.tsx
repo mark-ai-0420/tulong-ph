@@ -1,8 +1,12 @@
 'use client';
 
 import { useCivicRouteSync } from '@/components/shared/useCivicRouteSync';
+import { lazyOnDemand } from '@/components/shared/lazyOnDemand';
 
 import { useEffect, useRef, useState } from 'react';
+// Print and directory tabs load on demand; the wizard is the initial view.
+const WorkerPrintView = lazyOnDemand(() => import('@/components/worker/WorkerPrintView').then((m) => m.WorkerPrintView));
+const WorkerDirectoryView = lazyOnDemand(() => import('@/components/worker/WorkerDirectoryView').then((m) => m.WorkerDirectoryView));
 import { X } from 'lucide-react';
 import { CivicPageShell } from '@/components/shared/CivicPageShell';
 import { CivicFooter } from '@/components/shared/CivicFooter';
@@ -12,8 +16,6 @@ import { CivicHeroBanner } from '@/components/shared/CivicHeroBanner';
 import { CivicWorkflowTabs } from '@/components/shared/CivicWorkflowTabs';
 import { Navbar } from '@/components/Navbar';
 import { WorkerWizard } from '@/components/worker/WorkerWizard';
-import { WorkerPrintView } from '@/components/worker/WorkerPrintView';
-import { WorkerDirectoryView } from '@/components/worker/WorkerDirectoryView';
 import { defaultWorkerProfile } from '@/lib/workerBenefitsCalculator';
 import {
   clearAllUserData,
@@ -27,6 +29,7 @@ import {
   loadWorkerSession,
   loadDocuments,
   mergeWorkerSharedContext,
+  loadLocationData,
   normalizeWorkerWorksheetFields,
   saveDocuments,
   saveSharedFamilyContext,
@@ -211,6 +214,7 @@ export default function WorkerPage() {
             if (active) setError('documentsReadError');
             return [];
           }),
+          loadLocationData().catch(() => null),
         ]);
         if (!active) return;
         if (getWipeGeneration() !== generation) {

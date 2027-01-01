@@ -3,8 +3,30 @@ const STATIC_CACHE = 'tulongph-offline-static-v1';
 const APP_CACHE_PREFIX = 'tulongph-offline-';
 const SHELL_ROUTES = ['/', '/edukasyon', '/manggagawa', '/privacy', '/install'];
 const STATIC_PREFIX = '/_next/static/';
-const HASHED_ASSET = /(?:^|[-_.])[0-9a-z_-]{6,}(?:[._/-]|$)/i;
+// Turbopack chunk names are base32-like hashes that may contain no '-' or '_',
+// so match the hash itself (letters, digits, '-' and '_') followed by the extension.
+const HASHED_ASSET = /\/[0-9a-z_-]{8,}\.[a-z0-9]+$/i;
+// Favicon, app icon and manifest links carry a version query, so they are not hashed
+// static assets. Precache them too, otherwise offline reloads log failed icon requests.
+const PUBLIC_ICON_PATHS = ['/favicon.ico', '/icon.svg', '/apple-icon.png', '/manifest.webmanifest'];
 let clearRequestedDuringInstall = false;
+
+function isPublicIcon(url) {
+  return url.origin === self.location.origin && PUBLIC_ICON_PATHS.includes(url.pathname);
+}
+
+function publicIconsFromHtml(html) {
+  const icons = new Set();
+  for (const match of html.matchAll(/(?:src|href)=["']([^"']+)["']/gi)) {
+    try {
+      const url = new URL(match[1].replace(/&amp;/g, '&'), self.location.origin);
+      if (isPublicIcon(url)) icons.add(url.href);
+    } catch {
+      // Ignore malformed or non-URL attributes.
+    }
+  }
+  return [...icons];
+}
 
 function isPublicHtmlResponse(response, requestedUrl) {
   if (!response.ok || response.type !== 'basic') return false;
@@ -45,6 +67,15 @@ async function fetchPublicShell(url) {
   });
 }
 
+function staticAssetsFromScript(source) {
+  const assets = new Set();
+  for (const match of source.matchAll(/["']static\/(chunks|media)\/([0-9a-z_.-]+\.[a-z0-9]+)["']/gi)) {
+    const url = new URL(STATIC_PREFIX + match[1] + '/' + match[2], self.location.origin);
+    if (isHashedStaticAsset(url)) assets.add(url.href);
+  }
+  return [...assets];
+}
+
 async function precacheStaticAsset(assetUrl, cache) {
   if (clearRequestedDuringInstall) return;
   const url = new URL(assetUrl);
@@ -67,7 +98,27 @@ self.addEventListener('install', event => {
       if (!clearRequestedDuringInstall) await shellCache.put(url.href, response.clone());
       return response.text();
     }));
-    const assets = new Set(pages.flatMap(staticAssetsFromHtml));
+    const assets = new Set([...pages.flatMap(staticAssetsFromHtml), ...pages.flatMap(publicIconsFromHtml)]);
+    // Tabs and PDF tools that load on demand are referenced only from other chunks
+    // ("static/chunks/<hash>.js"), not from the HTML. Follow those references so the
+    // offline shell can still open them.
+    const pending = [...assets];
+    while (pending.length > 0) {
+      const assetUrl = pending.pop();
+      if (!new URL(assetUrl).pathname.endsWith('.js')) continue;
+      try {
+        const response = await fetch(assetUrl, { method: 'GET', credentials: 'omit', cache: 'no-store' });
+        if (!response.ok) continue;
+        for (const referenced of staticAssetsFromScript(await response.text())) {
+          if (!assets.has(referenced)) {
+            assets.add(referenced);
+            pending.push(referenced);
+          }
+        }
+      } catch {
+        // A missing reference is reported by precacheStaticAsset below if it is in the HTML set.
+      }
+    }
     await Promise.all([...assets].map(assetUrl => precacheStaticAsset(assetUrl, staticCache)));
     await self.skipWaiting();
   })());
@@ -113,7 +164,7 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  if (isHashedStaticAsset(url)) {
+  if (isHashedStaticAsset(url) || isPublicIcon(url)) {
     event.respondWith((async () => {
       const cache = await caches.open(STATIC_CACHE);
       const cached = await cache.match(url.href);

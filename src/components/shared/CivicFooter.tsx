@@ -60,13 +60,13 @@ export function CivicFooter({ language, disclaimer }: Props) {
             <span>· {copy[language].description}</span>
           </div>
           <nav aria-label={copy[language].shortcuts} className="flex flex-wrap items-center gap-x-5">
-            <Link
+            <Link prefetch={false}
               href="/install"
               className="min-h-[44px] inline-flex items-center font-semibold text-slate-700 hover:text-blue-900 focus-ring rounded"
             >
               {copy[language].install}
             </Link>
-            <Link
+            <Link prefetch={false}
               href="/privacy"
               className="min-h-[44px] inline-flex items-center font-semibold text-slate-700 hover:text-blue-900 focus-ring rounded"
             >

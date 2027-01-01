@@ -116,6 +116,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                 <Link
                   key={pillar.href}
                   href={pillar.href}
+                  prefetch={false}
                   aria-current={isActive ? 'page' : undefined}
                   className={`min-h-[44px] rounded-lg px-3.5 py-2 text-sm flex items-center justify-center whitespace-nowrap transition-colors focus-ring ${
                     isActive
@@ -161,6 +162,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               <Link
                 key={pillar.href}
                 href={pillar.href}
+                prefetch={false}
                 aria-current={isActive ? 'page' : undefined}
                 className={`min-h-[44px] min-w-0 flex items-center justify-center rounded-lg px-1 py-2 text-center text-xs transition-colors focus-ring whitespace-nowrap ${
                   isActive
