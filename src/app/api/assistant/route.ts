@@ -10,6 +10,12 @@ import {
   resolveSafeAssistantModel,
 } from '@/lib/assistantGuard';
 import {
+  buildLimitDeniedPayload,
+  createLimitStore,
+  getHmacClientKey,
+  resolveSharedLimitConfig,
+} from '@/lib/assistantLimitStore';
+import {
   buildCivicSystemInstruction,
   buildInteractionInput,
   detectPromptInjection,
@@ -138,30 +144,22 @@ export async function POST(request: Request) {
   const systemInstruction = buildCivicSystemInstruction(language, pillar);
   const interactionInput = buildInteractionInput(history, question);
   const estimatedInputTokens = Math.ceil((systemInstruction.length + interactionInput.length) / 4);
-  const clientKey = getHashedClientKey(request.headers);
-
-  const guardResult = assistantGuard.acquire(clientKey, estimatedInputTokens, MAX_OUTPUT_TOKENS);
+  const config = resolveSharedLimitConfig();
+  const clientKey = config.mode === 'upstash'
+    ? getHmacClientKey(request.headers, config.salt)
+    : getHashedClientKey(request.headers);
+  const guardResult = config.mode === 'memory'
+    ? assistantGuard.acquire(clientKey, estimatedInputTokens, MAX_OUTPUT_TOKENS)
+    : await createLimitStore(config).acquire(clientKey, estimatedInputTokens, MAX_OUTPUT_TOKENS);
   if (!guardResult.allowed) {
-    const message =
-      guardResult.reason === 'budget_exhausted'
-        ? 'Daily Q&A capacity has been reached. All offline calculators and guides remain available.'
-        : guardResult.reason === 'concurrent_limit'
-          ? 'Please wait for your current answer to finish before sending another question.'
-          : 'Too many questions sent in a short time. Please wait a moment and try again.';
-    return NextResponse.json(
-      {
-        error: guardResult.reason,
-        retryAfterSeconds: guardResult.retryAfterSeconds,
-        message,
+    const denial = buildLimitDeniedPayload(guardResult);
+    return NextResponse.json(denial.body, {
+      status: denial.status,
+      headers: {
+        ...JSON_SECURITY_HEADERS,
+        'Retry-After': String(guardResult.retryAfterSeconds),
       },
-      {
-        status: 429,
-        headers: {
-          ...JSON_SECURITY_HEADERS,
-          'Retry-After': String(guardResult.retryAfterSeconds),
-        },
-      },
-    );
+    });
   }
 
   const encoder = new TextEncoder();
@@ -216,7 +214,7 @@ export async function POST(request: Request) {
           });
         }
       } finally {
-        guardResult.release(emittedChars);
+        await Promise.resolve(guardResult.release(emittedChars)).catch(() => {});
         controller.close();
       }
     },
