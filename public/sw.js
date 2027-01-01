@@ -76,14 +76,20 @@ function staticAssetsFromScript(source) {
   return [...assets];
 }
 
-async function precacheStaticAsset(assetUrl, cache) {
-  if (clearRequestedDuringInstall) return;
+async function fetchStaticAsset(assetUrl) {
   const url = new URL(assetUrl);
   const response = await fetch(url.href, { method: 'GET', credentials: 'omit', cache: 'no-store' });
   if (!response.ok || response.type !== 'basic' || new URL(response.url || url.href).origin !== self.location.origin) {
     throw new Error('Unable to precache a static app asset.');
   }
-  if (!clearRequestedDuringInstall) await cache.put(url.href, response);
+  return response;
+}
+
+async function precacheStaticAsset(assetUrl, cache) {
+  if (clearRequestedDuringInstall) return;
+  if (await cache.match(assetUrl)) return;
+  const response = await fetchStaticAsset(assetUrl);
+  if (!clearRequestedDuringInstall) await cache.put(assetUrl, response);
 }
 
 self.addEventListener('install', event => {
@@ -106,17 +112,19 @@ self.addEventListener('install', event => {
     while (pending.length > 0) {
       const assetUrl = pending.pop();
       if (!new URL(assetUrl).pathname.endsWith('.js')) continue;
+      // The same successful response is cached, so a chunk is never fetched twice and a
+      // failed discovery fails the install instead of activating an incomplete offline shell.
       try {
-        const response = await fetch(assetUrl, { method: 'GET', credentials: 'omit', cache: 'no-store' });
-        if (!response.ok) continue;
+        const response = await fetchStaticAsset(assetUrl);
+        if (!clearRequestedDuringInstall) await staticCache.put(assetUrl, response.clone());
         for (const referenced of staticAssetsFromScript(await response.text())) {
           if (!assets.has(referenced)) {
             assets.add(referenced);
             pending.push(referenced);
           }
         }
-      } catch {
-        // A missing reference is reported by precacheStaticAsset below if it is in the HTML set.
+      } catch (error) {
+        throw new Error('Unable to precache an on-demand app asset.', { cause: error });
       }
     }
     await Promise.all([...assets].map(assetUrl => precacheStaticAsset(assetUrl, staticCache)));
