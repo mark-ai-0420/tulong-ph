@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/apply-csp-hashes.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "pnpm run test:unit && node scripts/test-e2e-autocompute.mjs",
